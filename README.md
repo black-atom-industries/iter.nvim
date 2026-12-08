@@ -15,7 +15,7 @@ loop:
 3. Copy the annotations out as a prompt.
 4. When the code changes again, see what is new since your last pass.
 
-iter does not commit, push or pull, and it does not talk to a host. Keep a Git plugin such as [mini.git](https://github.com/nvim-mini/mini-git) for that.
+iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs/adr/0001-iter-reviews-and-hands-back.md)). Keep a Git plugin such as [mini.git](https://github.com/nvim-mini/mini-git) for that.
 
 ![The review tab: moving through the file tree previews each diff, a annotates a line, r marks the file reviewed and moves on, b lists the bases and previews each one](docs/assets/review.webp)
 
@@ -106,6 +106,7 @@ A branch base means its merge-base with `HEAD`, read again on every refresh. A
 commit picked with `b` is part of the review. A ref typed after `:Iter review`,
 or passed as `iter.review({ base })`, that isn't a branch, such as `HEAD~3` or
 `v1.0`, is where the review starts: that commit itself is not part of it. The
+new side is always the worktree ([ADR 2](docs/adr/0002-the-review-compares-a-base-with-the-worktree.md)). The
 tree lists the files since the base, `Since main` under its title, without
 staging icons. Staging does not apply there. Reviewed marks belong to the base they were made against,
 annotations are shared, and the copied prompt names the base. iter remembers the
@@ -149,7 +150,8 @@ the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
 3. The agent works, the files change, and the next round starts.
 
 - Annotations and reviewed marks are saved per repository and branch, reviewed
-  marks per base. Linked worktrees share them.
+  marks per base. Linked worktrees share them
+  ([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)).
 - The status and the review refresh on their own when the index, HEAD or the
   files change.
 
@@ -224,7 +226,8 @@ open from the review, and `:qa` quits both.
 
 ## Annotations outside iter
 
-iter maps keys only in its own buffers. To annotate from any buffer of a file
+Outside its own buffers, iter maps no keys except the draft toggle while a
+draft is open ([ADR 7](docs/adr/0007-window-local-options-only.md)). To annotate from any buffer of a file
 in the repository, map the API yourself:
 
 ```lua
@@ -820,7 +823,8 @@ of truth. Unknown options, views or actions raise an error.
 - `|` or `-` overrides it until a resize crosses the breakpoint
 
 `diff.args` adds flags to every `git diff` iter runs, for display and for
-staging. Only flags that keep hunks `git apply` can take back are allowed:
+staging. Only flags that keep hunks `git apply` can take back are allowed
+([ADR 4](docs/adr/0004-iter-renders-diffs-from-gits-hunks.md)):
 
 - `--diff-algorithm=<myers|minimal|patience|histogram>`, `--patience`,
   `--histogram`, `--minimal`
@@ -906,7 +910,8 @@ vim.o.statusline = "%f %m%=%{v:lua.require'iter'.statusline()} "
 `statuscolumn()` returns a 'statuscolumn' format that shows the default
 columns. On the wrapped rows of an annotated line it draws the sign's bar in
 the sign column, so the bar runs down the whole line. iter never sets
-the global 'statuscolumn'; its own windows set a window-local one.
+the global 'statuscolumn'; its own windows set a window-local one
+([ADR 7](docs/adr/0007-window-local-options-only.md)).
 
 ```lua
 vim.o.statuscolumn = "%!v:lua.require'iter'.statuscolumn()"
@@ -918,7 +923,8 @@ and open it later with `open_uri()`.
 
 ### Addresses
 
-iter's buffers are named with `iter://` addresses, and `:edit` of one opens
+iter's buffers are named with `iter://` addresses
+([ADR 8](docs/adr/0008-iter-uri-addresses.md)), and `:edit` of one opens
 what it names in the repository of the current directory:
 
 | Address                     | Opens                                                                    |
@@ -1041,12 +1047,14 @@ In the split layout, smooth bands between the two sides show how a change on one
 side maps to the other, and the change under the cursor takes a stronger tint on
 both sides and its band. They need a terminal based on Ghostty or Kitty: iter draws them as
 pixels with the Kitty graphics protocol and Unicode placeholders. Every other
-terminal, tmux included, shows the split with `╱` filler rows.
+terminal, tmux included, shows the split with `╱` filler rows
+([ADR 6](docs/adr/0006-split-ribbons-depend-on-a-graphics-probe.md)).
 
 ### Files
 
 Annotations, reviewed marks and the branch's base live in
-`stdpath('data')/iter/<repo>/<branch>.json`, the log in
+`stdpath('data')/iter/<repo>/<branch>.json`
+([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)), the log in
 `stdpath('state')/iter/iter.log`.
 
 ## Development
