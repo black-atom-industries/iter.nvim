@@ -178,6 +178,10 @@ function Review.open(opts)
         hints = function()
             return self:hints()
         end,
+        top = layout.logo,
+        bottom = function()
+            return layout.hand_back_button(self:hand_back_state())
+        end,
         on_select = function(node)
             if not self.quiet and node.kind == 'file' then
                 self:schedule_preview()
@@ -345,6 +349,9 @@ function Review:view_handlers()
         end,
         yank_all = function()
             require('iter').yank()
+        end,
+        hand_back = function()
+            self:hand_back()
         end,
         close = function()
             self:close()
@@ -527,6 +534,14 @@ function Review:load_store()
 
     if annotations_changed then
         self.view:set_annotations(self.annotations, root)
+
+        -- Its button counts the review's annotations, which its own store
+        -- watch may have drawn before this read.
+        local open = sidebar.of(self.tab)
+
+        if open ~= nil and open.mode ~= nil then
+            open:render()
+        end
     end
 
     if
@@ -1313,6 +1328,9 @@ function Review:tree_handlers()
         end,
         yank_all = function()
             require('iter').yank()
+        end,
+        hand_back = function()
+            self:hand_back()
         end,
         collapse = function()
             self:fold('collapse')
@@ -2109,10 +2127,16 @@ function Review:sidebar_mode()
             focus_drawer = function()
                 self:focus_tree()
             end,
+            hand_back = function()
+                self:hand_back()
+            end,
             close = function()
                 self:close()
             end,
         },
+        bottom = function()
+            return layout.hand_back_button(self:hand_back_state())
+        end,
         on_close = function()
             self.annotations_closed = true
         end,
@@ -3132,6 +3156,34 @@ function Review:yank_file(file)
     end
 
     require('iter').yank({ ids = ids })
+end
+
+--- What `H` would hand back now, for the button.
+---@return IterHandBackState
+function Review:hand_back_state()
+    local summary = reviewed.summary(self.reviewed)
+
+    return {
+        count = #self.annotations,
+        unreviewed = summary.total - summary.reviewed,
+    }
+end
+
+--- Copy the annotations as feedback and ask whether to clear them, or
+--- without annotations copy the approval.
+function Review:hand_back()
+    local root = self.changes.root
+
+    require('iter.export').copy_hand_back({
+        root = root,
+        config = self.config,
+        order = file_order(self:paths()),
+        since = self:since(root),
+        reviewed = reviewed.summary(self.reviewed),
+        on_clear = function()
+            self:annotations_changed()
+        end,
+    })
 end
 
 --- Copy the annotation under the cursor of the diff pane, else the notes of

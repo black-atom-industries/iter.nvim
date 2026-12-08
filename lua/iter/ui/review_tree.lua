@@ -1,6 +1,7 @@
 --- A file tree page of the panel, the review's or a commit's: a header,
 --- the changed files as a directory tree, an optional footer, and two lines
---- of key hints at the bottom.
+--- of key hints at the bottom. Optional lines go above the header and below
+--- the hints.
 
 local keymap = require('iter.keymap')
 local layout = require('iter.ui.layout')
@@ -23,6 +24,8 @@ local counts_shown = nil
 ---@field decorate fun(file: IterTreeFile): IterTreeDecor
 ---@field hints fun(): [string, string][][] action and label, one list per hint line
 ---@field footer? fun(width: integer): IterRenderLine[], table<integer, any> lines above the hints and the item of each of its lines that has one
+---@field top? fun(width: integer): IterRenderLine[] lines above the header
+---@field bottom? fun(width: integer): IterRenderLine[] lines below the hints, at the bottom of the page
 ---@field on_select fun(node?: IterTreeDir|IterTreeFile, extra?: any) after the cursor moved onto another row: a tree row's node, or a footer line's item
 
 ---@class IterReviewTree: IterPanelPage
@@ -50,6 +53,8 @@ function M.new(opts)
     vim.validate('opts.hints', opts.hints, 'function')
     vim.validate('opts.on_select', opts.on_select, 'function')
     vim.validate('opts.footer', opts.footer, 'function', true)
+    vim.validate('opts.top', opts.top, 'function', true)
+    vim.validate('opts.bottom', opts.bottom, 'function', true)
 
     local buf = vim.api.nvim_create_buf(false, true)
 
@@ -149,8 +154,9 @@ end
 ---@param width integer
 ---@param height integer
 function Tree:render(width, height)
-    local lines = self.opts.header(width)
+    local lines = self.opts.top ~= nil and self.opts.top(width) or {}
 
+    vim.list_extend(lines, self.opts.header(width))
     table.insert(lines, render.line(''))
 
     self.rows = tree.rows(self.root, self.collapsed)
@@ -173,7 +179,8 @@ function Tree:render(width, height)
     end
 
     local hints = hint_chunks(self, width)
-    local bottom = height
+    local below = self.opts.bottom ~= nil and self.opts.bottom(width) or {}
+    local bottom = height - #below
 
     self.extras = {}
 
@@ -181,7 +188,7 @@ function Tree:render(width, height)
         local footer, extras = self.opts.footer(width)
 
         if #footer > 0 then
-            local gap = height - #lines - #footer - #hints
+            local gap = bottom - #lines - #footer - #hints
 
             for _ = 1, math.max(gap, 1) do
                 table.insert(lines, render.line(''))
@@ -197,6 +204,7 @@ function Tree:render(width, height)
     end
 
     layout.bottom_hints(lines, hints, bottom)
+    vim.list_extend(lines, below)
 
     vim.bo[self.buf].modifiable = true
     vim.api.nvim_buf_set_lines(self.buf, 0, -1, false, render.text_lines(lines))

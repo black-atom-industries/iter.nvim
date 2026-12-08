@@ -1,5 +1,6 @@
 --- The review as text for an agent: an intro, then a numbered list of the
 --- annotations with the code they sit on. `yank` copies it and offers to clear.
+--- `hand_back` gives that feedback, or without annotations an approval.
 
 local changes = require('iter.changes')
 local list = require('iter.annotations.list')
@@ -133,6 +134,89 @@ function M.text(annotations, opts)
     return table.concat(out, '\n')
 end
 
+---@class IterApprovalOptions
+---@field approval string the first line
+---@field since? IterChangesBase what the review compared with, against a base
+---@field reviewed? IterReviewedSummary the review's reviewed marks
+
+--- The approval: `opts.approval`, then a line naming what was reviewed and,
+--- when files are left, how many are not marked reviewed. A file changed
+--- since it was marked counts as not reviewed.
+---@param opts IterApprovalOptions
+---@return string
+function M.approval(opts)
+    vim.validate('opts', opts, 'table')
+    vim.validate('opts.approval', opts.approval, 'string')
+
+    local what = opts.since ~= nil and changes.base_text(opts.since)
+        or 'the working changes'
+    local line = 'Reviewed ' .. what .. '.'
+    local summary = opts.reviewed
+    local left = summary ~= nil and summary.total - summary.reviewed or 0
+
+    if left > 0 then
+        ---@cast summary IterReviewedSummary
+        line = line
+            .. string.format(
+                ' %d of %d %s %s not marked reviewed.',
+                left,
+                summary.total,
+                summary.total == 1 and 'file' or 'files',
+                left == 1 and 'is' or 'are'
+            )
+    end
+
+    return opts.approval .. '\n' .. line
+end
+
+---@class IterHandBackOptions
+---@field annotations IterAnnotation[] the annotations to hand back
+---@field intro string
+---@field approval string
+---@field order? string[]
+---@field lines_of IterLinesOf
+---@field since? IterChangesBase
+---@field reviewed? IterReviewedSummary
+
+---@class IterHandBack
+---@field kind 'feedback'|'approval'
+---@field text string
+---@field count integer the annotations of feedback; for an approval the files not marked reviewed
+
+--- What `H` hands back: the export of `opts.annotations` as feedback, or
+--- without annotations the approval.
+---@param opts IterHandBackOptions
+---@return IterHandBack
+function M.hand_back(opts)
+    vim.validate('opts', opts, 'table')
+    vim.validate('opts.annotations', opts.annotations, 'table')
+
+    if #opts.annotations > 0 then
+        return {
+            kind = 'feedback',
+            text = M.text(opts.annotations, {
+                intro = opts.intro,
+                order = opts.order,
+                lines_of = opts.lines_of,
+                since = opts.since,
+            }),
+            count = #opts.annotations,
+        }
+    end
+
+    local summary = opts.reviewed
+
+    return {
+        kind = 'approval',
+        text = M.approval({
+            approval = opts.approval,
+            since = opts.since,
+            reviewed = summary,
+        }),
+        count = summary ~= nil and summary.total - summary.reviewed or 0,
+    }
+end
+
 --- Put `text` in `"` and in `+` when a clipboard provider exists.
 ---@param text string
 local function copy(text)
@@ -162,6 +246,31 @@ local function ask_clear(n)
     vim.cmd.redraw()
 
     return ok and (key == 'y' or key == 'Y')
+end
+
+--- Ask once whether to remove `annotations`, which were just copied, and
+--- remove only those.
+---@param root string
+---@param annotations IterAnnotation[]
+---@param on_clear? fun()
+local function offer_clear(root, annotations, on_clear)
+    if not ask_clear(#annotations) then
+        return
+    end
+
+    local ids = vim.tbl_map(function(annotation)
+        return annotation.id
+    end, annotations)
+    local _, remove_err = store.remove_annotations(root, ids)
+
+    if remove_err ~= nil then
+        util.error('Cannot clear the annotations: ' .. remove_err)
+        return
+    end
+
+    if on_clear ~= nil then
+        on_clear()
+    end
 end
 
 ---@class IterYankOptions
@@ -204,24 +313,46 @@ function M.yank(opts)
         lines_of = list.reader(opts.root),
         since = opts.since,
     }))
+    offer_clear(opts.root, annotations, opts.on_clear)
+end
 
-    if not ask_clear(#annotations) then
-        return
+---@class IterCopyHandBackOptions
+---@field root string
+---@field config IterConfig
+---@field order? string[] file paths in tree order
+---@field since? IterChangesBase what the review compared with, against a base
+---@field reviewed? IterReviewedSummary the review's reviewed marks
+---@field on_clear? fun() after the copied annotations are removed
+
+--- Copy what `hand_back` gives for the stored annotations of `opts.root`:
+--- feedback, then ask once whether to remove the annotations it holds, or
+--- the approval.
+---@param opts IterCopyHandBackOptions
+---@return IterHandBack
+function M.copy_hand_back(opts)
+    vim.validate('opts', opts, 'table')
+
+    local annotations = store.cached(opts.root, true).annotations
+    local export = opts.config.options.export
+    local result = M.hand_back({
+        annotations = annotations,
+        intro = export.intro,
+        approval = export.approval,
+        order = opts.order,
+        lines_of = list.reader(opts.root),
+        since = opts.since,
+        reviewed = opts.reviewed,
+    })
+
+    copy(result.text)
+
+    if result.kind == 'feedback' then
+        offer_clear(opts.root, annotations, opts.on_clear)
+    else
+        vim.api.nvim_echo({ { 'Copied the approval' } }, false, {})
     end
 
-    local ids = vim.tbl_map(function(annotation)
-        return annotation.id
-    end, annotations)
-    local _, remove_err = store.remove_annotations(opts.root, ids)
-
-    if remove_err ~= nil then
-        util.error('Cannot clear the annotations: ' .. remove_err)
-        return
-    end
-
-    if opts.on_clear ~= nil then
-        opts.on_clear()
-    end
+    return result
 end
 
 return M

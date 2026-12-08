@@ -187,14 +187,14 @@ T['wide']['marks changed files; the progress sits in the tree'] = function()
         'vim.api.nvim_buf_get_lines(' .. S .. '.buf, 0, -1, false)'
     )
 
-    eq(vim.startswith(lines[3], 'M a.txt'), true)
-    eq(vim.startswith(lines[6], '  e.txt'), true)
+    eq(vim.startswith(lines[4], 'M a.txt'), true)
+    eq(vim.startswith(lines[7], '  e.txt'), true)
     eq(
         vim.trim(
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 2, 3, false)[1]'
+                    .. '.tree.buf, 3, 4, false)[1]'
             )
         ):find('0 of 1', 1, true) ~= nil,
         true

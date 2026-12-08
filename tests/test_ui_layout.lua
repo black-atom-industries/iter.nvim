@@ -788,4 +788,45 @@ T['hints()']['drops hints before the last until they fit'] = function()
     eq(joined(layout.hints(ENTRIES, ACTIONS, 3)), 'g? help')
 end
 
+T['logo()'] = function()
+    local lines = layout.logo()
+
+    eq(#lines, 1)
+    eq(lines[1].text, ' iter.nvim')
+    eq(lines[1].line_hl_group, 'IterLogo')
+end
+
+T['hand_back_button()'] = new_set()
+
+---@param lines IterRenderLine[]
+---@return [string, string?][]
+local function button_rows(lines)
+    return vim.tbl_map(function(line)
+        return { line.text, line.line_hl_group }
+    end, lines)
+end
+
+T['hand_back_button()']['offers to copy the feedback with its count'] = function()
+    eq(button_rows(layout.hand_back_button({ count = 3, unreviewed = 2 })), {
+        { '', 'IterHandBackFeedback' },
+        { ' H  Copy feedback (3)', 'IterHandBackFeedback' },
+        { '', 'IterHandBackFeedback' },
+    })
+end
+
+T['hand_back_button()']['offers to copy the approval without annotations'] = function()
+    eq(button_rows(layout.hand_back_button({ count = 0, unreviewed = 2 })), {
+        { '', 'IterHandBackApprove' },
+        { ' H  Copy approval', 'IterHandBackApprove' },
+        { '', 'IterHandBackApprove' },
+    })
+end
+
+T['hand_back_button()']['fits its label in 26 columns'] = function()
+    local _, label =
+        unpack(layout.hand_back_button({ count = 999, unreviewed = 0 }))
+
+    eq(vim.fn.strdisplaywidth(label.text) <= 26, true)
+end
+
 return T

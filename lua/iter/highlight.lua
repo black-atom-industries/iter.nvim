@@ -118,6 +118,24 @@ local FOREGROUNDS = {
     },
 }
 
+-- The logo row and the hand back button: the background from the first
+-- foreground found in `sources`, else `fallback`.
+---@type table<string, { sources: string[], fallback: integer }>
+local BANDS = {
+    IterLogo = {
+        sources = { 'DiagnosticWarn', 'WarningMsg' },
+        fallback = 0xD19A66,
+    },
+    IterHandBackFeedback = {
+        sources = { 'DiagnosticWarn', 'WarningMsg' },
+        fallback = 0xD19A66,
+    },
+    IterHandBackApprove = {
+        sources = { 'Added', 'String' },
+        fallback = 0x98C379,
+    },
+}
+
 -- Group of a change's status letter; every other letter is a change in place.
 local CODE_GROUPS = {
     ['?'] = 'IterUntracked',
@@ -248,6 +266,15 @@ function M.apply()
 
     for name, spec in pairs(FOREGROUNDS) do
         groups[name] = { fg = color(spec.sources, 'fg') or spec.fallback }
+    end
+
+    -- Bands of a colour with the text in the editor's background.
+    for name, spec in pairs(BANDS) do
+        groups[name] = {
+            fg = text_base,
+            bg = color(spec.sources, 'fg') or spec.fallback,
+            bold = true,
+        }
     end
 
     for name, spec in pairs(groups) do

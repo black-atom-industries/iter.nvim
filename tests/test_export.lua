@@ -10,8 +10,10 @@ local child = MiniTest.new_child_neovim()
 local repo
 
 local R = H.R
-local INTRO = 'I reviewed your changes and have these annotations.\n'
-    .. 'Please address them.'
+local INTRO = 'I reviewed your changes and have these annotations. Check each one against the code '
+    .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
+    .. 'disagree with before changing code for them.'
+local APPROVAL = 'Code review completed, no changes requested.'
 
 ---@param path string
 ---@param start integer
@@ -373,7 +375,104 @@ T['text']['without a base the text has no base line'] = function()
     eq(text({}, nil, nil, nil), INTRO .. '\n')
 end
 
-T['yank'] = new_set({
+local MAIN = { kind = 'branch', sha = string.rep('a1', 20), label = 'main' }
+
+T['approval'] = new_set()
+
+T['approval']['names the base and the files not marked reviewed'] = function()
+    eq(
+        export.approval({
+            approval = APPROVAL,
+            since = MAIN,
+            reviewed = { reviewed = 5, changed = 1, total = 7 },
+        }),
+        APPROVAL
+            .. '\nReviewed since main (a1a1a1a). 2 of 7 files are not marked reviewed.'
+    )
+end
+
+T['approval']['names the working changes without a base'] = function()
+    eq(
+        export.approval({ approval = APPROVAL }),
+        APPROVAL .. '\nReviewed the working changes.'
+    )
+end
+
+T['approval']['leaves the count out when every file is reviewed'] = function()
+    eq(
+        export.approval({
+            approval = APPROVAL,
+            reviewed = { reviewed = 3, changed = 0, total = 3 },
+        }),
+        APPROVAL .. '\nReviewed the working changes.'
+    )
+end
+
+T['approval']['counts one file left in the singular'] = function()
+    eq(
+        export.approval({
+            approval = APPROVAL,
+            reviewed = { reviewed = 0, changed = 0, total = 1 },
+        }),
+        APPROVAL
+            .. '\nReviewed the working changes. 1 of 1 file is not marked reviewed.'
+    )
+    eq(
+        export.approval({
+            approval = APPROVAL,
+            reviewed = { reviewed = 6, changed = 0, total = 7 },
+        }),
+        APPROVAL
+            .. '\nReviewed the working changes. 1 of 7 files is not marked reviewed.'
+    )
+end
+
+---@param annotations table[]
+---@param reviewed? IterReviewedSummary
+---@return IterHandBack
+local function hand_back(annotations, reviewed)
+    return export.hand_back({
+        annotations = annotations,
+        intro = INTRO,
+        approval = APPROVAL,
+        lines_of = function(path, version)
+            return version == 'worktree' and FILES[path] or nil
+        end,
+        since = MAIN,
+        reviewed = reviewed,
+    })
+end
+
+T['hand_back'] = new_set()
+
+T['hand_back']['with annotations is the feedback with their count'] = function()
+    eq(hand_back(FIXTURE, { reviewed = 1, changed = 0, total = 4 }), {
+        kind = 'feedback',
+        text = text(FIXTURE, nil, nil, MAIN),
+        count = #FIXTURE,
+    })
+end
+
+T['hand_back']['without annotations is the approval with the files left'] = function()
+    eq(hand_back({}, { reviewed = 1, changed = 1, total = 4 }), {
+        kind = 'approval',
+        text = APPROVAL
+            .. '\nReviewed since main (a1a1a1a). 3 of 4 files are not marked reviewed.',
+        count = 3,
+    })
+end
+
+T['hand_back']['without annotations or reviewed marks counts nothing left'] = function()
+    eq(hand_back({}), {
+        kind = 'approval',
+        text = APPROVAL .. '\nReviewed since main (a1a1a1a).',
+        count = 0,
+    })
+end
+
+-- A child Neovim in a temporary repository, its clipboard, notices and echoes
+-- caught.
+local child_hooks = {
     hooks = {
         pre_case = function()
             repo = helpers.create_repo({
@@ -415,7 +514,9 @@ T['yank'] = new_set({
             helpers.cleanup(repo)
         end,
     },
-})
+}
+
+T['yank'] = new_set(child_hooks)
 
 local function seed()
     child.lua([[
@@ -438,8 +539,7 @@ local function seed()
 end
 
 local EXPECTED = table.concat({
-    'I reviewed your changes and have these annotations.',
-    'Please address them.',
+    INTRO,
     '',
     '1. a.lua:2',
     '   ```lua',
@@ -706,6 +806,72 @@ T['yank']['uses the configured intro'] = function()
     child.type_keys('n')
     helpers.wait_until(child, [[#_G.echoes == 1 and vim.fn.mode() == 'n']])
     eq(vim.startswith(child.fn.getreg('"'), 'Check these.\n\n1. a.lua:2'), true)
+end
+
+T['hand back'] = new_set(child_hooks)
+
+T['hand back']['H in the tree copies the feedback and clears on y'] = function()
+    seed()
+    open_review()
+    child.type_keys('H')
+    child.type_keys('y')
+    helpers.wait_until(
+        child,
+        [[#require('iter.store').load(vim.fn.getcwd()).annotations == 0]]
+    )
+    expect_copied()
+end
+
+T['hand back']['H without annotations copies the approval'] = function()
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    local approval = APPROVAL
+        .. '\nReviewed the working changes. 1 of 1 file is not marked reviewed.\n'
+
+    eq(child.fn.getreg('+'), approval)
+    eq(child.fn.getreg('"'), approval)
+    eq(child.lua_get('_G.echoes'), { 'Copied the approval' })
+end
+
+T['hand back']['H uses the configured approval'] = function()
+    child.lua(
+        [[require('iter').setup({ export = { approval = 'Looks good.' } })]]
+    )
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+    eq(vim.startswith(child.fn.getreg('"'), 'Looks good.\nReviewed '), true)
+end
+
+T['hand back']['H in the diff pane leaves the count out once reviewed'] = function()
+    open_review()
+    child.type_keys('r')
+    helpers.wait_until(child, R .. [[.reviewed['a.lua'] == 'reviewed']])
+    child.type_keys('<CR>')
+    helpers.wait_until(
+        child,
+        [[vim.api.nvim_get_current_win() == ]] .. R .. [[.diff_win]]
+    )
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+    eq(child.fn.getreg('"'), APPROVAL .. '\nReviewed the working changes.\n')
+end
+
+T['hand back']['H in the annotations window copies the feedback'] = function()
+    seed()
+    open_review()
+    child.lua([[require('iter').annotations()]])
+    helpers.wait_until(
+        child,
+        [[vim.bo.filetype == 'iter' and vim.api.nvim_buf_get_name(0):find('annotate', 1, true) ~= nil]]
+    )
+    child.type_keys('H')
+    child.type_keys('n')
+    helpers.wait_until(child, [[#_G.echoes == 1 and vim.fn.mode() == 'n']])
+    expect_copied()
+    eq(stored_count(), 2)
 end
 
 return T

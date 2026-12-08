@@ -31,10 +31,12 @@ T['resolve()']['returns the defaults without options'] = function()
         wrap = false,
         args = {},
     })
-    eq(
-        resolved.options.export.intro,
-        'I reviewed your changes and have these annotations.\nPlease address them.'
-    )
+    eq(resolved.options.export, {
+        intro = 'I reviewed your changes and have these annotations. Check each one against the code '
+            .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
+            .. 'disagree with before changing code for them.',
+        approval = 'Code review completed, no changes requested.',
+    })
     eq(
         resolved.options.annotate,
         { side = 'right', width = 40, review_breakpoint = 160 }
@@ -61,6 +63,9 @@ T['resolve()']['returns the defaults without options'] = function()
     })
     eq(resolved.keys.tree.yank, { 'y' })
     eq(resolved.keys.tree.yank_all, { 'Y' })
+    eq(resolved.keys.tree.hand_back, { 'H' })
+    eq(resolved.keys.diff.hand_back, { 'H' })
+    eq(resolved.keys.drawer.hand_back, nil)
     eq(resolved.keys.tree.collapse, { 'h' })
     eq(resolved.keys.tree.expand, { 'l' })
     eq(resolved.keys.tree.edit, nil)
@@ -69,6 +74,7 @@ T['resolve()']['returns the defaults without options'] = function()
         jump = { '<CR>' },
         yank = { 'y' },
         yank_all = { 'Y' },
+        hand_back = { 'H' },
         delete = { 'd' },
         edit = { 'e' },
         focus_drawer = { '<C-j>' },

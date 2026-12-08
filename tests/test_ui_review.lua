@@ -1704,6 +1704,7 @@ T['hunks']['? in the diff pane lists its keys'] = function()
                 ' gw       Toggle wrapping long lines',
                 ' y        Copy the annotation or file',
                 ' Y        Copy all annotations',
+                ' H        Copy the feedback, or the approval without annotations',
                 ' <C-j>    Focus the drawer or the file tree',
                 ' q        Close',
                 ' ?        Show the keys',
@@ -1767,7 +1768,7 @@ local function tree_header()
     return vim.tbl_map(
         vim.trim,
         child.lua_get(
-            [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 0, 2, false)]]
+            [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 1, 3, false)]]
         )
     )
 end
@@ -1779,7 +1780,7 @@ local function progress()
         child.lua_get(
             [[vim.api.nvim_buf_get_lines(]]
                 .. R
-                .. [[.tree.buf, 2, 3, false)[1] ]]
+                .. [[.tree.buf, 3, 4, false)[1] ]]
         )
     )
 end

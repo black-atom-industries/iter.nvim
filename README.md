@@ -142,12 +142,26 @@ the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
 
 ### Hand back
 
-1. `y` copies the annotation under the cursor, or the file's annotations, and
-   `Y` all of them, as a prompt for an agent: an intro, then every annotation
-   with its `file:line` and the code it is on. A passage names `file:line:col`
-   and quotes only its words.
-2. iter asks whether to clear what was copied.
+1. `H` in the review hands it back to the agent, from the tree, the diff or
+   the annotations window. With annotations it copies them as feedback: an
+   intro, then every annotation with its `file:line` and the code it is on. A
+   passage names `file:line:col` and quotes only its words. Without
+   annotations it copies an approval (`export.approval`) that names what was
+   reviewed and how many files are not marked reviewed:
+
+   ```text
+   Code review completed, no changes requested.
+   Reviewed since main (a1b2c3d). 2 of 7 files are not marked reviewed.
+   ```
+
+2. After feedback iter asks whether to clear what was copied.
 3. The agent works, the files change, and the next round starts.
+
+The button at the bottom of the tree says what `H` does: `H  Copy feedback (3)`
+in orange with annotations, `H  Copy approval` in green without. The
+annotations window right of the diff shows it too. `y` copies the annotation
+under the cursor, or the file's annotations, and `Y` all of them, as the same
+feedback.
 
 - Annotations and reviewed marks are saved per repository and branch, reviewed
   marks per base. Linked worktrees share them
@@ -652,78 +666,81 @@ in the drawer.
 
 The review's file tree (`tree`):
 
-| Key       | Action          | Does                                          |
-| --------- | --------------- | --------------------------------------------- |
-| `<CR>`    | `open`          | Open the diff, or open or close the directory |
-| `s`       | `stage`         | Stage or unstage the file or directory        |
-| `u`       | `unstage`       | Unstage the file or directory                 |
-| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory        |
-| `d`       | `discard`       | Discard changes in the file                   |
-| `I`       | `ignore`        | Add the untracked file to .gitignore          |
-| `r`       | `reviewed`      | Mark reviewed and go to the next file         |
-| `R`       | `unreviewed`    | Remove the reviewed mark                      |
-| `b`       | `base`          | Pick what the review compares with            |
-| `=`       | `mode`          | Toggle one file or all files                  |
-| `\|`      | `split`         | Show the diff side by side                    |
-| `-`       | `unified`       | Show the diff unified                         |
-| `gw`      | `wrap`          | Toggle wrapping long lines                    |
-| `gc`      | `counts`        | Toggle the line counts in the tree            |
-| `A`       | `annotate_file` | Annotate the file                             |
-| `y`       | `yank`          | Copy the file's annotations                   |
-| `Y`       | `yank_all`      | Copy all annotations                          |
-| `h`       | `collapse`      | Close the directory, or the file's directory  |
-| `l`       | `expand`        | Open the directory                            |
-| `q`       | `close`         | Close                                         |
-| `?`       | `help`          | Show the keys                                 |
-| `<C-d>`   | `scroll_down`   | Scroll the diff down                          |
-| `<C-u>`   | `scroll_up`     | Scroll the diff up                            |
+| Key       | Action          | Does                                                   |
+| --------- | --------------- | ------------------------------------------------------ |
+| `<CR>`    | `open`          | Open the diff, or open or close the directory          |
+| `s`       | `stage`         | Stage or unstage the file or directory                 |
+| `u`       | `unstage`       | Unstage the file or directory                          |
+| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                 |
+| `d`       | `discard`       | Discard changes in the file                            |
+| `I`       | `ignore`        | Add the untracked file to .gitignore                   |
+| `r`       | `reviewed`      | Mark reviewed and go to the next file                  |
+| `R`       | `unreviewed`    | Remove the reviewed mark                               |
+| `b`       | `base`          | Pick what the review compares with                     |
+| `=`       | `mode`          | Toggle one file or all files                           |
+| `\|`      | `split`         | Show the diff side by side                             |
+| `-`       | `unified`       | Show the diff unified                                  |
+| `gw`      | `wrap`          | Toggle wrapping long lines                             |
+| `gc`      | `counts`        | Toggle the line counts in the tree                     |
+| `A`       | `annotate_file` | Annotate the file                                      |
+| `y`       | `yank`          | Copy the file's annotations                            |
+| `Y`       | `yank_all`      | Copy all annotations                                   |
+| `H`       | `hand_back`     | Copy the feedback, or the approval without annotations |
+| `h`       | `collapse`      | Close the directory, or the file's directory           |
+| `l`       | `expand`        | Open the directory                                     |
+| `q`       | `close`         | Close                                                  |
+| `?`       | `help`          | Show the keys                                          |
+| `<C-d>`   | `scroll_down`   | Scroll the diff down                                   |
+| `<C-u>`   | `scroll_up`     | Scroll the diff up                                     |
 
 The diff pane (`diff`), in the review tab and beside the status. Beside the
 status sidebar it takes `]c`, `[c`, `s`, `u`, `<Space>`, `<CR>`, `gf`, `=`, `|`,
 `-`, `gw`, `<C-j>`, `q` and `?`; above the status drawer `<Space>`, `<CR>`, `=`, `|`, `-`, `gw`
 and `<C-j>`.
 
-| Key       | Action            | Does                                                            |
-| --------- | ----------------- | --------------------------------------------------------------- |
-| `]c`      | `next_hunk`       | Next change                                                     |
-| `[c`      | `prev_hunk`       | Previous change                                                 |
-| `]a`      | `next_annotation` | Next annotation                                                 |
-| `[a`      | `prev_annotation` | Previous annotation                                             |
-| `]f`      | `next_file`       | Next file                                                       |
-| `[f`      | `prev_file`       | Previous file                                                   |
-| `s`       | `stage`           | Stage the hunk or the selected lines (normal and visual mode)   |
-| `u`       | `unstage`         | Unstage the hunk or the selected lines (normal and visual mode) |
-| `<Space>` | `toggle_stage`    | Toggle the hunk or the selected lines (normal and visual mode)  |
-| `a`       | `annotate`        | Annotate the line or range (normal and visual mode)             |
-| `A`       | `annotate_file`   | Annotate the file                                               |
-| `e`       | `edit`            | Edit the annotation                                             |
-| `d`       | `delete`          | Delete the annotation                                           |
-| `<CR>`    | `expand`          | Expand the collapsed file or hidden context                     |
-| `gf`      | `goto_file`       | Go to the line in the file                                      |
-| `r`       | `reviewed`        | Mark reviewed and go to the next file                           |
-| `R`       | `unreviewed`      | Remove the reviewed mark                                        |
-| `=`       | `mode`            | Toggle one file or all files                                    |
-| `\|`      | `split`           | Show the diff side by side                                      |
-| `-`       | `unified`         | Show the diff unified                                           |
-| `gw`      | `wrap`            | Toggle wrapping long lines                                      |
-| `y`       | `yank`            | Copy the annotation or file                                     |
-| `Y`       | `yank_all`        | Copy all annotations                                            |
-| `<C-j>`   | `focus_drawer`    | Focus the drawer or the file tree                               |
-| `q`       | `close`           | Close                                                           |
-| `?`       | `help`            | Show the keys                                                   |
+| Key       | Action            | Does                                                                  |
+| --------- | ----------------- | --------------------------------------------------------------------- |
+| `]c`      | `next_hunk`       | Next change                                                           |
+| `[c`      | `prev_hunk`       | Previous change                                                       |
+| `]a`      | `next_annotation` | Next annotation                                                       |
+| `[a`      | `prev_annotation` | Previous annotation                                                   |
+| `]f`      | `next_file`       | Next file                                                             |
+| `[f`      | `prev_file`       | Previous file                                                         |
+| `s`       | `stage`           | Stage the hunk or the selected lines (normal and visual mode)         |
+| `u`       | `unstage`         | Unstage the hunk or the selected lines (normal and visual mode)       |
+| `<Space>` | `toggle_stage`    | Toggle the hunk or the selected lines (normal and visual mode)        |
+| `a`       | `annotate`        | Annotate the line or range (normal and visual mode)                   |
+| `A`       | `annotate_file`   | Annotate the file                                                     |
+| `e`       | `edit`            | Edit the annotation                                                   |
+| `d`       | `delete`          | Delete the annotation                                                 |
+| `<CR>`    | `expand`          | Expand the collapsed file or hidden context                           |
+| `gf`      | `goto_file`       | Go to the line in the file                                            |
+| `r`       | `reviewed`        | Mark reviewed and go to the next file                                 |
+| `R`       | `unreviewed`      | Remove the reviewed mark                                              |
+| `=`       | `mode`            | Toggle one file or all files                                          |
+| `\|`      | `split`           | Show the diff side by side                                            |
+| `-`       | `unified`         | Show the diff unified                                                 |
+| `gw`      | `wrap`            | Toggle wrapping long lines                                            |
+| `y`       | `yank`            | Copy the annotation or file                                           |
+| `Y`       | `yank_all`        | Copy all annotations                                                  |
+| `H`       | `hand_back`       | Copy the feedback, or the approval without annotations, in the review |
+| `<C-j>`   | `focus_drawer`    | Focus the drawer or the file tree                                     |
+| `q`       | `close`           | Close                                                                 |
+| `?`       | `help`            | Show the keys                                                         |
 
 The annotation sidebar (`annotate`):
 
-| Key     | Action         | Does                               |
-| ------- | -------------- | ---------------------------------- |
-| `<CR>`  | `jump`         | Jump to the annotation             |
-| `y`     | `yank`         | Copy the annotation or file        |
-| `Y`     | `yank_all`     | Copy all annotations               |
-| `d`     | `delete`       | Delete the annotation              |
-| `e`     | `edit`         | Edit the annotation                |
-| `<C-j>` | `focus_drawer` | Focus the file tree, in the review |
-| `q`     | `close`        | Close                              |
-| `?`     | `help`         | Show the keys                      |
+| Key     | Action         | Does                                                                  |
+| ------- | -------------- | --------------------------------------------------------------------- |
+| `<CR>`  | `jump`         | Jump to the annotation                                                |
+| `y`     | `yank`         | Copy the annotation or file                                           |
+| `Y`     | `yank_all`     | Copy all annotations                                                  |
+| `H`     | `hand_back`    | Copy the feedback, or the approval without annotations, in the review |
+| `d`     | `delete`       | Delete the annotation                                                 |
+| `e`     | `edit`         | Edit the annotation                                                   |
+| `<C-j>` | `focus_drawer` | Focus the file tree, in the review                                    |
+| `q`     | `close`        | Close                                                                 |
+| `?`     | `help`         | Show the keys                                                         |
 
 The annotation float (`annotation`):
 
@@ -791,8 +808,12 @@ require('iter').setup({
         tree_counts = true,   -- whether a Neovim session starts with line counts in the file trees
     },
     export = {
-        intro = 'I reviewed your changes and have these annotations.\n'
-            .. 'Please address them.',
+        -- the text before the annotations that y, Y and H copy
+        intro = 'I reviewed your changes and have these annotations. Check each one against the code '
+            .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
+            .. 'disagree with before changing code for them.',
+        -- the first line of the approval H copies without annotations
+        approval = 'Code review completed, no changes requested.',
     },
     annotate = {
         side = 'right',   -- tab edge the sidebar opens on outside the review: 'left' or 'right'
@@ -1012,6 +1033,9 @@ event, so no colorscheme needs to define them.
 | `IterDrawerKey`              | Key hints                                                 | link to `Special`                                                           |
 | `IterDrawerHint`             | Dimmed drawer and tree text, `○` in the tree              | link to `Comment`                                                           |
 | `IterDrawerCount`            | Counts in section titles, `✎n` in the tree                | link to `Special`                                                           |
+| `IterLogo`                   | The `iter.nvim` row on top of the tree and the sidebar    | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
+| `IterHandBackFeedback`       | The `H` button with annotations                           | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
+| `IterHandBackApprove`        | The `H` button without annotations                        | bg of `Added`, `String` fg; fg of `Normal` bg; bold                         |
 | `IterTreeFade1` to `4`       | Last cells of a name cut short in the tree                | fg of `IterSidebar`, blended with its bg in fading shares                   |
 | `IterDiffHeaderFade1` to `4` | Last cells of a path cut short in the diff header         | fg of `IterDiffHeader`, blended with its bg in fading shares                |
 | `IterCommitSha`              | Commit sha in the commits tab, the base list and previews | link to `Constant`                                                          |

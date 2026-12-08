@@ -245,7 +245,7 @@ T['mode']['the key hint line names the other mode'] = function()
     local footer = [[(function()
         local text = ''
         local r = ]] .. R .. [[
-        for _, line in ipairs(vim.api.nvim_buf_get_lines(r.tree.buf, -3, -1, false)) do
+        for _, line in ipairs(vim.api.nvim_buf_get_lines(r.tree.buf, -6, -4, false)) do
             text = text .. line .. ' '
         end
         return text

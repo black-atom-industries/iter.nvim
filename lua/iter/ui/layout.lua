@@ -1021,6 +1021,50 @@ function M.commits(recent, width, now, panel)
     return result
 end
 
+--- The logo row that tops the tree and the annotation sidebar: iter's
+--- wordmark on a band of its own across the window.
+---@return IterRenderLine[]
+function M.logo()
+    local line = render.line(' iter.nvim')
+
+    line.line_hl_group = 'IterLogo'
+
+    return { line }
+end
+
+---@class IterHandBackState what the review would hand back
+---@field count integer annotations, handed back as feedback
+---@field unreviewed integer files not marked reviewed
+
+--- The label of the hand back button, what `H` does, and its group.
+---@param state IterHandBackState
+---@return string label
+---@return string group
+function M.hand_back_label(state)
+    if state.count > 0 then
+        return string.format('Copy feedback (%d)', state.count),
+            'IterHandBackFeedback'
+    end
+
+    return 'Copy approval', 'IterHandBackApprove'
+end
+
+--- The hand back button: its label between two empty rows, all three in
+--- its colour across the window. The label is never cut.
+---@param state IterHandBackState
+---@return IterRenderLine[]
+function M.hand_back_button(state)
+    local label, group = M.hand_back_label(state)
+    local lines =
+        { render.line(''), render.line(' H  ' .. label), render.line('') }
+
+    for _, line in ipairs(lines) do
+        line.line_hl_group = group
+    end
+
+    return lines
+end
+
 --- Append `hints`, a chunk list per line, one cell in, so they end on line
 --- `height` of the page; past it, a blank line keeps them apart from
 --- `lines`.

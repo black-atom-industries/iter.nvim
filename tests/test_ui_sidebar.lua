@@ -173,11 +173,11 @@ local function sidebar_win()
     return win ~= vim.NIL and win or nil
 end
 
---- The sidebar's lines without the padding to its hints.
+--- The sidebar's lines below its logo row, without the padding to its hints.
 ---@return string[]
 local function sidebar_lines()
     local lines = child.lua_get([[vim.api.nvim_buf_get_lines(
-        vim.fn.bufnr('iter://annotate/1'), 0, -1, false)]])
+        vim.fn.bufnr('iter://annotate/1'), 1, -1, false)]])
     local out = {}
 
     for _, line in ipairs(lines) do
@@ -313,6 +313,12 @@ end
 T['open']['lists the notes by file, the file note first, the review last'] = function()
     open_beside_chapter()
 
+    eq(
+        child.lua_get(
+            [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 1)[1] ]]
+        ),
+        ' iter.nvim'
+    )
     eq(head(#LISTING), LISTING)
     eq(child.v.errmsg, '')
 end
@@ -415,7 +421,7 @@ end
 T['open']['the cursor starts on the first note, not on a blank row'] = function()
     open_beside_chapter()
 
-    eq(child.lua_get('vim.api.nvim_win_get_cursor(0)[1]'), 4)
+    eq(child.lua_get('vim.api.nvim_win_get_cursor(0)[1]'), 5)
 end
 
 T['open']['the cursor starts on the only note of a single group'] = function()
@@ -431,7 +437,7 @@ T['open']['the cursor starts on the only note of a single group'] = function()
     ]])
     open_beside_chapter()
 
-    eq(child.lua_get('vim.api.nvim_win_get_cursor(0)[1]'), 4)
+    eq(child.lua_get('vim.api.nvim_win_get_cursor(0)[1]'), 5)
     eq(cursor_text(), 'note Overall pacing is slow')
 end
 
@@ -707,7 +713,7 @@ T['refresh']['a note added with annotate appears without a refresh'] = function(
     )
     helpers.wait_until(
         child,
-        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 1)[1]:find('(6)', 1, true)]]
+        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 2)[1]:find('(6)', 1, true)]]
     )
 
     eq(sidebar_lines()[6], '  4    A fresh note')
@@ -719,7 +725,7 @@ T['refresh']['a note written by another program appears within the poll interval
     write_outside('From outside', 7)
     helpers.wait_until(
         child,
-        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 1)[1]:find('(6)', 1, true)]]
+        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 2)[1]:find('(6)', 1, true)]]
     )
 
     eq(sidebar_lines()[7], '  7    From outside')
@@ -732,7 +738,7 @@ T['refresh']['the cursor stays on its note when the list changes'] = function()
     write_outside('Above', 1)
     helpers.wait_until(
         child,
-        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 1)[1]:find('(6)', 1, true)]]
+        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 2)[1]:find('(6)', 1, true)]]
     )
 
     eq(cursor_text(), '2–3  Tighten these')
@@ -754,7 +760,7 @@ T['refresh']['a sidebar in another tab follows a change made in this one'] = fun
     child.type_keys('d')
     helpers.wait_until(
         child,
-        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 1)[1]:find('(4)', 1, true)]]
+        [[vim.fn.getbufline(vim.fn.bufnr('iter://annotate/1'), 2)[1]:find('(4)', 1, true)]]
     )
 
     eq(text_of('iter://annotate/1'):find('he always is', 1, true), nil)
@@ -871,7 +877,7 @@ T['resize']['a window resize lays the hints out for the new height'] = function(
     child.cmd('new')
     helpers.wait_until(
         child,
-        [[vim.api.nvim_buf_line_count(vim.fn.bufnr('iter://annotate/1')) == 15]]
+        [[vim.api.nvim_buf_line_count(vim.fn.bufnr('iter://annotate/1')) == 16]]
     )
 
     child.cmd('close')
@@ -1162,7 +1168,7 @@ end
 
 T['yank']['y on a blank line copies nothing'] = function()
     open_beside_chapter()
-    child.api.nvim_win_set_cursor(0, { 2, 0 })
+    child.api.nvim_win_set_cursor(0, { 3, 0 })
     child.type_keys('y')
 
     eq(child.lua_get('#_G.echoes'), 0)

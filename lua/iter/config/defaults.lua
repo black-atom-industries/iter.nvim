@@ -25,8 +25,10 @@ M.options = {
         args = {},
     },
     export = {
-        intro = 'I reviewed your changes and have these annotations.\n'
-            .. 'Please address them.',
+        intro = 'I reviewed your changes and have these annotations. Check each one against the code '
+            .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
+            .. 'disagree with before changing code for them.',
+        approval = 'Code review completed, no changes requested.',
     },
     review = {
         tree_width = 'auto',
@@ -99,6 +101,7 @@ M.keys = {
         annotate_file = 'A',
         yank = 'y',
         yank_all = 'Y',
+        hand_back = 'H',
         collapse = 'h',
         expand = 'l',
         close = 'q',
@@ -130,6 +133,7 @@ M.keys = {
         wrap = 'gw',
         yank = 'y',
         yank_all = 'Y',
+        hand_back = 'H',
         focus_drawer = '<C-j>',
         close = 'q',
         help = '?',
@@ -138,6 +142,7 @@ M.keys = {
         jump = '<CR>',
         yank = 'y',
         yank_all = 'Y',
+        hand_back = 'H',
         delete = 'd',
         edit = 'e',
         focus_drawer = '<C-j>',
