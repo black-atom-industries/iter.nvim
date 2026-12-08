@@ -249,6 +249,15 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - Every list of annotations yanks one with `y` and all with `Y`, then asks whether to clear what was copied. On a file
   row `y` yanks that file's annotations.
 
+## Rex
+
+- Where nothing else is decided, the Rex hand back does what plannotator-tui does
+  ([ADR 11](adr/0011-plannotator-tui-is-the-reference-for-the-rex-hand-back.md)).
+- iter's Rex module stays thin: it defines `iter_review`, binds no keys, and Neovim does the work
+  ([ADR 12](adr/0012-the-rex-connection-is-a-thin-rex-module.md)).
+- `iter_review` by default reuses a Neovim open in the agent's Rex session and repository before it opens a new one
+  ([ADR 13](adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
+
 ## Project shape
 
 - Keep the public `iter` entrypoints thin and move behavior into focused modules.
