@@ -33,7 +33,7 @@ local SCHEMA = {
         tree_max_width = 'integer',
         tree_counts = 'boolean',
     },
-    export = { intro = 'string' },
+    export = { intro = 'string', approval = 'string' },
     annotate = {
         side = 'string',
         width = 'integer',

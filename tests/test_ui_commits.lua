@@ -709,7 +709,7 @@ local function file_columns()
         for _, item in ipairs(r:files()) do
             table.insert(items, item.code .. ' ' .. item.path)
         end
-        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 1, 2, false)[1]
+        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 2, 3, false)[1]
         return { { title = (vim.trim(subtitle):gsub(' · .*$', '')), items = items } }
     end)()]])
 end

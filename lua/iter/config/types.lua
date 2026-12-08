@@ -29,6 +29,7 @@
 
 ---@class IterExportOptions
 ---@field intro? string Text placed before the exported annotations
+---@field approval? string First line of the approval `H` hands back without annotations
 
 ---@class IterAnnotateOptions
 ---@field side? 'left'|'right' Side of the window the sidebar opens on
@@ -69,7 +70,7 @@
 ---@field drawer { height: number, zindex: integer, breakpoint: integer, commits: integer }
 ---@field diff { expand_step: integer, syntax_max_lines: integer, word_diff: boolean, layout: IterLayoutOption, split_breakpoint: integer, wrap: boolean, args: string[] }
 ---@field review { tree_width: integer|'auto', tree_min_width: integer, tree_max_width: integer, tree_counts: boolean }
----@field export { intro: string }
+---@field export { intro: string, approval: string }
 ---@field annotate { side: 'left'|'right', width: integer, review_breakpoint: integer }
 ---@field refresh { poll_ms: integer }
 ---@field confirm { discard: boolean, ignore: boolean }

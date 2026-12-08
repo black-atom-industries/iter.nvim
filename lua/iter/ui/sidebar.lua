@@ -26,6 +26,8 @@ local M = {}
 ---@field height? integer window rows; the hints sit on the last of them
 ---@field hints? [string, string][][] key and word pairs, one list per line
 ---@field changed? table<string, boolean> paths with changes; when set, each file group's header has a slot that shows `M` for them
+---@field top? IterRenderLine[] lines above the title
+---@field bottom? IterRenderLine[] lines below the hints, at the bottom of `height`
 
 ---@class IterSidebarMode the sidebar serving a review
 ---@field order fun(): string[] files in the review's order, listed first
@@ -33,6 +35,7 @@ local M = {}
 ---@field on_cursor fun(item?: IterAnnotationItem) after the cursor settled on a line
 ---@field jump fun(item: IterAnnotationItem) `<CR>` on an annotation
 ---@field handlers table<string, fun()> actions that replace or join the sidebar's own
+---@field bottom? fun(): IterRenderLine[] lines below the hints, while the sidebar sits at the tab's edge
 ---@field on_close? fun() after the sidebar's window closed
 
 ---@class IterSidebarPlacement where a review's sidebar opens, in place of the tab's edge
@@ -226,10 +229,10 @@ local function hint_line(hints)
     return line
 end
 
---- The sidebar's lines for `groups`: the title with the counts, then per
---- group its header and one line per annotation, the key hints at the bottom
---- of `opts.height`. Also the row of each line that stands for a group or an
---- annotation.
+--- The sidebar's lines for `groups`: `opts.top`, the title with the counts,
+--- then per group its header and one line per annotation, the key hints and
+--- `opts.bottom` at the bottom of `opts.height`. Also the row of each line
+--- that stands for a group or an annotation.
 ---@param groups IterAnnotationGroup[]
 ---@param opts IterSidebarLinesOpts
 ---@return IterRenderLine[]
@@ -240,7 +243,7 @@ function M.lines(groups, opts)
     vim.validate('opts.width', opts.width, 'number')
 
     ---@type IterRenderLine[]
-    local lines = {}
+    local lines = vim.list_extend({}, opts.top or {})
     ---@type table<integer, IterSidebarRow>
     local rows = {}
     local total, outdated = counts(groups)
@@ -284,9 +287,10 @@ function M.lines(groups, opts)
     end
 
     local hints = opts.hints or {}
-    local gap = math.max(1, (opts.height or 0) - #lines - #hints)
+    local bottom = opts.bottom or {}
+    local gap = math.max(1, (opts.height or 0) - #lines - #hints - #bottom)
 
-    if #hints > 0 then
+    if #hints + #bottom > 0 then
         for _ = 1, gap do
             table.insert(lines, render.line(''))
         end
@@ -294,6 +298,8 @@ function M.lines(groups, opts)
         for _, hint in ipairs(hints) do
             table.insert(lines, hint_line(hint))
         end
+
+        vim.list_extend(lines, bottom)
     end
 
     return lines, rows
@@ -369,11 +375,15 @@ function Sidebar:render()
         mode and mode.order() or nil,
         list.reader(self.root)
     )
+    -- Under the review's tree the tree has the logo and the button.
+    local edge = self.placement == nil
     local lines, rows = M.lines(groups, {
         width = vim.api.nvim_win_get_width(self.win),
         height = vim.api.nvim_win_get_height(self.win),
         hints = hints_of(self.config.keys.annotate),
         changed = mode and mode.changed() or nil,
+        top = edge and layout.logo() or nil,
+        bottom = edge and mode and mode.bottom and mode.bottom() or nil,
     })
 
     self.rows = rows

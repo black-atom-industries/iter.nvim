@@ -88,7 +88,7 @@ local function file_columns()
         for _, item in ipairs(r:files()) do
             table.insert(items, item.code .. ' ' .. item.path)
         end
-        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 1, 2, false)[1]
+        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 2, 3, false)[1]
         return { { title = vim.trim(subtitle):gsub(' · .*$', ''), items = items } }
     end)()]])
 end
@@ -167,7 +167,7 @@ end
 local function header_text()
     return vim.trim(
         child.lua_get(
-            'vim.api.nvim_buf_get_lines(' .. R .. '.tree.buf, 0, 1, false)[1]'
+            'vim.api.nvim_buf_get_lines(' .. R .. '.tree.buf, 1, 2, false)[1]'
         )
     ) .. ' '
 end
@@ -219,7 +219,7 @@ T['open'][':Iter review main lists the changes since main without staging icons'
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 4, 5, false)[1]'
+                    .. '.tree.buf, 5, 6, false)[1]'
             )
         ),
         'M a.txt'
@@ -256,7 +256,7 @@ T['open']['the subtitle names the base and counts the files'] = function()
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 1, 2, false)[1]'
+                    .. '.tree.buf, 2, 3, false)[1]'
             )
         ),
         'Since main · 4 files'
@@ -381,7 +381,7 @@ T['diff']['the tree hints offer b in place of the staging keys'] = function()
     local footer = child.lua_get(
         'table.concat(vim.api.nvim_buf_get_lines('
             .. R
-            .. '.tree.buf, -3, -1, false), " ")'
+            .. '.tree.buf, -6, -4, false), " ")'
     )
 
     eq(footer:find('b base', 1, true) ~= nil, true)
@@ -1342,7 +1342,7 @@ T['annotations']['Y in the tree and in the sidebar copy the same text'] = functi
     eq(child.fn.getreg('"'), from_drawer)
     local base = rev({ 'merge-base', 'HEAD', 'main' }):sub(1, 7)
 
-    eq(vim.split(from_drawer, '\n')[4], 'Reviewed since main (' .. base .. ')')
+    eq(vim.split(from_drawer, '\n')[3], 'Reviewed since main (' .. base .. ')')
     eq(
         from_drawer:find('a.txt:3 (old side, ' .. base .. ')', 1, true) ~= nil,
         true

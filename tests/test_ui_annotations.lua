@@ -371,7 +371,7 @@ T['list']['the progress follows reviewed and changed files'] = function()
 
     local progress = 'vim.trim(vim.api.nvim_buf_get_lines('
         .. R
-        .. '.tree.buf, 2, 3, false)[1])'
+        .. '.tree.buf, 3, 4, false)[1])'
 
     eq(
         child.lua_get(progress),
@@ -943,7 +943,7 @@ T['clean'][':Iter review on a clean tree lists the review annotation'] = functio
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 4, 5, false)[1]'
+                    .. '.tree.buf, 5, 6, false)[1]'
             )
         ),
         'Working tree clean'

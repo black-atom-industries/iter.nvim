@@ -146,6 +146,44 @@ T['apply()']['file and drawer headers take a band of the title colour and a rule
     eq(hl('IterDrawerHeader').bg, 0x333333)
 end
 
+T['apply()']['the logo and the hand back button are bands with the background as text'] = function()
+    vim.api.nvim_set_hl(0, 'Normal', { fg = 0xcccccc, bg = 0x101010 })
+    vim.api.nvim_set_hl(0, 'DiagnosticWarn', { fg = 0xff8800 })
+    vim.api.nvim_set_hl(0, 'Added', { fg = 0x00ff00 })
+
+    highlight.apply()
+
+    for _, name in ipairs({ 'IterLogo', 'IterHandBackFeedback' }) do
+        eq(
+            { name, hl(name).fg, hl(name).bg, hl(name).bold },
+            { name, 0x101010, 0xff8800, true }
+        )
+    end
+
+    eq(hl('IterHandBackApprove').fg, 0x101010)
+    eq(hl('IterHandBackApprove').bg, 0x00ff00)
+end
+
+T['apply()']['the bands fall back without colours to derive from'] = function()
+    for _, name in ipairs({
+        'Normal',
+        'DiagnosticWarn',
+        'WarningMsg',
+        'Added',
+        'String',
+    }) do
+        vim.api.nvim_set_hl(0, name, {})
+    end
+
+    vim.o.background = 'dark'
+    highlight.apply()
+
+    eq(hl('IterLogo').bg, 0xd19a66)
+    eq(hl('IterHandBackFeedback').bg, 0xd19a66)
+    eq(hl('IterHandBackApprove').bg, 0x98c379)
+    eq(hl('IterHandBackApprove').fg, 0x000000)
+end
+
 T['apply()']['status letters take the git colours'] = function()
     vim.api.nvim_set_hl(0, 'Added', { fg = 0x00ff00 })
     vim.api.nvim_set_hl(0, 'Changed', { fg = 0x0000ff })

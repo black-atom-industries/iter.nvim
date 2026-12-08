@@ -6,6 +6,8 @@
 
 local M = {}
 
+local HAND_BACK = 'Copy the feedback, or the approval without annotations'
+
 -- Per view, every action in help order with its description and, optionally,
 -- the modes it maps in (normal mode when omitted).
 ---@type table<IterView, { [1]: string, [2]: string, [3]: string[]? }[]>
@@ -50,6 +52,7 @@ local ACTIONS = {
         { 'annotate_file', 'Annotate the file' },
         { 'yank', "Copy the file's annotations" },
         { 'yank_all', 'Copy all annotations' },
+        { 'hand_back', HAND_BACK },
         { 'collapse', "Close the directory, or the file's directory" },
         { 'expand', 'Open the directory' },
         { 'close', 'Close' },
@@ -85,6 +88,7 @@ local ACTIONS = {
         { 'wrap', 'Toggle wrapping long lines' },
         { 'yank', 'Copy the annotation or file' },
         { 'yank_all', 'Copy all annotations' },
+        { 'hand_back', HAND_BACK },
         { 'focus_drawer', 'Focus the drawer or the file tree' },
         { 'close', 'Close' },
         { 'help', 'Show the keys' },
@@ -93,6 +97,7 @@ local ACTIONS = {
         { 'jump', 'Jump to the annotation' },
         { 'yank', 'Copy the annotation or file' },
         { 'yank_all', 'Copy all annotations' },
+        { 'hand_back', HAND_BACK },
         { 'delete', 'Delete the annotation' },
         { 'edit', 'Edit the annotation' },
         { 'focus_drawer', 'Focus the file tree' },
