@@ -8,20 +8,19 @@ iter is a Neovim-native staging and code review tool. It joins a minimal status 
 [minifugit.nvim](https://github.com/vieitesss/minifugit.nvim)), [tuicr](https://github.com/agavra/tuicr)'s
 one-scroll review with annotations, reviewed marks and an export for agents, and
 [annotator.nvim](https://github.com/chpeters/annotator.nvim)'s annotations in normal buffers.
+iter also hands the review back to the agent, through the clipboard or straight into the agent's pane in Rex.
 
-Out of scope: committing, pushing, pulling and hosted pull requests (iter reviews a checked-out branch against a base
-and never talks to a host; the Git actions stay with a Git plugin such as mini.git), Jujutsu and Mercurial, merge conflict resolution, branch management, stash, annotation types, and sending
-the review straight to an agent pane.
+Out of scope: committing, pushing, pulling and hosted pull requests, Jujutsu and Mercurial, merge conflict resolution,
+branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and-hands-back.md)).
 
 ## Architecture
 
-- The review compares the worktree with a base. Without a base the old side is `HEAD` for a staged file and the index
-  for an unstaged one. With a base the old side is the base's tree and the new side is always the worktree, because
-  annotations, reviewed marks and the outdated rule anchor to the worktree. Ranges that end at another commit are out.
+- The review compares a base with the worktree, and the new side is always the worktree
+  ([ADR 2](adr/0002-the-review-compares-a-base-with-the-worktree.md), `tests/test_ui_base.lua`). Without a base the old
+  side is `HEAD` for a staged file and the index for an unstaged one.
 - A base is a spec, resolved by `git.resolve_base` on every refresh: `{ kind = 'branch', ref }`,
-  `{ kind = 'commit', sha }` or `{ kind = 'rev', ref, sha }`. A branch resolves to its merge-base with HEAD, so it
-  follows the branch moving. A commit, picked from the `b` list, resolves to its parent, so the commit is part of the
-  review; a root commit resolves to the empty tree. A rev, a ref typed after `:Iter review` or passed as
+  `{ kind = 'commit', sha }` or `{ kind = 'rev', ref, sha }`. A branch resolves to its merge-base with HEAD. A commit,
+  picked from the `b` list, resolves to its parent; a root commit resolves to the empty tree. A rev, a ref typed after `:Iter review` or passed as
   `iter.review({ base })` that isn't a branch, keeps the ref as typed and the sha it named then, and resolves to that
   commit itself, git's usual "since". `git.base_spec` turns a typed ref into a branch or a rev spec. A commit or rev that
   is no longer an ancestor of HEAD, such as after a rebase, doesn't resolve. A base that no longer resolves warns, and
@@ -31,11 +30,8 @@ the review straight to an agent pane.
 - The review names a base with `changes.base_text`, in the header and the export alike: `since main (a1b2c3d)` for a
   branch with its merge-base, `since v1.0 (a1b2c3d)` for a rev with its commit, `from a1b2c3d` for a picked commit.
   The column title (`changes.base_title`) drops the sha: `Since main`, `Since v1.0`, `From a1b2c3d`.
-- The parent branch (`git.parent_branch`) is the branch HEAD was created from: the reflog's `Created from` line when
-  that ref still exists, else the candidate (local branches and the remote default branch) whose merge-base with HEAD is
-  the fewest commits back. Branches that contain HEAD don't count, and ties go to the default branch, then to a local
-  branch over a remote one. The default branch is the target of `origin/HEAD`, else `main`, else `master`. On the default
-  branch there is no parent: the base list presets working changes and offers the merge base with the upstream after it.
+- The parent branch (`git.parent_branch`) is inferred from the reflog, else from the nearest merge base, and the default
+  branch has none ([ADR 10](adr/0010-the-parent-branch-is-inferred.md), `tests/test_git.lua`).
 - The base list (`iter.ui.picker`) is a page of the panel that takes the tree's place. Its header, section titles and
   hints are buffer lines; a table maps the lines of its items to their index, and the cursor snaps to the nearest
   item line. It stays until `<CR>` or `q`. While it shows, the diff window shows a summary of the base under the
@@ -60,8 +56,9 @@ the review straight to an agent pane.
   worktree.
 - Diff flow: git's unified diff → `iter.diff.parser` (hunks) → `iter.diff.model` (rows: header, hunk, context, del,
   add, gap, each with old and new line numbers) → `iter.diff.view` (buffer lines and extmarks). Hunks always come from
-  git's diff, so staging applies exactly what git produced. The full old and new file contents are fetched for syntax
-  and context; when they don't match the diff text (filters, CRLF), only the hunk text is used.
+  git's diff ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md), `tests/test_diff_patch.lua`). The full old and
+  new file contents are fetched for syntax and context; when they don't match the diff text (filters, CRLF), only the
+  hunk text is used.
 - A view renders a document (`iter.diff.document`): sections in order, one per file diff, and for each buffer line
   its section and model row (none on the blank line between two files). One file is a document of one section; the
   review shows a path as one section per change, Unstaged then Staged, and its all-files mode is every path's sections
@@ -74,8 +71,9 @@ the review straight to an agent pane.
   `cursorbind`; both have the same lines, and an annotation's `virt_lines` on one side get blank `virt_lines` of the
   same height on the other. Moves the code makes go through `View:sync()`, since the binds follow only the current
   window.
-- In a terminal that shows images the split draws ribbons between its sides (`iter.diff.ribbons` for shapes and pixels,
-  `iter.diff.gutter` for one view's on screen, rules in `tests/visual_contract.md`). The rows, binds, staging and
+- In a terminal that answers the graphics probe the split draws ribbons between its sides, with no option
+  ([ADR 6](adr/0006-split-ribbons-depend-on-a-graphics-probe.md), `tests/test_graphics.lua`): `iter.diff.ribbons` for
+  shapes and pixels, `iter.diff.gutter` for one view's on screen, rules in `tests/visual_contract.md`. The rows, binds, staging and
   annotations stay the same. The gutter is 5 cells: the separator and 4 blank cells at the left of the new side's
   `statuscolumn`, in every branch of it. `View:even_widths` leaves both sides the same text width. A non-focusable float
   (`relative = 'win'`, `col = -1`, `zindex` 1, `scrollbind` and `cursorbind` off) covers them; it opens and closes with
@@ -91,7 +89,7 @@ the review straight to an agent pane.
   the whole document. A read of all files keeps a file's rows, and so its parse, while its blob ids and worktree stat
   (`git.diff_ids`) stay the same.
 - The diff buffer holds plain code. Row kinds show through line highlights and line numbers through a `statuscolumn`
-  that reads the model, so a yank gives clean code.
+  that reads the model ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md), `tests/test_diff_view.lua`).
 - A change row's tint covers 'cursorline', so with 'cursorline' on, a decoration provider draws the row under each
   pane's cursor in `IterDiffAddCursor` or `IterDiffDeleteCursor` at redraw, and the `statuscolumn` its rail. A filler row's
   hatching combines with the cursor line.
@@ -102,11 +100,13 @@ the review straight to an agent pane.
   not a fold. Its annotations are placed hidden on the header, so the header still counts them.
 - A conflicted file (code `U`) is a section of its header row alone, which says `conflicted`; iter reads no combined
   diffs.
-- The renderer is pure Lua. A binary dependency (such as libvscode-diff) comes in only after Nik decides for it.
+- The renderer is pure Lua, and a binary dependency comes in only after Nik decides for it
+  ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md)).
 - `Iter*` highlight groups derive from the colorscheme on every `ColorScheme` event.
 - Annotations are `virt_lines` extmarks: line and range annotations under their last row, deleted-line annotations on
   the del row, file annotations on the header row.
-- Anchors resolve with one function: an exact block match at the stored lines first, then the match nearest to them.
+- Annotations anchor to their text ([ADR 3](adr/0003-annotations-anchor-to-text.md), `tests/test_anchor.lua`).
+  Anchors resolve with one function: an exact block match at the stored lines first, then the match nearest to them.
   A passage anchor (`quote` set, from a charwise `v` selection) also stores `start_col` and `end_col` (0-based bytes,
   the end exclusive) and up to 40 bytes of text `before` and `after` the quote. It resolves by the quote, as plain text
   on the word edges it had when stored: at the stored position when the context there is intact, else at the
@@ -122,14 +122,16 @@ the review straight to an agent pane.
   that sha, and stays in the sidebar and the export, read from its own commit. Its labels
   name that commit by its short sha (`anchor.short_base`): `old a1b2c3d` in the sidebar,
   `(old side, a1b2c3d)` in the export; an old side on `HEAD` or `index` reads `old` and `(old side)`.
-- Outdated has one rule, `iter.annotations.list.line_of`: an annotation with text is outdated when the content of the
+- Outdated has one rule, `iter.annotations.list.line_of` ([ADR 3](adr/0003-annotations-anchor-to-text.md),
+  `tests/test_annotations_list.lua`): an annotation with text is outdated when the content of the
   version it follows lacks that text; the worktree's content is the loaded buffer's, else the file's. The Annotations
   column, the export, the diff view marks and the buffer marks all decide through it. Only without that content (or
   without text) does the stored `outdated` flag answer; it is a cache that `anchor.follow` updates when a written
   buffer moves or loses the text. A diff view places an annotation where its own version has the text, without
   persisting; a staged view whose index still has text the worktree lost places it there, outdated.
-- Store: `stdpath('data')/iter/<main worktree basename>-<first 8 hex of sha256 of git-common-dir>/<branch>.json`, so
-  linked worktrees share it. The branch name has `%` and `/` percent-encoded; a detached HEAD uses `HEAD.json`. Writes
+- Review state lives per branch in Neovim's data directory, shared by linked worktrees
+  ([ADR 5](adr/0005-review-state-lives-per-branch-in-the-data-directory.md), `tests/test_store.lua`):
+  `stdpath('data')/iter/<main worktree basename>-<first 8 hex of sha256 of git-common-dir>/<branch>.json`. The branch name has `%` and `/` percent-encoded; a detached HEAD uses `HEAD.json`. Writes
   go through a temp file renamed into place, after re-reading and merging by annotation id, all under a lock file next
   to the store (`<branch>.json.lock`, created exclusively, holding a token of its instance). A held lock is waited for
   briefly with backoff; one older than the stale timeout (`LOCK_STALE_MS`) belongs to a dead instance and is taken over,
@@ -137,8 +139,8 @@ the review straight to an agent pane.
   warning says so, and the next write of that file saves it first. Leaving Neovim waits for the lock up to the stale
   timeout and takes it over then; a change it still can't save is reported as lost. The review and the buffer
   marks read through one cache per root (`store.cached`), read again when the file's stat or HEAD changes.
-- A draft in the annotation float saves only on the branch it opened on, since the store file follows the branch and
-  the anchor's lines don't. On another branch saving warns and keeps the draft.
+- A draft in the annotation float saves only on the branch it opened on; on another branch saving warns and keeps the
+  draft ([ADR 5](adr/0005-review-state-lives-per-branch-in-the-data-directory.md), `tests/test_ui_editor.lua`).
 - The store file also holds the branch's `base` (a base spec), the base the review opens with. A `base` or
   `reviewed_by_base` entry iter can't read is dropped on read without setting the file aside, so the annotations stay.
   Switching branches switches to that branch's stored base. Annotations are shared across bases.
@@ -146,8 +148,8 @@ the review straight to an agent pane.
   differs, unreviewed without a record. Staging doesn't change it. A mark belongs to the base it was made against:
   working changes use `reviewed`, a base uses `reviewed_by_base[key]` with the key `branch:<ref>`, `commit:<sha>` or `rev:<sha>`
   (`reviewed.base_key`). Empty buckets are pruned.
-- Discard never touches the index or ignored files: an unstaged row restores from the index, an untracked row deletes
-  only its untracked files, and the confirm names the paths. The Staged column has no discard.
+- Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
+  ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).
 - The ribbons' float sits under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help
   float uses `drawer.zindex + 10`, the annotation float `+ 20`. Every float follows editor and window resizes through
   `iter.ui.float`: the drawer through `float.open`, the help and annotation floats through `float.follow_resize`.
@@ -190,8 +192,8 @@ the review straight to an agent pane.
   the window in the diff's place, with the options `tab.show_summary` sets. The window is the user's again once
   another buffer takes it: `:edit` there closes the status and keeps the buffer, `:edit` of a file in the panel puts
   the tree back, closes the status and edits the file in the window, and a split of the window gets the user's buffer.
-  The panel sets its window options as local values, so a buffer `:edit` puts there, or a window split from it, starts
-  out with the user's. A tab left with the panel alone gets a window with the buffer and view the status opened from before the panel closes.
+  The panel sets its window options as local values ([ADR 7](adr/0007-window-local-options-only.md),
+  `tests/test_ui_status.lua`). A tab left with the panel alone gets a window with the buffer and view the status opened from before the panel closes.
 - The status drawer's lines come from `iter.ui.layout`: pure functions from a list of column specs and the width to
   render lines, side by side at `drawer.breakpoint` and wider, stacked below it; `h` and `l` step between the
   columns. The drawer and the review share the diff preview (`iter.ui.preview`: the view, the file it shows, all-files
@@ -199,7 +201,8 @@ the review straight to an agent pane.
   (`iter.ui.file_actions`: stage, unstage, discard and ignore on files of the changes). The commits tab's diff is a
   preview too, for its layout and wrap; it shows its files itself.
 - Reviewed marks, annotation counts and the annotations window show only in the review.
-- iter's buffers carry `iter://` addresses as names, without buffer numbers (`iter.uri`): `BufReadCmd` on
+- iter's buffers carry `iter://` addresses as names, without buffer numbers (`iter.uri`,
+  [ADR 8](adr/0008-iter-uri-addresses.md), `tests/test_uri.lua`): `BufReadCmd` on
   `iter://*` routes a buffer `:edit` made to what its name addresses and wipes it, after giving its window the previous
   buffer back. Each of iter's buffers is registered with the windows it belongs in and a redraw: `:edit` in one of
   them redraws it, and one shown in another window goes back to that window's previous buffer and routes too.
@@ -213,7 +216,8 @@ the review straight to an agent pane.
   it for users who set 'tabline' to it. `iter.tabline` leaves the status sidebar out of the window count and, while it
   is the current window, labels the tab after the window it shows the diff in.
 - The ahead and behind counts with the upstream's name, and the Recent commits section, show only in the status
-  drawer and the status sidebar. They count against the upstream as last fetched; iter never fetches. A poll reads HEAD and the upstream with
+  drawer and the status sidebar. They count against the upstream as last fetched; iter never fetches
+  ([ADR 1](adr/0001-iter-reviews-and-hands-back.md)). A poll reads HEAD and the upstream with
   one `git rev-parse`, and reads the counts (`rev-list --left-right`) and the commits (`log`) again only when either
   moved. Commit ages are computed at render from the committer date.
 - In the drawer, the Recent commits section is a second, non-focusable float (`IterFloat`'s strip) pinned between
@@ -240,7 +244,8 @@ the review straight to an agent pane.
   it) as a `commit`-side document of context rows, read-only: staging, annotating and reviewed marks refuse there.
 - `iter.annotations.statuscolumn` backs `require('iter').statuscolumn()`: a wrapped row of an annotated line draws the
   sign's bar in the sign column. It reads the sign extmarks of the buffer marks once per render and text change, never
-  the store per row. iter never sets the global 'statuscolumn'; its own windows set a window-local one.
+  the store per row. iter never sets the global 'statuscolumn'; its own windows set a window-local one
+  ([ADR 7](adr/0007-window-local-options-only.md)).
 - Every list of annotations yanks one with `y` and all with `Y`, then asks whether to clear what was copied. On a file
   row `y` yanks that file's annotations.
 
@@ -249,7 +254,8 @@ the review straight to an agent pane.
 - Keep the public `iter` entrypoints thin and move behavior into focused modules.
 - `iter.diff.view` and `iter.git` read no config; their callers pass the options in (the view's `keys`,
   `expand_step`, `syntax_max_lines`, `word_diff` and `icon`, the `diff.args` of every `git.file_diff` and
-  `git.file_diff_bytes`), so a staged patch comes from the same diff the view shows.
+  `git.file_diff_bytes`) ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md), `tests/test_diff_view.lua`,
+  `tests/test_git.lua`).
 - Config types live in `lua/iter/config/types.lua`; `lua/iter/config/defaults.lua` holds only values.
 - Separate data collection, formatting, and UI rendering. A good default flow is: Git/process output -> parsed data -> renderable lines -> buffer/window updates.
 - Prefer small single-purpose modules over catch-all utility files.
