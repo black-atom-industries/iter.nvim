@@ -21,6 +21,9 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
 
 ## Contents
 
+- [Install](#install)
+  - [With Rex](#with-rex)
+- [Quick start](#quick-start)
 - [The loop](#the-loop)
   - [See what changed](#see-what-changed)
   - [Review](#review)
@@ -29,13 +32,12 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
   - [Hand back](#hand-back)
     - [Hand back in Rex](#hand-back-in-rex)
     - [Open a review from Rex](#open-a-review-from-rex)
-- [Install](#install)
-- [Quick start](#quick-start)
 - [Launch from the shell](#launch-from-the-shell)
 - [Annotations outside iter](#annotations-outside-iter)
 - [Reference](#reference)
   - [Status](#status)
   - [Review tab](#review-tab)
+  - [Commits tab](#commits-tab)
   - [Annotation sidebar](#annotation-sidebar)
   - [Keys](#keys)
   - [Configuration](#configuration)
@@ -44,9 +46,82 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
   - [Tab label](#tab-label)
   - [Events](#events)
   - [Highlight groups](#highlight-groups)
+  - [Ribbons](#ribbons)
   - [Files](#files)
 - [Development](#development)
 - [Credits](#credits)
+
+## Install
+
+iter needs Neovim 0.12 or newer and `git` on `PATH`. `:checkhealth iter`
+checks both, and reports Rex and iter's Rex module.
+
+With `vim.pack`:
+
+```lua
+vim.pack.add({
+    {
+        src = 'https://github.com/black-atom-industries/iter.nvim',
+        version = vim.version.range('*'), -- stable version
+        -- version = 'nightly',
+    },
+})
+
+require('iter').setup()
+```
+
+With lazy.nvim:
+
+```lua
+{
+    'black-atom-industries/iter.nvim',
+    lazy = false,
+    opts = {},
+}
+```
+
+Call `setup()` at startup, as both setups do. It draws annotations in normal
+file buffers and lets Neovim open iter's [addresses](#addresses) from the
+shell, so a plugin manager must not delay it until the first `:Iter`.
+
+### With Rex
+
+[Hand back in Rex](#hand-back-in-rex) works without setup.
+[Open a review from Rex](#open-a-review-from-rex) needs iter's Rex module:
+
+1. In a Neovim in a Rex pane, run `:Iter rex install`. It writes the module to
+   `iter/review.lua` beside Rex's `init.lua`: `$REX_CONFIG`, else
+   `rex/init.lua` in `$XDG_CONFIG_HOME` or `~/.config`.
+2. Load the module in Rex's `init.lua` and bind a key. The module binds none:
+
+   ```lua
+   require('iter.review').setup({ placement = 'popup', toggle = true })
+   rex.bind('cmd+r', 'iter_review')
+   ```
+
+3. Run `rex config reload`.
+
+The module holds the paths to this `nvim`, `rex` and iter, since Rex runs
+actions with a bare environment. Run `:Iter rex install` again after you update
+iter. `:checkhealth iter` and the review say when the module is outdated.
+
+To let an agent ask for a review itself, install the
+[`review-with-iter`](skills/review-with-iter/SKILL.md) skill with
+`npx skills add black-atom-industries/iter.nvim`.
+
+## Quick start
+
+```vim
+:Iter             " open or close the status
+:Iter status      " the same
+:Iter review      " open the review tab, or switch to it
+:Iter review main " open it against a branch or another ref
+:Iter commits     " browse the recent commits and their diffs
+:Iter annotate    " open or close the annotation sidebar; in the review, focus its annotations
+:Iter rex install " write iter's Rex module, see Install › With Rex
+```
+
+`?` lists the keys of the view you are in.
 
 ## The loop
 
@@ -79,9 +154,8 @@ treesitter syntax, the changed words emphasized, old and new line numbers, and
 hidden context that `<CR>` expands.
 
 1. Read the file. `=` shows every file in one scroll, `|` shows old and new
-   side by side. The review, the status and the commits tab keep the
-   layout you picked last, for the whole
-   Neovim session, or follow the window width with
+   side by side. The review, the status and the commits tab keep the layout
+   you picked last for the Neovim session, or follow the window width with
    [`diff.layout = 'auto'`](#configuration).
 2. Stage as you go: `s` and `u` take the hunk under the cursor, or in visual
    mode only the selected lines, applied like `git add -p`. `<Space>` does
@@ -100,19 +174,12 @@ out its branch (a worktree per pull request works well), then:
 
 - `b` in the file tree picks the base: working changes, the parent branch,
   another branch, or a recent commit. The diff window previews the base under
-  the cursor: the commits since it, the working changes, and the lines each
-  file adds and deletes.
+  the cursor.
 - `:Iter review main` opens the review against `main` directly.
 
-A branch base means its merge-base with `HEAD`, read again on every refresh. A
-commit picked with `b` is part of the review. A ref typed after `:Iter review`,
-or passed as `iter.review({ base })`, that isn't a branch, such as `HEAD~3` or
-`v1.0`, is where the review starts: that commit itself is not part of it. The
-new side is always the worktree ([ADR 2](docs/adr/0002-the-review-compares-a-base-with-the-worktree.md)). The
-tree lists the files since the base, `Since main` under its title, without
-staging icons. Staging does not apply there. Reviewed marks belong to the base they were made against,
-annotations are shared, and the copied prompt names the base. iter remembers the
-base per branch.
+Against a base, staging does not apply, reviewed marks belong to that base,
+and annotations are shared. iter remembers the base per branch. **Base** under
+[Review tab](#review-tab) says what each base includes.
 
 ![All files: = shows every file, r collapses each reviewed file to its header and moves to the next, | shows the diff side by side, - and = switch back](docs/assets/layouts.webp)
 
@@ -131,13 +198,9 @@ base per branch.
 
 The review's annotations window lists every annotation in the tree's file
 order. It opens with the first annotation and closes with the last;
-`:Iter annotate` opens it without any. On a note:
-
-- moving onto it shows the annotation in the diff
-- `<CR>` jumps there
-- `e` edits, `d` deletes after a confirm (`d` again confirms)
-- `y` copies the annotation, or the file's annotations on a file header; `Y`
-  copies all
+`:Iter annotate` opens it without any. Moving onto a note shows it in the diff,
+and `y` and `Y` copy one or all of them as feedback
+([Annotation sidebar](#annotation-sidebar) lists the keys).
 
 `:Iter annotate` lists every annotation of the repository in a sidebar beside
 the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
@@ -156,33 +219,29 @@ the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
    Reviewed since main (a1b2c3d). 2 of 7 files are not marked reviewed.
    ```
 
-2. After feedback iter asks whether to clear what was copied.
-3. The agent works, the files change, and the next round starts.
+2. After feedback the review stays open and asks whether to clear what it
+   copied or sent.
+3. The agent works and the files change. The status and the review refresh on
+   their own when the index, `HEAD` or the files change, and the next round
+   starts.
 
-The button at the bottom of the tree says what `H` does: `H  Copy feedback (3)`
-in orange with annotations, `H  Copy approval` in green without. A review
-with no changes and no annotations has nothing to approve: the button reads
-`H  Nothing to approve` in grey, in Rex too, and `H` hands back nothing. While
-the review's annotations window is open, right of the diff or under the tree,
-the button is at its bottom instead, and the tree ends with its key hints.
-Where its window has no room for all three rows, the button is its label's
-row alone, so it stays in view. `y` copies the annotation
-under the cursor, or the file's annotations, and `Y` all of them, as the same
-feedback.
+The button at the bottom of the tree says what `H` does. While the review's
+annotations window is open, the button sits at that window's bottom, and the
+tree ends with its key hints. Where its window has no room for all three
+rows, the button is its label's row alone, so it stays in view.
 
-- Annotations and reviewed marks are saved per repository and branch, reviewed
-  marks per base. Linked worktrees share them
-  ([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)).
-- The status and the review refresh on their own when the index, HEAD or the
-  files change.
+| `H` hands back                              | Colour | Label                | In Rex                                                                                                            |
+| ------------------------------------------- | ------ | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Feedback, with annotations                  | orange | `Copy feedback (3)`  | `Feedback (3)`                                                                                                    |
+| An approval, without annotations            | green  | `Copy approval`      | `Approve`; with files not marked reviewed `Approve (2 unreviewed)`, or `Approve (12 left)` where that doesn't fit |
+| Nothing, with no changes and no annotations | grey   | `Nothing to approve` | `Nothing to approve`                                                                                              |
 
 #### Hand back in Rex
 
 In a [Rex](https://www.superlogical.com/rex) pane, `H` pastes the feedback or
 the approval into an agent's pane and presses Enter, so it arrives as the
-agent's next message. The button then reads `H  Feedback (3)` in orange,
-`H  Approve` in green, or `H  Approve (2 unreviewed)` with files not marked
-reviewed. Where that doesn't fit, it reads `H  Approve (12 left)`.
+agent's next message. The button shows the labels of the
+[In Rex column](#hand-back).
 
 - A review opened for an agent sends to that agent only.
 - Without one, `H` opens a picker. Its first row copies to the clipboard, and
@@ -196,8 +255,7 @@ reviewed. Where that doesn't fit, it reads `H  Approve (12 left)`.
   waits on a question or a permission, has not reported its state to Rex, or
   its pane runs another program now.
 - After sending, a message names the agent, as in
-  `Sent feedback to claude · Fix flaky upload test`. After feedback the review
-  stays open and asks whether to clear the sent annotations.
+  `Sent feedback to claude · Fix flaky upload test`.
 - After an approval Rex shows the agent's pane and the review ends: a Neovim
   opened for the review quits with `:qa`, so unsaved buffers keep it open,
   and otherwise the review tab closes.
@@ -209,29 +267,14 @@ The hand back follows [plannotator-tui](https://github.com/plannotator/plannotat
 
 The Rex action `iter_review` opens a review of the repository the pane works
 in, aimed at that pane, so `H` hands it back there. A key runs it on an
-agent's pane, or the agent runs it itself.
-
-1. `:Iter rex install`, in a Neovim running in a Rex pane, writes the module to
-   `iter/review.lua` beside Rex's `init.lua` (`~/.config/rex/`, or beside
-   `$REX_CONFIG`). It fills in the paths to this `nvim`, `rex` and iter, since
-   Rex runs actions with a bare environment, and checks the module with
-   `rex config check` against a scratch config. Run it again after updating
-   iter; `:checkhealth iter` and the review say when the module is outdated.
-2. Load it from Rex's `init.lua` and bind a key. The module binds none:
-
-   ```lua
-   require('iter.review').setup({ placement = 'popup', toggle = true })
-   rex.bind('cmd+r', 'iter_review')
-   ```
-
-3. `rex config reload`.
+agent's pane, or the agent runs it itself. [With Rex](#with-rex) sets it up.
 
 `iter_review` first looks for a Neovim open in the pane's Rex session whose
 folder is in the same repository; a worktree counts as a repository of its own.
 The one in the pane's tab wins, then the first in Rex's order. Rex switches to
 it and the review opens there. A Neovim that holds a review for another agent
-answers busy and doesn't count, and neither does one that fails the call, such
-as a Neovim without iter, or doesn't answer within two seconds
+answers busy and doesn't count. Neither does one that fails the call, such as
+a Neovim without iter, or doesn't answer within two seconds
 ([ADR 13](docs/adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
 Without one, a new Neovim opens in the pane's folder, and quits after an
 approval to the agent it opened for. A pane that runs no agent, such as a
@@ -262,56 +305,10 @@ rex do iter_review -b "$REX_BLOCK"
 rex do iter_review -b "$REX_BLOCK" base=main reuse=false
 ```
 
-The [`iter-review`](skills/iter-review/SKILL.md) skill teaches an agent to do
-that: it runs `rex do iter_review` when its work is ready, ends its turn, and
-reads your hand back as the verdict. Install it with
-`npx skills add black-atom-industries/iter.nvim`.
-
-## Install
-
-iter needs Neovim 0.12 or newer and `git` on `PATH`. `:checkhealth iter`
-checks both, and reports Rex and iter's Rex module.
-
-With `vim.pack`:
-
-```lua
-vim.pack.add({
-    {
-        src = 'https://github.com/black-atom-industries/iter.nvim',
-        version = vim.version.range('*'), -- stable version
-        -- version = 'nightly',
-    },
-})
-
-require('iter').setup()
-```
-
-With lazy.nvim:
-
-```lua
-{
-    'black-atom-industries/iter.nvim',
-    lazy = false,
-    opts = {},
-}
-```
-
-Call `setup()` at startup. It draws annotations in normal file buffers, so a
-plugin manager must not delay it until the first `:Iter`.
-
-## Quick start
-
-```vim
-:Iter             " open or close the status
-:Iter status      " the same
-:Iter review      " open the review tab, or switch to it
-:Iter review main " open it against a branch or another ref
-:Iter commits     " browse the recent commits and their diffs
-:Iter annotate    " open or close the annotation sidebar; in the review, focus its annotations
-:Iter rex install " write the Rex module for iter_review, see Open a review from Rex
-```
-
-`?` lists the keys of the view you are in.
+The [`review-with-iter`](skills/review-with-iter/SKILL.md) skill teaches an
+agent to do that: it runs `rex do iter_review` when its work is ready, ends its
+turn, and reads your hand back as the verdict. [With Rex](#with-rex) installs
+it.
 
 ## Launch from the shell
 
@@ -333,15 +330,11 @@ alias review='nvim iter://review'
 The review opens in a second tab. The first stays empty for the files you
 open from the review, and `:qa` quits both.
 
-> [!IMPORTANT]
-> Load iter at startup, as both [Install](#install) setups do, so Neovim can
-> open its addresses from the shell.
-
 ## Annotations outside iter
 
 Outside its own buffers, iter maps no keys except the draft toggle while a
-draft is open ([ADR 7](docs/adr/0007-window-local-options-only.md)). To annotate from any buffer of a file
-in the repository, map the API yourself:
+draft is open ([ADR 7](docs/adr/0007-window-local-options-only.md)). To
+annotate from any buffer of a file in the repository, map the API yourself:
 
 ```lua
 local iter = require('iter')
@@ -378,17 +371,13 @@ vim.keymap.set('n', '<leader>ax', iter.clear, { desc = 'Clear the annotations' }
   below it, and the annotated lines tinted (`IterAnnotationText`) across the
   full window width, empty lines and wrapped rows included, so a range reads as
   one block.
-- `v` annotates the selected words, and only they are tinted. `V` annotates
-  whole lines.
-- Annotations that are outdated, or on a file or the review, are not tinted.
+- A passage tints only its words. Annotations that are outdated, or on a file
+  or the review, are not tinted.
 - File and review annotations show in the review, in the sidebar and in the
   export.
-- The sidebar lists every annotation of the repository, whether or not the
-  file has changes.
 
 To step between the annotations of the current buffer, map
-`next_annotation()` and `prev_annotation()`. They land on the first annotated
-word, skip outdated annotations, and wrap around at the ends:
+`next_annotation()` and `prev_annotation()` ([Lua API](#lua-api)):
 
 ```lua
 vim.keymap.set('n', ']a', function()
@@ -400,8 +389,7 @@ vim.keymap.set('n', '[a', function()
 end, { desc = 'Previous annotation' })
 ```
 
-Inside iter's diff pane, `]a` and `[a` already step through the annotations
-there.
+iter's diff pane maps `]a` and `[a` itself.
 
 A sign shows only on the first row of a wrapped line. To draw the bar on every
 row of an annotated line, use iter's `statuscolumn()`. It shows what the
@@ -417,11 +405,11 @@ vim.o.statuscolumn = "%!v:lua.require'iter'.statuscolumn()"
 
 `:Iter` opens the status at the left edge of the current tab, sized like the
 [review's file tree](#review-tab). A width set with `:vertical resize` stays
-until the status closes. The current window shows
-the diff of the file under the cursor. `q`, or `:Iter` again, closes the status
-and gives that window back its buffer, options and view. `:Iter` in another tab
-moves the status there, and in the commits tab opens it in the tab the commits
-came from. `iter.open_status()` opens or focuses it and never closes it.
+until the status closes. The current window shows the diff of the file under
+the cursor. `q`, or `:Iter` again, closes the status and gives that window back
+its buffer, options and view. `:Iter` in another tab moves the status there,
+and in the commits tab opens it in the tab the commits came from.
+`iter.open_status()` opens or focuses it and never closes it.
 
 **Header.** `HEAD <branch>  ↑n ↓m  <upstream>`, and below it the number of
 files with how many are staged and partly staged:
@@ -494,22 +482,23 @@ and the window above shows the diff. `:Iter` on an open drawer focuses it, and
 **File tree.** The left window lists the changed files as a tree. With
 `review.tree_width = 'auto'`, the default, it grows to show every file name
 whole, from `review.tree_min_width` up to `review.tree_max_width` or half the
-editor, whichever is less. It fits at open, on a
-base change and when the editor's columns change. A refresh only grows it, so
+editor, whichever is less. It fits at open, on a base change and when the
+editor's columns change. A refresh only grows it, so
 the diff stays put as files come and go. Under `diff.layout = 'auto'` it stops
 before the diff would lose the split layout. A number in `review.tree_width`
 fixes the width.
 
 **Line counts.** Every file row of the review, the status and the commits tab
 shows the lines it adds and deletes, `+n` for an untracked file and `bin` for a
-binary one. An untracked file above 10 MB shows no count. The counts keep their cells inside the tree's width, so a long name
-fades out before them. `gc` (`counts`) hides or shows them in all the trees and
-holds for the session; `review.tree_counts` sets how a session starts.
+binary one. An untracked file above 10 MB shows no count. The counts keep
+their cells inside the tree's width, so a long name fades out before them.
+`gc` (`counts`) hides or shows them in all the trees and holds for the
+session; `review.tree_counts` sets how a session starts.
 
-A name is never shortened with `…`: what doesn't fit fades out before the row's
-marks or the window's edge, and the diff header shows the file's path. A width set with `:vertical resize` stays
-until the review closes, down to half the editor while the editor is too small
-for it.
+A name is never shortened with `…`: what doesn't fit fades out before the
+row's marks or the window's edge, and the diff header shows the file's path. A
+width set with `:vertical resize` stays until the review closes, down to half
+the editor while the editor is too small for it.
 
 ```
  iter.nvim
@@ -531,11 +520,11 @@ for it.
  b base  = all  ? help
 ```
 
-- Under `Review` the title names the branch, or the base: `since main (a1b2c3d)`
+- Under `Review` a row names the branch, or the base: `since main (a1b2c3d)`
   for a branch and its merge-base, `since v1.0 (a1b2c3d)` for a typed ref and
-  its commit, `from a1b2c3d` for a picked commit. Below it a line counts the files, and
-  the reviewed progress follows, with `· ↻ n` for files changed since they were
-  reviewed.
+  its commit, `from a1b2c3d` for a picked commit. A line counts the files and
+  their lines, as `Since main · 6 files · +120 −14` against a base, and the
+  reviewed progress follows, with `· ↻ n` for files changed since reviewed.
 - Directories come first, a chain of single directories on one row
   (`lua/iter/`), all open at first. `h` closes the directory, or on a file the
   directory it is in; `l` opens it; `<CR>` on a directory does either. A
@@ -548,16 +537,18 @@ for it.
   its side. `<CR>` moves into the diff.
 - `s` and `u` stage and unstage the file, or every file below a directory.
   `d` and `I` work on a file.
-- The key hints sit at the bottom.
+- The key hints sit at the bottom, and the [hand back button](#hand-back)
+  below them while the annotations window is closed.
 
 **Annotations.** From 160 tab columns (`annotate.review_breakpoint`) the
 annotations window sits right of the diff at full height, below that under the
 tree, as tall as its lines need: at least a third of the column, at most half,
 and the tree gives up the rows. Beyond half it scrolls. A height you set by
-hand stays until the annotations change. It is the [annotation sidebar](#annotation-sidebar), listing the tree's
-files first: moving through it previews each annotation in the diff, `<CR>`
-goes into the diff at it, `<C-j>` back to the tree, and `q` closes the review.
-Files with changes carry an `M`. The window moves as the tab resizes, keeping
+hand stays until the annotations or the editor's height change. It is the
+[annotation sidebar](#annotation-sidebar), listing the tree's files first:
+moving through it previews each annotation in the diff, `<CR>` goes into the
+diff at it, `<C-j>` back to the tree, and `q` closes the review. Files with
+changes carry an `M`. The window moves as the tab resizes, keeping
 the selected annotation. Closed, it stays closed until `:Iter annotate` or
 `iter.annotations()`.
 
@@ -573,9 +564,14 @@ tree's place (`/` searches it, `q` goes back to the tree unchanged):
    the default branch the list starts with Working changes, then
    `since <upstream>`, which shows what isn't pushed yet.
 2. Working changes, the index and worktree as in the status.
-3. Local, then remote branches. A branch means its merge-base with `HEAD`.
+3. Local, then remote branches. A branch means its merge-base with `HEAD`,
+   read again on every refresh.
 4. The last 20 commits, each as its short sha and subject. A commit means its
    parent, so the commit is included.
+
+A ref typed after `:Iter review`, or passed as `iter.review({ base })`, that
+isn't a branch, such as `HEAD~3` or `v1.0`, is where the review starts: that
+commit itself is not part of it.
 
 While the list shows, the diff window previews the base under the cursor,
 the count of commits and files at the top:
@@ -599,11 +595,12 @@ the commits and `+ n untracked` under the files, and the pull request line
 goes. A commit shows its message and every commit from it to `HEAD`; Working
 changes the files against `HEAD`. `<CR>` or `q` gives the window its diff back.
 
-The copied prompt names the base with the title's words after `Reviewed`, as in
-`Reviewed since main (a1b2c3d)`. The line under the title drops the sha:
-`Since main` or `From a1b2c3d`. Against a base the tree lists the files that
-differ from it, committed and uncommitted together, and `s`, `u`, `d` and `I`
-warn instead of acting. The new side of every diff is the file on disk. If the
+The copied prompt names the base as the row under `Review` does, as in
+`Reviewed since main (a1b2c3d)`. Against a base the tree lists the files that
+differ from it, committed and uncommitted together, without staging icons, and
+`s`, `u`, `d` and `I` warn instead of acting. The new side of every diff is the
+file on disk
+([ADR 2](docs/adr/0002-the-review-compares-a-base-with-the-worktree.md)). If the
 base's branch is gone, or a remembered commit is no longer in the history of
 `HEAD` after a rebase, iter warns and shows working changes. On a detached
 `HEAD` a picked base applies to the open review only.
@@ -984,6 +981,7 @@ iter.annotations()                   -- open the review with its annotations foc
 iter.sidebar()                       -- same as :Iter annotate
 iter.yank()                          -- copy the annotations as a prompt
 iter.yank({ ids = { id } })          -- copy only the annotations with these ids
+iter.clear()                         -- remove every annotation of the repository, after a confirm
 iter.statusline()                    -- text for your statusline
 iter.statuscolumn()                  -- a 'statuscolumn' with the bar on wrapped rows
 iter.uri()                           -- address of the review's diff cursor
@@ -1036,13 +1034,10 @@ vim.o.statusline = "%f %m%=%{v:lua.require'iter'.statusline()} "
 
 `statuscolumn()` returns a 'statuscolumn' format that shows the default
 columns. On the wrapped rows of an annotated line it draws the sign's bar in
-the sign column, so the bar runs down the whole line. iter never sets
-the global 'statuscolumn'; its own windows set a window-local one
+the sign column, so the bar runs down the whole line
+([Annotations outside iter](#annotations-outside-iter)). iter never sets the
+global 'statuscolumn'; its own windows set a window-local one
 ([ADR 7](docs/adr/0007-window-local-options-only.md)).
-
-```lua
-vim.o.statuscolumn = "%!v:lua.require'iter'.statuscolumn()"
-```
 
 `uri()` returns `iter://review/<path>#L<n>` for the cursor in the review's
 diff, with the worktree line of the cursor row, and `nil` elsewhere. Save it
@@ -1176,17 +1171,18 @@ The ribbons take their colours from these groups: bands from the bg of
 
 In the split layout, smooth bands between the two sides show how a change on one
 side maps to the other, and the change under the cursor takes a stronger tint on
-both sides and its band. They need a terminal based on Ghostty or Kitty: iter draws them as
-pixels with the Kitty graphics protocol and Unicode placeholders. Every other
-terminal, tmux included, shows the split with `╱` filler rows
+both sides and its band. They need a terminal based on Ghostty or Kitty: iter
+draws them as pixels with the Kitty graphics protocol and Unicode
+placeholders. Every other terminal, tmux included, shows the split with `╱`
+filler rows
 ([ADR 6](docs/adr/0006-split-ribbons-depend-on-a-graphics-probe.md)).
 
 ### Files
 
 Annotations, reviewed marks and the branch's base live in
-`stdpath('data')/iter/<repo>/<branch>.json`
-([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)), the log in
-`stdpath('state')/iter/iter.log`.
+`stdpath('data')/iter/<repo>/<branch>.json`, and linked worktrees share them
+([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)).
+The log lives in `stdpath('state')/iter/iter.log`.
 
 ## Development
 

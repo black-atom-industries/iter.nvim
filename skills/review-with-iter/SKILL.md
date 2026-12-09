@@ -1,5 +1,5 @@
 ---
-name: iter-review
+name: review-with-iter
 description: Ask the user for a code review in Rex when your work is ready for review. Opens iter.nvim on this repository and sends the verdict back into your pane.
 ---
 
