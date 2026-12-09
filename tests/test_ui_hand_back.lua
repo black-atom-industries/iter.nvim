@@ -74,6 +74,9 @@ local function bands(buf)
     return result[1], result[2]
 end
 
+-- The logo row, as `bands` lists it.
+local LOGO = { 1, ' iter.nvim', 'IterLogo' }
+
 --- The logo row on line 1 and the button on the last three lines of a
 --- buffer of `count` lines, with `label` in `group`.
 ---@param count integer
@@ -116,12 +119,13 @@ T['button']['offers to copy the feedback with the count of annotations'] = funct
     open_review()
     helpers.wait_until(child, S .. [[ ~= nil]])
 
-    local tree, count = bands(R .. '.tree.buf')
+    local tree = bands(R .. '.tree.buf')
     local feedback = 'Copy feedback (2)'
 
-    eq(tree, logo_and_button(count, feedback, 'IterHandBackFeedback'))
+    -- The annotations right of the diff carry the button; the tree keeps
+    -- its logo and its hints.
+    eq(tree, { LOGO })
 
-    -- The annotations right of the diff carry the logo and the button too.
     local side, side_count = bands(S .. '.buf')
 
     eq(side, logo_and_button(side_count, feedback, 'IterHandBackFeedback'))
@@ -148,18 +152,41 @@ T['button']['counts an annotation written from outside, in the tree and the anno
     eq(
         vim.trim(
             child.lua_get(
-                'vim.api.nvim_buf_get_lines(' .. S .. '.buf, 1, 2, false)[1]'
+                'vim.api.nvim_buf_get_lines(' .. S .. '.buf, 2, 3, false)[1]'
             )
         ),
         'Annotations (3)'
     )
 
     local feedback = 'Copy feedback (3)'
-    local tree, count = bands(R .. '.tree.buf')
     local side, side_count = bands(S .. '.buf')
 
-    eq(tree, logo_and_button(count, feedback, 'IterHandBackFeedback'))
+    eq(bands(R .. '.tree.buf'), { LOGO })
     eq(side, logo_and_button(side_count, feedback, 'IterHandBackFeedback'))
+end
+
+T['button']['moves to the tree when the annotations window closes, and back'] = function()
+    start(170)
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    eq(bands(R .. '.tree.buf'), { LOGO })
+
+    child.lua('vim.api.nvim_win_close(' .. S .. '.win, true)')
+    helpers.wait_until(child, R .. [[.annotations_closed]])
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(
+        tree,
+        logo_and_button(count, 'Copy feedback (2)', 'IterHandBackFeedback')
+    )
+
+    child.lua([[require('iter').annotations()]])
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    eq(bands(R .. '.tree.buf'), { LOGO })
 end
 
 T['button']['turns to the approval once the feedback is cleared'] = function()
@@ -271,10 +298,9 @@ T['button in Rex']['offers to send the feedback'] = function()
     open_review()
     helpers.wait_until(child, S .. [[ ~= nil]])
 
-    local tree, count = bands(R .. '.tree.buf')
     local side, side_count = bands(S .. '.buf')
 
-    eq(tree, logo_and_button(count, 'Feedback (2)', 'IterHandBackFeedback'))
+    eq(bands(R .. '.tree.buf'), { LOGO })
     eq(
         side,
         logo_and_button(side_count, 'Feedback (2)', 'IterHandBackFeedback')

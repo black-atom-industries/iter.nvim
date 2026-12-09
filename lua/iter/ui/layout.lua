@@ -1022,14 +1022,14 @@ function M.commits(recent, width, now, panel)
 end
 
 --- The logo row that tops the tree and the annotation sidebar: iter's
---- wordmark on a band of its own across the window.
+--- wordmark on a band of its own across the window, then an empty row.
 ---@return IterRenderLine[]
 function M.logo()
     local line = render.line(' iter.nvim')
 
     line.line_hl_group = 'IterLogo'
 
-    return { line }
+    return { line, render.line('') }
 end
 
 ---@class IterHandBackState what the review would hand back

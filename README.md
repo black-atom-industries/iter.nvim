@@ -162,8 +162,9 @@ the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
 The button at the bottom of the tree says what `H` does: `H  Copy feedback (3)`
 in orange with annotations, `H  Copy approval` in green without. A review
 with no changes and no annotations has nothing to approve: the button reads
-`H  Nothing to approve` in grey, in Rex too, and `H` hands back nothing. The
-annotations window right of the diff shows the button too. `y` copies the annotation
+`H  Nothing to approve` in grey, in Rex too, and `H` hands back nothing. While
+the annotations window sits right of the diff, the button is at its bottom
+instead, and the tree ends with its key hints. `y` copies the annotation
 under the cursor, or the file's annotations, and `Y` all of them, as the same
 feedback.
 
@@ -509,7 +510,10 @@ until the review closes, down to half the editor while the editor is too small
 for it.
 
 ```
+ iter.nvim
+
  Review HEAD main
+
  Working changes · 6 files · +120 −14
  reviewed ▰▰▱▱▱▱▱▱▱▱▱▱ 2 of 6 · ↻ 1
 
@@ -526,7 +530,7 @@ for it.
 
 - The title names the branch, or the base: `since main (a1b2c3d)` for a branch
   and its merge-base, `since v1.0 (a1b2c3d)` for a typed ref and its commit,
-  `from a1b2c3d` for a picked commit. The line under it counts the files, and
+  `from a1b2c3d` for a picked commit. Below it a line counts the files, and
   the reviewed progress follows, with `· ↻ n` for files changed since they were
   reviewed.
 - Directories come first, a chain of single directories on one row
