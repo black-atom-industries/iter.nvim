@@ -611,10 +611,10 @@ end
 
 --- Send `text` to the agent in `block` as its next message: paste it, then
 --- press Enter. Nothing is sent when `pid` no longer runs in the block's
---- foreground, when Rex marks the agent blocked, as at a permission prompt
---- or a question, or when the agent reported no state, since Enter could
---- answer a dialog Rex can't see. A failed Enter after the paste still
---- counts as sent, and the block takes the focus.
+--- foreground, or when Rex marks the agent blocked, as at a permission
+--- prompt or a question, since Enter would answer it. An agent that reports
+--- no state gets the text too. A failed Enter after the paste still counts
+--- as sent, and the block takes the focus.
 ---@param block string
 ---@param pid? integer the agent's process, as recorded when it was chosen
 ---@param text string
@@ -674,14 +674,6 @@ function M.send(block, pid, text)
             sent = false,
             label = agent.label,
             reason = who .. ' is ' .. blocked,
-        }
-    end
-
-    if agent.state == NO_STATE then
-        return {
-            sent = false,
-            label = agent.label,
-            reason = who .. ' has not reported its state to Rex',
         }
     end
 

@@ -305,15 +305,18 @@ T['send()']['refuses when another program runs in the block now'] = function()
     eq(refused(X.SHELL, 94666), 'the agent no longer runs in 7d7f85')
 end
 
-T['send()']['refuses an agent that reported no state'] = function()
+T['send()']['sends to an agent that reported no state'] = function()
     local world = X.world('/nowhere')
 
     world.blocks[X.CLAUDE].program_status = { records = {} }
     start_in_rex(world)
 
     eq(
-        refused(X.CLAUDE, X.CLAUDE_PID),
-        'claude · Fix login redirect in 9ba798 has not reported its state to Rex'
+        child.lua_get(
+            [[require('iter.rex').send(...)]],
+            { X.CLAUDE, X.CLAUDE_PID, 'Looks good' }
+        ),
+        { sent = true, label = 'claude · Fix login redirect' }
     )
 end
 
