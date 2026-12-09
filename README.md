@@ -251,6 +251,11 @@ rex do iter_review -b "$REX_BLOCK"
 rex do iter_review -b "$REX_BLOCK" base=main reuse=false
 ```
 
+The [`iter-review`](skills/iter-review/SKILL.md) skill teaches an agent to do
+that: it runs `rex do iter_review` when its work is ready, ends its turn, and
+reads your hand back as the verdict. Install it with
+`npx skills add black-atom-industries/iter.nvim`.
+
 ## Install
 
 iter needs Neovim 0.12 or newer and `git` on `PATH`. `:checkhealth iter`

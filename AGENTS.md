@@ -23,9 +23,9 @@ Scope, architecture and Lua conventions live in `docs/CONVENTIONS.md`. Read it b
 
 ## Trying a branch
 
-Nik's Neovim loads iter from the folder it starts in when that folder is a worktree (`iter.nvim-*`), else from the main
-checkout. To show him a branch, have him start `nvim` from its worktree; a Neovim already open keeps the code it started
-with.
+Nik's Neovim loads iter from the folder it starts in when that folder is a worktree (`iter.nvim.worktrees/<name>`), else
+from the main checkout. To show him a branch, have him start `nvim` from its worktree; a Neovim already open keeps the
+code it started with.
 
 ## Skills
 
