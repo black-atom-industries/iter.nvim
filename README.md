@@ -146,8 +146,8 @@ Notes:
   iter update. `:checkhealth iter` and the review say when the module is
   outdated.
 - The module binds no keys.
-- iter sends only to agents that report their state to Rex, which steps 4 and
-  5 set up. Any other agent gets the text on the clipboard.
+- Steps 4 and 5 let Rex tell iter when an agent waits on a permission or a
+  question, so a hand back never answers it.
 
 ### Hand back in Rex
 
@@ -158,7 +158,7 @@ and presses Enter.
 - Without one, `H` opens a picker of the session's agents. Its first row
   copies instead.
 - iter copies instead, and says why, when the agent waits on a question or a
-  permission, reports no state, or no longer runs in its pane.
+  permission, or no longer runs in its pane.
 - A review in a popup minimizes it after the feedback.
 - After an approval Rex shows the agent's pane, and the review ends.
 
