@@ -17,10 +17,39 @@ if vim.env.ITER_TEST_HOME == nil then
     vim.env.XDG_DATA_HOME = home .. '/data'
     vim.env.XDG_STATE_HOME = home .. '/state'
     vim.env.XDG_CACHE_HOME = home .. '/cache'
-    for _, dir in ipairs({ 'config', 'data', 'state', 'cache' }) do
+    for _, dir in ipairs({ 'config', 'data', 'state', 'cache', 'tmp' }) do
         vim.fn.mkdir(home .. '/' .. dir, 'p')
     end
 end
+
+-- Tests never reach the real Rex: a run inside Rex would otherwise paste
+-- into the live agents' panes. Without Rex's pane variables iter sees no
+-- Rex, and the only `rex` on PATH is the stub in tests/bin, which fails.
+-- Child Neovims inherit all of it.
+for _, name in ipairs({
+    'REX_BLOCK',
+    'REX_SERVER',
+    'REX_SESSION',
+    'REX_BIN_DIR',
+    'ITER_REX_TARGET',
+    'ITER_REX_PID',
+    'ITER_REX_OWNED',
+    'ITER_REX_MODULE',
+}) do
+    vim.env[name] = nil
+end
+
+local stub_dir = tests_dir .. '/bin'
+local path = { stub_dir }
+
+for _, dir in ipairs(vim.split(vim.env.PATH or '', ':', { trimempty = true })) do
+    if dir ~= stub_dir and vim.fn.executable(dir .. '/rex') == 0 then
+        table.insert(path, dir)
+    end
+end
+
+vim.env.PATH = table.concat(path, ':')
+vim.env.TMPDIR = vim.env.ITER_TEST_HOME .. '/tmp'
 
 -- Isolate every git call, from tests and from the plugin, from the user's git
 -- config, and pin identity and dates so commit hashes are reproducible.

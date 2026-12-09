@@ -182,6 +182,7 @@ end
 ---@field kind 'feedback'|'approval'
 ---@field text string
 ---@field count integer the annotations of feedback; for an approval the files not marked reviewed
+---@field annotations IterAnnotation[] the annotations feedback holds; none for an approval
 
 --- What `H` hands back: the export of `opts.annotations` as feedback, or
 --- without annotations the approval.
@@ -201,6 +202,7 @@ function M.hand_back(opts)
                 since = opts.since,
             }),
             count = #opts.annotations,
+            annotations = opts.annotations,
         }
     end
 
@@ -214,30 +216,24 @@ function M.hand_back(opts)
             reviewed = summary,
         }),
         count = summary ~= nil and summary.total - summary.reviewed or 0,
+        annotations = {},
     }
 end
 
 --- Put `text` in `"` and in `+` when a clipboard provider exists.
 ---@param text string
-local function copy(text)
+function M.copy(text)
+    vim.validate('text', text, 'string')
+
     vim.fn.setreg('"', text, 'l')
     pcall(vim.fn.setreg, '+', text, 'l')
 end
 
---- Ask on the command line; only `y` answers yes.
----@param n integer
+--- Ask `question` on the command line; only `y` answers yes.
+---@param question string
 ---@return boolean
-local function ask_clear(n)
-    vim.api.nvim_echo({
-        {
-            string.format(
-                'Copied %d annotation%s. %s [y/N]',
-                n,
-                n == 1 and '' or 's',
-                n == 1 and 'Clear it?' or 'Clear them?'
-            ),
-        },
-    }, false, {})
+local function ask(question)
+    vim.api.nvim_echo({ { question .. ' [y/N]' } }, false, {})
     vim.cmd.redraw()
 
     local ok, key = pcall(vim.fn.getcharstr)
@@ -248,13 +244,13 @@ local function ask_clear(n)
     return ok and (key == 'y' or key == 'Y')
 end
 
---- Ask once whether to remove `annotations`, which were just copied, and
---- remove only those.
+--- Ask once whether to remove `annotations` and remove only those.
 ---@param root string
 ---@param annotations IterAnnotation[]
+---@param question string
 ---@param on_clear? fun()
-local function offer_clear(root, annotations, on_clear)
-    if not ask_clear(#annotations) then
+local function offer_clear(root, annotations, question, on_clear)
+    if not ask(question) then
         return
     end
 
@@ -271,6 +267,38 @@ local function offer_clear(root, annotations, on_clear)
     if on_clear ~= nil then
         on_clear()
     end
+end
+
+--- The question after copying `n` annotations.
+---@param n integer
+---@return string
+local function copied_question(n)
+    return string.format(
+        'Copied %d annotation%s. %s',
+        n,
+        n == 1 and '' or 's',
+        n == 1 and 'Clear it?' or 'Clear them?'
+    )
+end
+
+--- Ask once whether to remove `annotations`, which were just sent to an
+--- agent, and remove only those.
+---@param root string
+---@param annotations IterAnnotation[]
+---@param on_clear? fun() after they are removed
+function M.clear_sent(root, annotations, on_clear)
+    vim.validate('root', root, 'string')
+    vim.validate('annotations', annotations, 'table')
+
+    local n = #annotations
+
+    offer_clear(
+        root,
+        annotations,
+        n == 1 and 'Clear the sent annotation?'
+            or string.format('Clear the %d sent annotations?', n),
+        on_clear
+    )
 end
 
 ---@class IterYankOptions
@@ -307,13 +335,18 @@ function M.yank(opts)
         return
     end
 
-    copy(M.text(annotations, {
+    M.copy(M.text(annotations, {
         intro = opts.config.options.export.intro,
         order = opts.order,
         lines_of = list.reader(opts.root),
         since = opts.since,
     }))
-    offer_clear(opts.root, annotations, opts.on_clear)
+    offer_clear(
+        opts.root,
+        annotations,
+        copied_question(#annotations),
+        opts.on_clear
+    )
 end
 
 ---@class IterCopyHandBackOptions
@@ -324,18 +357,16 @@ end
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 ---@field on_clear? fun() after the copied annotations are removed
 
---- Copy what `hand_back` gives for the stored annotations of `opts.root`:
---- feedback, then ask once whether to remove the annotations it holds, or
---- the approval.
+--- What `hand_back` gives for the stored annotations of `opts.root`.
 ---@param opts IterCopyHandBackOptions
 ---@return IterHandBack
-function M.copy_hand_back(opts)
+function M.stored_hand_back(opts)
     vim.validate('opts', opts, 'table')
 
-    local annotations = store.cached(opts.root, true).annotations
     local export = opts.config.options.export
-    local result = M.hand_back({
-        annotations = annotations,
+
+    return M.hand_back({
+        annotations = store.cached(opts.root, true).annotations,
         intro = export.intro,
         approval = export.approval,
         order = opts.order,
@@ -343,11 +374,25 @@ function M.copy_hand_back(opts)
         since = opts.since,
         reviewed = opts.reviewed,
     })
+end
 
-    copy(result.text)
+--- Copy what `hand_back` gives for the stored annotations of `opts.root`:
+--- feedback, then ask once whether to remove the annotations it holds, or
+--- the approval.
+---@param opts IterCopyHandBackOptions
+---@return IterHandBack
+function M.copy_hand_back(opts)
+    local result = M.stored_hand_back(opts)
+
+    M.copy(result.text)
 
     if result.kind == 'feedback' then
-        offer_clear(opts.root, annotations, opts.on_clear)
+        offer_clear(
+            opts.root,
+            result.annotations,
+            copied_question(#result.annotations),
+            opts.on_clear
+        )
     else
         vim.api.nvim_echo({ { 'Copied the approval' } }, false, {})
     end

@@ -60,6 +60,7 @@ local watch = require('iter.watch')
 ---@field closed boolean
 ---@field on_annotations? fun()
 ---@field on_close? fun(review: IterReview)
+---@field rex_target? IterRexTarget the agent in Rex the review was opened for; `H` sends there and nowhere else
 local Review = {}
 Review.__index = Review
 
@@ -139,6 +140,7 @@ function Review.open(opts)
         on_annotations = opts.on_annotations,
         on_close = opts.on_close,
         config = opts.config,
+        rex_target = require('iter.rex').take(),
     }, Review)
 
     -- The diff window belongs to the view, so a buffer that takes its place
@@ -179,8 +181,8 @@ function Review.open(opts)
             return self:hints()
         end,
         top = layout.logo,
-        bottom = function()
-            return layout.hand_back_button(self:hand_back_state())
+        bottom = function(width)
+            return layout.hand_back_button(self:hand_back_state(), width)
         end,
         on_select = function(node)
             if not self.quiet and node.kind == 'file' then
@@ -531,12 +533,16 @@ function Review:load_store()
 
     local annotations_changed =
         not vim.deep_equal(before_annotations, self.annotations)
+    local reviewed_changed = not vim.deep_equal(before_reviewed, self.reviewed)
 
     if annotations_changed then
         self.view:set_annotations(self.annotations, root)
+    end
 
-        -- Its button counts the review's annotations, which its own store
-        -- watch may have drawn before this read.
+    if annotations_changed or reviewed_changed then
+        -- Its button counts the review's annotations and the files not
+        -- marked reviewed, which its own store watch may have drawn before
+        -- this read.
         local open = sidebar.of(self.tab)
 
         if open ~= nil and open.mode ~= nil then
@@ -553,8 +559,7 @@ function Review:load_store()
         end)
     end
 
-    return annotations_changed
-        or not vim.deep_equal(before_reviewed, self.reviewed)
+    return annotations_changed or reviewed_changed
 end
 
 --- A file row starts with its reviewed mark and, in working changes, its
@@ -2134,8 +2139,8 @@ function Review:sidebar_mode()
                 self:close()
             end,
         },
-        bottom = function()
-            return layout.hand_back_button(self:hand_back_state())
+        bottom = function(width)
+            return layout.hand_back_button(self:hand_back_state(), width)
         end,
         on_close = function()
             self.annotations_closed = true
@@ -3166,22 +3171,27 @@ function Review:hand_back_state()
     return {
         count = #self.annotations,
         unreviewed = summary.total - summary.reviewed,
+        rex = require('iter.rex').inside(),
     }
 end
 
---- Copy the annotations as feedback and ask whether to clear them, or
---- without annotations copy the approval.
+--- Hand the annotations back as feedback, or without annotations the
+--- approval: into the agent's pane in Rex, else to the clipboard.
 function Review:hand_back()
     local root = self.changes.root
 
-    require('iter.export').copy_hand_back({
+    require('iter.rex.hand_back').run({
         root = root,
         config = self.config,
         order = file_order(self:paths()),
         since = self:since(root),
         reviewed = reviewed.summary(self.reviewed),
+        target = self.rex_target,
         on_clear = function()
             self:annotations_changed()
+        end,
+        on_end = function()
+            self:close()
         end,
     })
 end

@@ -6,7 +6,7 @@
 
 local M = {}
 
-local HAND_BACK = 'Copy the feedback, or the approval without annotations'
+local HAND_BACK = 'Hand back the feedback, or the approval without annotations'
 
 -- Per view, every action in help order with its description and, optionally,
 -- the modes it maps in (normal mode when omitted).

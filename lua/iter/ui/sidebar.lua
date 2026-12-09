@@ -35,7 +35,7 @@ local M = {}
 ---@field on_cursor fun(item?: IterAnnotationItem) after the cursor settled on a line
 ---@field jump fun(item: IterAnnotationItem) `<CR>` on an annotation
 ---@field handlers table<string, fun()> actions that replace or join the sidebar's own
----@field bottom? fun(): IterRenderLine[] lines below the hints, while the sidebar sits at the tab's edge
+---@field bottom? fun(width: integer): IterRenderLine[] lines below the hints, while the sidebar sits at the tab's edge
 ---@field on_close? fun() after the sidebar's window closed
 
 ---@class IterSidebarPlacement where a review's sidebar opens, in place of the tab's edge
@@ -377,13 +377,14 @@ function Sidebar:render()
     )
     -- Under the review's tree the tree has the logo and the button.
     local edge = self.placement == nil
+    local width = vim.api.nvim_win_get_width(self.win)
     local lines, rows = M.lines(groups, {
-        width = vim.api.nvim_win_get_width(self.win),
+        width = width,
         height = vim.api.nvim_win_get_height(self.win),
         hints = hints_of(self.config.keys.annotate),
         changed = mode and mode.changed() or nil,
         top = edge and layout.logo() or nil,
-        bottom = edge and mode and mode.bottom and mode.bottom() or nil,
+        bottom = edge and mode and mode.bottom and mode.bottom(width) or nil,
     })
 
     self.rows = rows

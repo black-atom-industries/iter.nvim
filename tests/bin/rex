@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stands first on PATH in every test run, so a test can never reach the real
+# Rex and paste into a live agent's pane.
+echo "the real rex was called from a test" >&2
+exit 1

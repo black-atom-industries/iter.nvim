@@ -829,4 +829,66 @@ T['hand_back_button()']['fits its label in 26 columns'] = function()
     eq(vim.fn.strdisplaywidth(label.text) <= 26, true)
 end
 
+---@param state IterHandBackState
+---@param width? integer
+---@return string
+local function label_row(state, width)
+    return layout.hand_back_button(state, width)[2].text
+end
+
+T['hand_back_button()']['in Rex offers to send the feedback'] = function()
+    eq(
+        button_rows(
+            layout.hand_back_button({ count = 3, unreviewed = 2, rex = true })
+        ),
+        {
+            { '', 'IterHandBackFeedback' },
+            { ' H  Feedback (3)', 'IterHandBackFeedback' },
+            { '', 'IterHandBackFeedback' },
+        }
+    )
+end
+
+T['hand_back_button()']['in Rex offers to approve'] = function()
+    eq(
+        button_rows(
+            layout.hand_back_button({ count = 0, unreviewed = 0, rex = true })
+        ),
+        {
+            { '', 'IterHandBackApprove' },
+            { ' H  Approve', 'IterHandBackApprove' },
+            { '', 'IterHandBackApprove' },
+        }
+    )
+    eq(
+        label_row({ count = 0, unreviewed = 2, rex = true }, 34),
+        ' H  Approve (2 unreviewed)'
+    )
+end
+
+T['hand_back_button()']['in Rex says left where unreviewed does not fit'] = function()
+    local function state(n)
+        return { count = 0, unreviewed = n, rex = true }
+    end
+
+    eq(label_row(state(9), 26), ' H  Approve (9 unreviewed)')
+    eq(label_row(state(12), 26), ' H  Approve (12 left)')
+    eq(label_row(state(12), 27), ' H  Approve (12 unreviewed)')
+end
+
+T['hand_back_button()']['never needs more than 26 columns'] = function()
+    for _, rex in ipairs({ true, false }) do
+        for _, n in ipairs({ 0, 1, 9, 10, 99, 100, 999, 1000, 9999 }) do
+            for _, state in ipairs({
+                { count = n, unreviewed = 0, rex = rex },
+                { count = 0, unreviewed = n, rex = rex },
+            }) do
+                local text = label_row(state, 26)
+
+                eq({ text, vim.fn.strdisplaywidth(text) <= 26 }, { text, true })
+            end
+        end
+    end
+end
+
 return T

@@ -450,6 +450,7 @@ T['hand_back']['with annotations is the feedback with their count'] = function()
         kind = 'feedback',
         text = text(FIXTURE, nil, nil, MAIN),
         count = #FIXTURE,
+        annotations = FIXTURE,
     })
 end
 
@@ -459,6 +460,7 @@ T['hand_back']['without annotations is the approval with the files left'] = func
         text = APPROVAL
             .. '\nReviewed since main (a1a1a1a). 3 of 4 files are not marked reviewed.',
         count = 3,
+        annotations = {},
     })
 end
 
@@ -467,6 +469,7 @@ T['hand_back']['without annotations or reviewed marks counts nothing left'] = fu
         kind = 'approval',
         text = APPROVAL .. '\nReviewed since main (a1a1a1a).',
         count = 0,
+        annotations = {},
     })
 end
 
