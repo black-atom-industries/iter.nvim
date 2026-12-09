@@ -88,7 +88,7 @@ local function file_columns()
         for _, item in ipairs(r:files()) do
             table.insert(items, item.code .. ' ' .. item.path)
         end
-        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 4, 5, false)[1]
+        local subtitle = vim.api.nvim_buf_get_lines(r.tree.buf, 5, 6, false)[1]
         return { { title = vim.trim(subtitle):gsub(' · .*$', ''), items = items } }
     end)()]])
 end
@@ -162,14 +162,17 @@ local function stored_base()
     return child.lua_get([[require('iter.store').load(vim.fn.getcwd()).base]])
 end
 
---- The tree's title line, with a blank after it.
+--- The tree's title, `Review` and the line under it joined by a space,
+--- with a blank after it.
 ---@return string
 local function header_text()
-    return vim.trim(
-        child.lua_get(
-            'vim.api.nvim_buf_get_lines(' .. R .. '.tree.buf, 2, 3, false)[1]'
-        )
-    ) .. ' '
+    local lines = child.lua_get(
+        'vim.api.nvim_buf_get_lines(' .. R .. '.tree.buf, 2, 4, false)'
+    )
+
+    eq(vim.trim(lines[1]), 'Review')
+
+    return 'Review ' .. vim.trim(lines[2]) .. ' '
 end
 
 --- What `git` says about the index and `b.txt`, to tell any write.
@@ -219,7 +222,7 @@ T['open'][':Iter review main lists the changes since main without staging icons'
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 7, 8, false)[1]'
+                    .. '.tree.buf, 8, 9, false)[1]'
             )
         ),
         'M a.txt'
@@ -256,7 +259,7 @@ T['open']['the subtitle names the base and counts the files'] = function()
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 4, 5, false)[1]'
+                    .. '.tree.buf, 5, 6, false)[1]'
             )
         ),
         'Since main · 4 files'

@@ -35,8 +35,9 @@ local M = {}
 ---@field on_cursor fun(item?: IterAnnotationItem) after the cursor settled on a line
 ---@field jump fun(item: IterAnnotationItem) `<CR>` on an annotation
 ---@field handlers table<string, fun()> actions that replace or join the sidebar's own
----@field bottom? fun(width: integer): IterRenderLine[] lines below the hints, while the sidebar sits at the tab's edge
+---@field bottom? fun(width: integer, room?: integer): IterRenderLine[] lines below the hints; `room` is the rows the window has left for them, nil for as many as they like
 ---@field on_close? fun() after the sidebar's window closed
+---@field on_render? fun() after the sidebar drew its lines
 
 ---@class IterSidebarPlacement where a review's sidebar opens, in place of the tab's edge
 ---@field below integer the window it opens below, in that window's column
@@ -60,6 +61,7 @@ local M = {}
 ---@field placement? IterSidebarPlacement
 ---@field cursor_timer? uv.uv_timer_t runs the last scheduled `mode.on_cursor`
 ---@field mapped? table<string, fun()> the actions mapped on the buffer, the mode's joined in
+---@field natural? integer with a mode's bottom lines, the rows the sidebar shows all its lines in, as last drawn
 local Sidebar = {}
 Sidebar.__index = Sidebar
 
@@ -375,17 +377,38 @@ function Sidebar:render()
         mode and mode.order() or nil,
         list.reader(self.root)
     )
-    -- Under the review's tree the tree has the logo and the button.
+    -- Under the review's tree the tree has the logo.
     local edge = self.placement == nil
     local width = vim.api.nvim_win_get_width(self.win)
-    local lines, rows = M.lines(groups, {
+    local height = vim.api.nvim_win_get_height(self.win)
+    local opts = {
         width = width,
-        height = vim.api.nvim_win_get_height(self.win),
+        height = height,
         hints = hints_of(self.config.keys.annotate),
         changed = mode and mode.changed() or nil,
         top = edge and layout.logo() or nil,
-        bottom = edge and mode and mode.bottom and mode.bottom(width) or nil,
-    })
+    }
+    local bottom
+
+    if mode ~= nil and mode.bottom ~= nil then
+        -- The lines without the mode's, packed: what is left of the window
+        -- is the room the mode's lines get.
+        local packed = #M.lines(
+            groups,
+            vim.tbl_extend('force', opts, {
+                height = 0,
+            })
+        )
+
+        bottom = mode.bottom(width, height - packed)
+        self.natural = packed + #mode.bottom(width, nil)
+    else
+        self.natural = nil
+    end
+
+    opts.bottom = bottom
+
+    local lines, rows = M.lines(groups, opts)
 
     self.rows = rows
     self.order = {}
@@ -410,6 +433,10 @@ function Sidebar:render()
     end
 
     vim.api.nvim_win_set_cursor(self.win, { target, 0 })
+
+    if mode ~= nil and mode.on_render ~= nil then
+        mode.on_render()
+    end
 end
 
 --- The window a note opens in: the one the cursor came from, else the first

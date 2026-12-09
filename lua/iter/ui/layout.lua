@@ -1081,15 +1081,19 @@ function M.hand_back_label(state, width)
 end
 
 --- The hand back button: its label between two empty rows, all three in
---- its colour across the window. The label is never cut, down to 26
---- columns.
+--- its colour across the window. With `room` for fewer than three rows it
+--- is the label's row alone, so it stays in view. The label is never cut,
+--- down to 26 columns.
 ---@param state IterHandBackState
 ---@param width? integer the button's width
+---@param room? integer rows the window has left for the button; nil for three
 ---@return IterRenderLine[]
-function M.hand_back_button(state, width)
+function M.hand_back_button(state, width, room)
     local label, group = M.hand_back_label(state, width)
-    local lines =
-        { render.line(''), render.line(BUTTON_KEY .. label), render.line('') }
+    local row = render.line(BUTTON_KEY .. label)
+    local lines = (room == nil or room >= 3)
+            and { render.line(''), row, render.line('') }
+        or { row }
 
     for _, line in ipairs(lines) do
         line.line_hl_group = group

@@ -25,7 +25,7 @@ local counts_shown = nil
 ---@field hints fun(): [string, string][][] action and label, one list per hint line
 ---@field footer? fun(width: integer): IterRenderLine[], table<integer, any> lines above the hints and the item of each of its lines that has one
 ---@field top? fun(width: integer): IterRenderLine[] lines above the header
----@field bottom? fun(width: integer): IterRenderLine[] lines below the hints, at the bottom of the page
+---@field bottom? fun(width: integer, room: integer): IterRenderLine[] lines below the hints, at the bottom of the page; `room` is the rows the page has left for them
 ---@field on_select fun(node?: IterTreeDir|IterTreeFile, extra?: any) after the cursor moved onto another row: a tree row's node, or a footer line's item
 
 ---@class IterReviewTree: IterPanelPage
@@ -179,7 +179,10 @@ function Tree:render(width, height)
     end
 
     local hints = hint_chunks(self, width)
-    local below = self.opts.bottom ~= nil and self.opts.bottom(width) or {}
+    -- Rows left under the hints, which may follow the lines directly.
+    local below = self.opts.bottom ~= nil
+            and self.opts.bottom(width, height - #lines - #hints)
+        or {}
     local bottom = height - #below
 
     self.extras = {}

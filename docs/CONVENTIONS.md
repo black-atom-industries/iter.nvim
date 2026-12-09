@@ -236,7 +236,10 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - The review's annotations window is the sidebar with an `IterSidebarMode`: the review's file order, `M` on its files,
   previews in the diff on cursor moves, `<CR>` into the diff, `<C-j>` to the tree, `q` closing the review. From
   `annotate.review_breakpoint` tab columns (`vim.o.columns`) it sits at the tab's right edge whatever `annotate.side`
-  says, below that under the tree in the panel's column, a third of its height (at least 5 rows), with `winfixheight`.
+  says, below that under the tree in the panel's column, with `winfixheight`. There `Review:fit_annotations` sizes it
+  to its lines, the button included (`Sidebar.natural`), when it opens and when its lines change, so a height the user
+  sets stays until then: at least a third of the column (and 5 rows), at most half, so the tree keeps the other half. The hand back button sits at the bottom of the open annotations window, else of the tree, and
+  is its label's row alone when the window has no room for three rows.
   `Review:place_annotations` moves it on `VimResized` and `TabEnter` and carries the selected annotation across. A
   window the user closes stays closed until `:Iter annotate` or `iter.annotations()`. `:edit` of an `iter://` address
   in a sidebar runs from the window the sidebar reads beside.
