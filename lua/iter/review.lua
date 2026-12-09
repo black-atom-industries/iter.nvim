@@ -3169,6 +3169,10 @@ function Review:hand_back_state()
     local summary = reviewed.summary(self.reviewed)
 
     return {
+        kind = require('iter.export').hand_back_kind(
+            #self.annotations,
+            summary
+        ),
         count = #self.annotations,
         unreviewed = summary.total - summary.reviewed,
         rex = require('iter.rex').inside(),

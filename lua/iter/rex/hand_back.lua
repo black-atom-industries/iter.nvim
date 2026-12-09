@@ -87,7 +87,8 @@ end
 
 --- Hand the review back. Outside Rex, and in Rex when the session holds
 --- no agent and the review has no target, this copies. With a target it
---- sends there and nowhere else; without, a picker asks where to.
+--- sends there and nowhere else; without, a picker asks where to. A
+--- review without files or annotations hands back nothing.
 ---@param opts IterRexHandBackOptions
 function M.run(opts)
     vim.validate('opts', opts, 'table')
@@ -104,16 +105,17 @@ function M.run(opts)
         return
     end
 
+    local result = export.stored_hand_back(opts)
+
+    if result.kind == 'none' then
+        export.nothing_to_hand_back()
+        return
+    end
+
     local target = opts.target
 
     if target ~= nil then
-        deliver(
-            export.stored_hand_back(opts),
-            target.block,
-            target.pid,
-            target.owned,
-            opts
-        )
+        deliver(result, target.block, target.pid, target.owned, opts)
         return
     end
 
@@ -124,7 +126,6 @@ function M.run(opts)
         return
     end
 
-    local result = export.stored_hand_back(opts)
     local config = opts.config
 
     require('iter.ui.agent_picker').open({

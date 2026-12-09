@@ -178,21 +178,46 @@ end
 ---@field since? IterChangesBase
 ---@field reviewed? IterReviewedSummary
 
+---@alias IterHandBackKind 'feedback'|'approval'|'none'
+
 ---@class IterHandBack
----@field kind 'feedback'|'approval'
----@field text string
+---@field kind IterHandBackKind
+---@field text string empty for `none`
 ---@field count integer the annotations of feedback; for an approval the files not marked reviewed
 ---@field annotations IterAnnotation[] the annotations feedback holds; none for an approval
 
---- What `H` hands back: the export of `opts.annotations` as feedback, or
---- without annotations the approval.
+--- What `H` hands back with `count` annotations: feedback, else an
+--- approval, else nothing when the review has no files either. An
+--- approval of nothing approves nothing.
+---@param count integer
+---@param reviewed? IterReviewedSummary the review's reviewed marks, one per file
+---@return IterHandBackKind
+function M.hand_back_kind(count, reviewed)
+    vim.validate('count', count, 'number')
+
+    if count > 0 then
+        return 'feedback'
+    end
+
+    return reviewed ~= nil and reviewed.total == 0 and 'none' or 'approval'
+end
+
+--- What `H` hands back: the export of `opts.annotations` as feedback,
+--- without annotations the approval, and nothing when the review has no
+--- files either.
 ---@param opts IterHandBackOptions
 ---@return IterHandBack
 function M.hand_back(opts)
     vim.validate('opts', opts, 'table')
     vim.validate('opts.annotations', opts.annotations, 'table')
 
-    if #opts.annotations > 0 then
+    local kind = M.hand_back_kind(#opts.annotations, opts.reviewed)
+
+    if kind == 'none' then
+        return { kind = 'none', text = '', count = 0, annotations = {} }
+    end
+
+    if kind == 'feedback' then
         return {
             kind = 'feedback',
             text = M.text(opts.annotations, {
@@ -357,6 +382,11 @@ end
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 ---@field on_clear? fun() after the copied annotations are removed
 
+--- Say that `H` has nothing to hand back: no files and no annotations.
+function M.nothing_to_hand_back()
+    util.warn('Nothing to hand back: no changes and no annotations')
+end
+
 --- What `hand_back` gives for the stored annotations of `opts.root`.
 ---@param opts IterCopyHandBackOptions
 ---@return IterHandBack
@@ -378,11 +408,16 @@ end
 
 --- Copy what `hand_back` gives for the stored annotations of `opts.root`:
 --- feedback, then ask once whether to remove the annotations it holds, or
---- the approval.
+--- the approval. With nothing to hand back it copies nothing and says so.
 ---@param opts IterCopyHandBackOptions
 ---@return IterHandBack
 function M.copy_hand_back(opts)
     local result = M.stored_hand_back(opts)
+
+    if result.kind == 'none' then
+        M.nothing_to_hand_back()
+        return result
+    end
 
     M.copy(result.text)
 

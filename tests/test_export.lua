@@ -473,6 +473,32 @@ T['hand_back']['without annotations or reviewed marks counts nothing left'] = fu
     })
 end
 
+T['hand_back']['without files or annotations is nothing'] = function()
+    eq(hand_back({}, { reviewed = 0, changed = 0, total = 0 }), {
+        kind = 'none',
+        text = '',
+        count = 0,
+        annotations = {},
+    })
+end
+
+T['hand_back']['without files is still feedback with annotations'] = function()
+    eq(
+        hand_back(FIXTURE, { reviewed = 0, changed = 0, total = 0 }).kind,
+        'feedback'
+    )
+end
+
+T['hand_back_kind()'] = function()
+    local none = { reviewed = 0, changed = 0, total = 0 }
+    local some = { reviewed = 0, changed = 0, total = 2 }
+
+    eq(export.hand_back_kind(2, none), 'feedback')
+    eq(export.hand_back_kind(0, some), 'approval')
+    eq(export.hand_back_kind(0, none), 'none')
+    eq(export.hand_back_kind(0, nil), 'approval')
+end
+
 -- A child Neovim in a temporary repository, its clipboard, notices and echoes
 -- caught.
 local child_hooks = {
@@ -836,6 +862,22 @@ T['hand back']['H without annotations copies the approval'] = function()
     eq(child.fn.getreg('+'), approval)
     eq(child.fn.getreg('"'), approval)
     eq(child.lua_get('_G.echoes'), { 'Copied the approval' })
+end
+
+T['hand back']['copies nothing without files or annotations'] = function()
+    local kind = child.lua_get([[require('iter.export').copy_hand_back({
+            root = vim.fn.getcwd(),
+            config = require('iter').config,
+            reviewed = { reviewed = 0, changed = 0, total = 0 },
+        }).kind]])
+
+    eq(kind, 'none')
+    eq(child.fn.getreg('"'), '')
+    eq(
+        notes(),
+        { '[iter] Nothing to hand back: no changes and no annotations' }
+    )
+    eq(child.lua_get('_G.echoes'), {})
 end
 
 T['hand back']['H uses the configured approval'] = function()
