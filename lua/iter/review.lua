@@ -63,6 +63,7 @@ local watch = require('iter.watch')
 ---@field rex_target? IterRexTarget the agent in Rex the review was opened for; `H` sends there and nowhere else
 ---@field fitted_win? integer the annotations window under the tree as last fitted
 ---@field fitted_natural? integer the rows its lines needed then
+---@field fitted_column? integer the rows of the column it shares with the tree then
 ---@field fitting? boolean a fit is resizing the annotations window
 local Review = {}
 Review.__index = Review
@@ -2179,8 +2180,8 @@ end
 
 --- Fit the annotations window under the tree to its lines, the button
 --- included, within `stacked_rows`. The tree gives up the rows; beyond half
---- the window scrolls. It fits once per window and again when its lines
---- change, so a height the user sets stays until then.
+--- the window scrolls. It fits once per window and again when its lines or
+--- the column's height change, so a height the user sets stays until then.
 function Review:fit_annotations()
     local open = sidebar.of(self.tab)
 
@@ -2195,16 +2196,23 @@ function Review:fit_annotations()
         return
     end
 
-    -- Only a new window or new content refits, so a height the user set
-    -- stays until the annotations change.
-    if open.win == self.fitted_win and open.natural == self.fitted_natural then
+    local current = vim.api.nvim_win_get_height(open.win)
+    local column = self.panel:height() + current
+
+    -- Only a new window, new content or a column of another height refits,
+    -- so a height the user gave the window stays until one of them changes.
+    if
+        open.win == self.fitted_win
+        and open.natural == self.fitted_natural
+        and column == self.fitted_column
+    then
         return
     end
 
-    self.fitted_win, self.fitted_natural = open.win, open.natural
+    self.fitted_win, self.fitted_natural, self.fitted_column =
+        open.win, open.natural, column
 
-    local current = vim.api.nvim_win_get_height(open.win)
-    local least, most = stacked_rows(self.panel:height() + current)
+    local least, most = stacked_rows(column)
     local wanted = math.min(most, math.max(least, open.natural))
 
     if wanted == current then
@@ -2212,15 +2220,23 @@ function Review:fit_annotations()
     end
 
     self.fitting = true
-    pcall(vim.api.nvim_win_set_height, open.win, wanted)
 
-    -- Drawn again for the height it got now, not on the next resize event.
-    if vim.api.nvim_win_get_height(open.win) ~= current then
-        open:render()
-        self:render()
-    end
+    local ok, err = pcall(function()
+        pcall(vim.api.nvim_win_set_height, open.win, wanted)
+
+        -- Drawn again for the height it got now, not on the next resize
+        -- event.
+        if vim.api.nvim_win_get_height(open.win) ~= current then
+            open:render()
+            self:render()
+        end
+    end)
 
     self.fitting = false
+
+    if not ok then
+        error(err, 0)
+    end
 end
 
 --- Whether the review's annotations window is open, right of the diff or
@@ -2788,6 +2804,8 @@ function Review:resized()
 
     self.preview:resized()
     self:render()
+    -- An editor of another height gives the column another height.
+    self:fit_annotations()
     fit_widths(self, false)
     self.view:rewrap()
 
