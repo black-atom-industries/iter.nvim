@@ -61,6 +61,9 @@ local watch = require('iter.watch')
 ---@field on_annotations? fun()
 ---@field on_close? fun(review: IterReview)
 ---@field rex_target? IterRexTarget the agent in Rex the review was opened for; `H` sends there and nowhere else
+---@field fitted_win? integer the annotations window under the tree as last fitted
+---@field fitted_natural? integer the rows its lines needed then
+---@field fitting? boolean a fit is resizing the annotations window
 local Review = {}
 Review.__index = Review
 
@@ -181,14 +184,14 @@ function Review.open(opts)
             return self:hints()
         end,
         top = layout.logo,
-        bottom = function(width)
-            -- With the annotations window right of the diff, the button
-            -- shows there alone.
-            if self:annotations_beside() then
+        bottom = function(width, room)
+            -- While the annotations window is open, the button shows there
+            -- alone.
+            if self:annotations_shown() then
                 return {}
             end
 
-            return layout.hand_back_button(self:hand_back_state(), width)
+            return layout.hand_back_button(self:hand_back_state(), width, room)
         end,
         on_select = function(node)
             if not self.quiet and node.kind == 'file' then
@@ -610,20 +613,19 @@ function Review:header(width)
     local result = self.changes
     local since = result.since
     local title = { { ' Review', 'IterDrawerTitle' } }
+    -- What the review compares, on the line under the title.
+    local ref
 
     if since ~= nil then
-        table.insert(
-            title,
-            { ' ' .. changes_mod.base_text(since), 'IterDrawerHint' }
-        )
+        ref = { { ' ' .. changes_mod.base_text(since), 'IterDrawerHint' } }
     else
-        vim.list_extend(title, {
+        ref = {
             { ' HEAD ', 'IterDrawerHint' },
             {
                 result.branch == 'HEAD' and '(detached)' or result.branch,
                 'IterHead',
             },
-        })
+        }
     end
 
     local files = self:paths()
@@ -678,6 +680,7 @@ function Review:header(width)
 
     return {
         render.chunks_line(title),
+        render.chunks_line(ref),
         render.line(''),
         render.chunks_line(summary_chunks),
         progress,
@@ -2146,29 +2149,87 @@ function Review:sidebar_mode()
                 self:close()
             end,
         },
-        bottom = function(width)
-            return layout.hand_back_button(self:hand_back_state(), width)
+        bottom = function(width, room)
+            return layout.hand_back_button(self:hand_back_state(), width, room)
         end,
         on_close = function()
             self.annotations_closed = true
             -- The button goes back to the tree.
             self:render()
         end,
+        on_render = function()
+            self:fit_annotations()
+        end,
     }
 
     return mode
 end
 
---- Whether the review's annotations window is open at the tab's edge,
---- right of the diff, where it carries the hand back button.
----@return boolean
-function Review:annotations_beside()
+--- The rows the annotations window under the tree takes of a column of
+--- `column` rows: at least a third (and 5), at most half, so the tree
+--- always keeps the other half; never less than one.
+---@param column integer
+---@return integer least
+---@return integer most
+local function stacked_rows(column)
+    local most = math.max(1, math.floor(column / 2))
+
+    return math.min(most, math.max(5, math.floor(column / 3))), most
+end
+
+--- Fit the annotations window under the tree to its lines, the button
+--- included, within `stacked_rows`. The tree gives up the rows; beyond half
+--- the window scrolls. It fits once per window and again when its lines
+--- change, so a height the user sets stays until then.
+function Review:fit_annotations()
     local open = sidebar.of(self.tab)
 
-    return open ~= nil
-        and open.mode ~= nil
-        and open.placement == nil
-        and open:is_open()
+    if
+        self.fitting
+        or open == nil
+        or open.placement == nil
+        or open.natural == nil
+        or not open:is_open()
+        or not self.panel:is_open()
+    then
+        return
+    end
+
+    -- Only a new window or new content refits, so a height the user set
+    -- stays until the annotations change.
+    if open.win == self.fitted_win and open.natural == self.fitted_natural then
+        return
+    end
+
+    self.fitted_win, self.fitted_natural = open.win, open.natural
+
+    local current = vim.api.nvim_win_get_height(open.win)
+    local least, most = stacked_rows(self.panel:height() + current)
+    local wanted = math.min(most, math.max(least, open.natural))
+
+    if wanted == current then
+        return
+    end
+
+    self.fitting = true
+    pcall(vim.api.nvim_win_set_height, open.win, wanted)
+
+    -- Drawn again for the height it got now, not on the next resize event.
+    if vim.api.nvim_win_get_height(open.win) ~= current then
+        open:render()
+        self:render()
+    end
+
+    self.fitting = false
+end
+
+--- Whether the review's annotations window is open, right of the diff or
+--- under the tree; it carries the hand back button then.
+---@return boolean
+function Review:annotations_shown()
+    local open = sidebar.of(self.tab)
+
+    return open ~= nil and open.mode ~= nil and open:is_open()
 end
 
 --- Whether the annotations sit below the tree: in a tab narrower than
@@ -2199,8 +2260,9 @@ function Review:open_sidebar(id)
         self:narrow()
                 and {
                     below = self.panel.win,
-                    -- A third of the column, so the tree keeps its key hints.
-                    height = math.max(5, math.floor(self.panel:height() / 3)),
+                    -- Its least, so the tree keeps its key hints; the fit
+                    -- grows it to its lines.
+                    height = (stacked_rows(self.panel:height())),
                 }
             or nil
     )

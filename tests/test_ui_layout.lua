@@ -885,6 +885,25 @@ T['hand_back_button()']['with nothing to approve is dimmed, in and outside Rex']
     end
 end
 
+T['hand_back_button()']['is its label row alone without room for three rows'] = function()
+    local state = { count = 3, unreviewed = 0 }
+    local full = {
+        { '', 'IterHandBackFeedback' },
+        { ' H  Copy feedback (3)', 'IterHandBackFeedback' },
+        { '', 'IterHandBackFeedback' },
+    }
+
+    eq(button_rows(layout.hand_back_button(state, 26)), full)
+    eq(button_rows(layout.hand_back_button(state, 26, 3)), full)
+
+    for _, room in ipairs({ 2, 1, 0, -4 }) do
+        eq(
+            button_rows(layout.hand_back_button(state, 26, room)),
+            { { ' H  Copy feedback (3)', 'IterHandBackFeedback' } }
+        )
+    end
+end
+
 T['hand_back_button()']['in Rex says left where unreviewed does not fit'] = function()
     local function state(n)
         return { count = 0, unreviewed = n, rex = true }

@@ -33,7 +33,8 @@ local function seed()
 end
 
 ---@param columns integer
-local function start(columns)
+---@param lines? integer default 20
+local function start(columns, lines)
     repo = helpers.create_repo({
         ['a.txt'] = { 'one', 'two', 'three' },
         ['b.txt'] = { 'b' },
@@ -42,7 +43,7 @@ local function start(columns)
         vim.fs.joinpath(repo, 'a.txt'),
         { 'one', 'two new', 'three' }
     )
-    helpers.start_child(child, repo, { lines = 20, columns = columns })
+    helpers.start_child(child, repo, { lines = lines or 20, columns = columns })
     helpers.hide_tree_counts(child)
     child.lua([[require('iter').setup({ review = { tree_width = 26 } })]])
 end
@@ -208,20 +209,190 @@ T['button']['turns to the approval once the feedback is cleared'] = function()
     eq(tree, logo_and_button(count, 'Copy approval', 'IterHandBackApprove'))
 end
 
-T['button']['in a narrow tab the logo and the button show once, on the tree'] = function()
-    start(100)
+--- The rows of the annotations window and of the column it shares with
+--- the tree.
+---@return integer side
+---@return integer column
+local function stacked_heights()
+    local heights = child.lua_get(
+        '{ vim.api.nvim_win_get_height('
+            .. S
+            .. '.win), vim.api.nvim_win_get_height('
+            .. H.LIST_WIN
+            .. ') }'
+    )
+
+    return heights[1], heights[1] + heights[2]
+end
+
+T['button']['in a narrow tab the annotations grow to show the button, compact in a short editor'] = function()
+    start(100, 26)
     seed()
     open_review()
     helpers.wait_until(child, S .. [[ ~= nil]])
 
-    local tree, count = bands(R .. '.tree.buf')
-    local side = bands(S .. '.buf')
+    local side, count = bands(S .. '.buf')
+    local height, column = stacked_heights()
+    local group = 'IterHandBackFeedback'
 
+    -- Its 10 lines and the three-row button need 13 rows; half the column
+    -- is 11, so it takes those and the button is its label's row alone.
+    eq({ height, column }, { 11, 23 })
+    eq(count, height)
+    eq(bands(R .. '.tree.buf'), { LOGO })
+    eq(side, { { count, ' H  Copy feedback (2)', group } })
     eq(
-        tree,
-        logo_and_button(count, 'Copy feedback (2)', 'IterHandBackFeedback')
+        vim.trim(
+            child.lua_get(
+                'vim.api.nvim_buf_get_lines(' .. S .. '.buf, -3, -2, false)[1]'
+            )
+        ),
+        'd delete  e edit  ? help'
     )
-    eq(side, {})
+
+    child.lua('vim.api.nvim_win_close(' .. S .. '.win, true)')
+    helpers.wait_until(child, R .. [[.annotations_closed]])
+
+    local tree, tree_count = bands(R .. '.tree.buf')
+
+    eq(tree, logo_and_button(tree_count, 'Copy feedback (2)', group))
+end
+
+T['button']['in a narrow tab of a tall editor the annotations fit with a full button'] = function()
+    start(100, 40)
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    local side, count = bands(S .. '.buf')
+    local height = stacked_heights()
+
+    -- A third of the column (12) is too few for its 13 lines.
+    eq(height, 13)
+    eq(count, 13)
+    eq(side, {
+        { 11, '', 'IterHandBackFeedback' },
+        { 12, ' H  Copy feedback (2)', 'IterHandBackFeedback' },
+        { 13, '', 'IterHandBackFeedback' },
+    })
+end
+
+T['button']['a short editor fits the annotations window without errors'] = function()
+    for _, lines in ipairs({ 6, 7, 8, 9 }) do
+        start(100, lines)
+        seed()
+        open_review()
+        helpers.wait_until(child, S .. [[ ~= nil]])
+        -- Let the resize events of the fit run.
+        child.lua('vim.wait(50)')
+
+        local height, column = stacked_heights()
+
+        eq(
+            child.lua_get([[vim.fn.execute('messages'):find('Error') ~= nil]]),
+            false
+        )
+        eq(child.v.errmsg, '')
+        eq({ lines, height <= math.floor(column / 2) }, { lines, true })
+        eq({ lines, height >= 1 }, { lines, true })
+        child.stop()
+        helpers.cleanup(repo)
+    end
+end
+
+T['button']['a height the user sets stays until the annotations change'] = function()
+    start(100, 40)
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    eq(stacked_heights(), 13)
+
+    for _, rows in ipairs({ 18, 6 }) do
+        child.lua(
+            'vim.api.nvim_win_set_height(' .. S .. '.win, ' .. rows .. ')'
+        )
+        child.lua('vim.wait(50)')
+        child.lua(S .. ':render()')
+
+        eq(stacked_heights(), rows)
+    end
+
+    child.lua([[
+        assert(require('iter.store').put_annotation(vim.fn.getcwd(), {
+            scope = 'line',
+            body = 'One more',
+            anchor = {
+                path = 'a.txt', side = 'new', start_line = 1, end_line = 1,
+                lines = { 'one' },
+            },
+        }))
+        ]] .. S .. [[:render()
+    ]])
+
+    -- One more row of lines than the 13 it fitted first.
+    eq(stacked_heights(), 14)
+end
+
+T['button']['the annotations window refits when annotations go'] = function()
+    start(100, 26)
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    eq(stacked_heights(), 11)
+
+    child.lua([[
+        local store = require('iter.store')
+        local root = vim.fn.getcwd()
+        local ids = {}
+        for _, a in ipairs(store.load(root).annotations) do
+            if a.scope == 'line' then
+                table.insert(ids, a.id)
+            end
+        end
+        assert(store.remove_annotations(root, ids))
+        ]] .. S .. [[:render()
+        ]] .. R .. [[:refresh('poll')
+    ]])
+
+    -- 7 lines and the button fit in 10 rows, under half the column.
+    local side, count = bands(S .. '.buf')
+
+    eq(stacked_heights(), 10)
+    eq(side, {
+        { count - 2, '', 'IterHandBackFeedback' },
+        { count - 1, ' H  Copy feedback (1)', 'IterHandBackFeedback' },
+        { count, '', 'IterHandBackFeedback' },
+    })
+end
+
+T['button']['the tree shows its button as one row when its rows fill it'] = function()
+    local files = {}
+
+    for i = 1, 12 do
+        files[string.format('f%02d.txt', i)] = { 'old' }
+    end
+
+    repo = helpers.create_repo(files)
+
+    for path in pairs(files) do
+        helpers.write_file(vim.fs.joinpath(repo, path), { 'new' })
+    end
+
+    -- 19 lines and 2 hint rows in a tree of 23 rows leave 2 for the button.
+    helpers.start_child(child, repo, { lines = 25, columns = 100 })
+    helpers.hide_tree_counts(child)
+    child.lua([[require('iter').setup({ review = { tree_width = 26 } })]])
+    open_review()
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(tree, { LOGO, { count, ' H  Copy approval', 'IterHandBackApprove' } })
+    eq(
+        count,
+        child.lua_get('vim.api.nvim_win_get_height(' .. H.LIST_WIN .. ')')
+    )
 end
 
 T['button with nothing to approve'] = new_set()
@@ -339,7 +510,8 @@ T['button in Rex']['counts the files left as left where unreviewed does not fit'
         helpers.write_file(vim.fs.joinpath(repo, path), { 'new' })
     end
 
-    helpers.start_child(child, repo, { lines = 26, columns = 100 })
+    -- Tall enough for the three-row button under the 12 files.
+    helpers.start_child(child, repo, { lines = 27, columns = 100 })
     helpers.hide_tree_counts(child)
     child.lua([[require('iter').setup({ review = { tree_width = 26 } })]])
     X.install(child, X.world(repo))

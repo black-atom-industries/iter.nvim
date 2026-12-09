@@ -163,8 +163,10 @@ The button at the bottom of the tree says what `H` does: `H  Copy feedback (3)`
 in orange with annotations, `H  Copy approval` in green without. A review
 with no changes and no annotations has nothing to approve: the button reads
 `H  Nothing to approve` in grey, in Rex too, and `H` hands back nothing. While
-the annotations window sits right of the diff, the button is at its bottom
-instead, and the tree ends with its key hints. `y` copies the annotation
+the review's annotations window is open, right of the diff or under the tree,
+the button is at its bottom instead, and the tree ends with its key hints.
+Where its window has no room for all three rows, the button is its label's
+row alone, so it stays in view. `y` copies the annotation
 under the cursor, or the file's annotations, and `Y` all of them, as the same
 feedback.
 
@@ -512,7 +514,8 @@ for it.
 ```
  iter.nvim
 
- Review HEAD main
+ Review
+ HEAD main
 
  Working changes · 6 files · +120 −14
  reviewed ▰▰▱▱▱▱▱▱▱▱▱▱ 2 of 6 · ↻ 1
@@ -528,9 +531,9 @@ for it.
  b base  = all  ? help
 ```
 
-- The title names the branch, or the base: `since main (a1b2c3d)` for a branch
-  and its merge-base, `since v1.0 (a1b2c3d)` for a typed ref and its commit,
-  `from a1b2c3d` for a picked commit. Below it a line counts the files, and
+- Under `Review` the title names the branch, or the base: `since main (a1b2c3d)`
+  for a branch and its merge-base, `since v1.0 (a1b2c3d)` for a typed ref and
+  its commit, `from a1b2c3d` for a picked commit. Below it a line counts the files, and
   the reviewed progress follows, with `· ↻ n` for files changed since they were
   reviewed.
 - Directories come first, a chain of single directories on one row
@@ -549,7 +552,9 @@ for it.
 
 **Annotations.** From 160 tab columns (`annotate.review_breakpoint`) the
 annotations window sits right of the diff at full height, below that under the
-tree in a third of its column. It is the [annotation sidebar](#annotation-sidebar), listing the tree's
+tree, as tall as its lines need: at least a third of the column, at most half,
+and the tree gives up the rows. Beyond half it scrolls. A height you set by
+hand stays until the annotations change. It is the [annotation sidebar](#annotation-sidebar), listing the tree's
 files first: moving through it previews each annotation in the diff, `<CR>`
 goes into the diff at it, `<C-j>` back to the tree, and `q` closes the review.
 Files with changes carry an `M`. The window moves as the tab resizes, keeping

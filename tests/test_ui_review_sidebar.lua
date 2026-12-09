@@ -194,7 +194,7 @@ T['wide']['marks changed files; the progress sits in the tree'] = function()
             child.lua_get(
                 'vim.api.nvim_buf_get_lines('
                     .. R
-                    .. '.tree.buf, 5, 6, false)[1]'
+                    .. '.tree.buf, 6, 7, false)[1]'
             )
         ):find('0 of 1', 1, true) ~= nil,
         true
