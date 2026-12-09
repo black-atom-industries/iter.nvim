@@ -164,6 +164,22 @@ T['apply()']['the logo and the hand back button are bands with the background as
     eq(hl('IterHandBackApprove').bg, 0x00ff00)
 end
 
+T['apply()']['the button with nothing to approve is a grey band'] = function()
+    vim.api.nvim_set_hl(0, 'Normal', { fg = 0xcccccc, bg = 0x101010 })
+    vim.api.nvim_set_hl(0, 'Comment', { fg = 0x808080 })
+
+    highlight.apply()
+
+    eq(hl('IterHandBackNone').fg, 0x101010)
+    eq(hl('IterHandBackNone').bg, 0x808080)
+
+    vim.api.nvim_set_hl(0, 'Comment', {})
+    vim.api.nvim_set_hl(0, 'NonText', {})
+    highlight.apply()
+
+    eq(hl('IterHandBackNone').bg, 0x7f848e)
+end
+
 T['apply()']['the bands fall back without colours to derive from'] = function()
     for _, name in ipairs({
         'Normal',

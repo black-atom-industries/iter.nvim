@@ -197,6 +197,71 @@ T['button']['in a narrow tab the logo and the button show once, on the tree'] = 
     eq(side, {})
 end
 
+T['button with nothing to approve'] = new_set()
+
+--- A review of a clean tree, H's notices caught in `_G.notes`.
+local function open_clean()
+    repo = helpers.create_repo({ ['a.txt'] = { 'one' } })
+    helpers.start_child(child, repo, { lines = 20, columns = 100 })
+    helpers.hide_tree_counts(child)
+    child.lua([[
+        require('iter').setup({ review = { tree_width = 26 } })
+        _G.notes = {}
+        vim.notify = function(msg) table.insert(_G.notes, msg) end
+    ]])
+end
+
+--- Open the review of the clean tree, which shows no diff.
+local function open_clean_review()
+    H.open(child)
+    helpers.wait_until(
+        child,
+        [[vim.api.nvim_buf_get_lines(]]
+            .. R
+            .. [[.tree.buf, -3, -2, false)[1]:find('Nothing', 1, true) ~= nil]]
+    )
+end
+
+T['button with nothing to approve']['is dimmed and H hands back nothing'] = function()
+    open_clean()
+    open_clean_review()
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(tree, logo_and_button(count, 'Nothing to approve', 'IterHandBackNone'))
+    helpers.expect_screenshot(child, 'hand-back-none')
+
+    child.type_keys('H')
+
+    eq(child.lua_get('_G.notes'), {
+        '[iter] Nothing to hand back: no changes and no annotations',
+    })
+    eq(child.fn.getreg('"'), '')
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
+T['button with nothing to approve']['in Rex H sends nothing'] = function()
+    open_clean()
+    X.install(child, X.world(repo))
+    child.lua([[require('iter.rex').target({ block = ..., pid = 94903 })]], {
+        X.CLAUDE,
+    })
+    open_clean_review()
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(tree, logo_and_button(count, 'Nothing to approve', 'IterHandBackNone'))
+
+    child.type_keys('H')
+
+    eq(child.lua_get('_G.notes'), {
+        '[iter] Nothing to hand back: no changes and no annotations',
+    })
+    eq(X.pastes(child), {})
+    eq(X.calls(child), { 'version' })
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
 T['button in Rex'] = new_set()
 
 T['button in Rex']['offers to send the feedback'] = function()

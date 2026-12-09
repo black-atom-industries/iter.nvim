@@ -160,8 +160,10 @@ the text you are reading (see [Annotation sidebar](#annotation-sidebar)).
 3. The agent works, the files change, and the next round starts.
 
 The button at the bottom of the tree says what `H` does: `H  Copy feedback (3)`
-in orange with annotations, `H  Copy approval` in green without. The
-annotations window right of the diff shows it too. `y` copies the annotation
+in orange with annotations, `H  Copy approval` in green without. A review
+with no changes and no annotations has nothing to approve: the button reads
+`H  Nothing to approve` in grey, in Rex too, and `H` hands back nothing. The
+annotations window right of the diff shows the button too. `y` copies the annotation
 under the cursor, or the file's annotations, and `Y` all of them, as the same
 feedback.
 
@@ -1131,6 +1133,7 @@ event, so no colorscheme needs to define them.
 | `IterLogo`                   | The `iter.nvim` row on top of the tree and the sidebar                              | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
 | `IterHandBackFeedback`       | The `H` button with annotations: `Copy feedback`, or `Feedback` in Rex              | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
 | `IterHandBackApprove`        | The `H` button without annotations: `Copy approval`, or `Approve` in Rex            | bg of `Added`, `String` fg; fg of `Normal` bg; bold                         |
+| `IterHandBackNone`           | The `H` button with no changes and no annotations: `Nothing to approve`             | bg of `Comment`, `NonText` fg; fg of `Normal` bg; bold                      |
 | `IterTreeFade1` to `4`       | Last cells of a name cut short in the tree                                          | fg of `IterSidebar`, blended with its bg in fading shares                   |
 | `IterDiffHeaderFade1` to `4` | Last cells of a path cut short in the diff header                                   | fg of `IterDiffHeader`, blended with its bg in fading shares                |
 | `IterCommitSha`              | Commit sha in the commits tab, the base list and previews                           | link to `Constant`                                                          |

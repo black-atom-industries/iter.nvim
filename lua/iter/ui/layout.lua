@@ -1036,6 +1036,7 @@ end
 ---@field count integer annotations, handed back as feedback
 ---@field unreviewed integer files not marked reviewed
 ---@field rex? boolean `H` sends into an agent's pane in Rex; else it copies
+---@field kind? IterHandBackKind what `H` hands back, from `export.hand_back_kind`; `none` dims the button
 
 -- The cells left of a label on the button's row.
 local BUTTON_KEY = ' H  '
@@ -1049,6 +1050,10 @@ local BUTTON_KEY = ' H  '
 ---@return string group
 function M.hand_back_label(state, width)
     local approve = 'IterHandBackApprove'
+
+    if state.kind == 'none' then
+        return 'Nothing to approve', 'IterHandBackNone'
+    end
 
     if state.count > 0 then
         return string.format(

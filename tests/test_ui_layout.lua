@@ -866,6 +866,24 @@ T['hand_back_button()']['in Rex offers to approve'] = function()
     )
 end
 
+T['hand_back_button()']['with nothing to approve is dimmed, in and outside Rex'] = function()
+    for _, rex in ipairs({ true, false }) do
+        eq(
+            button_rows(layout.hand_back_button({
+                kind = 'none',
+                count = 0,
+                unreviewed = 0,
+                rex = rex,
+            }, 26)),
+            {
+                { '', 'IterHandBackNone' },
+                { ' H  Nothing to approve', 'IterHandBackNone' },
+                { '', 'IterHandBackNone' },
+            }
+        )
+    end
+end
+
 T['hand_back_button()']['in Rex says left where unreviewed does not fit'] = function()
     local function state(n)
         return { count = 0, unreviewed = n, rex = true }

@@ -134,6 +134,11 @@ local BANDS = {
         sources = { 'Added', 'String' },
         fallback = 0x98C379,
     },
+    -- Dimmed: `H` has nothing to hand back.
+    IterHandBackNone = {
+        sources = { 'Comment', 'NonText' },
+        fallback = 0x7F848E,
+    },
 }
 
 -- Group of a change's status letter; every other letter is a change in place.
