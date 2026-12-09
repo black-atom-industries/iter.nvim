@@ -185,6 +185,37 @@ T['poll']['fires every poll_ms'] = function()
     helpers.cleanup(repo)
 end
 
+T['poll']['waits poll_ms after a change slower than poll_ms'] = function()
+    local repo = helpers.create_repo({ ['a.txt'] = { 'a' } })
+    local ends = {}
+    local gaps = {}
+
+    watcher = watch.start({
+        root = repo,
+        poll_ms = 20,
+        on_change = function()
+            if #ends > 0 then
+                table.insert(gaps, (vim.uv.hrtime() - ends[#ends]) / 1e6)
+            end
+
+            vim.uv.sleep(60)
+            table.insert(ends, vim.uv.hrtime())
+        end,
+    })
+
+    vim.wait(2000, function()
+        return #gaps >= 3
+    end, 10)
+
+    eq(#gaps >= 3, true)
+
+    for _, gap in ipairs(gaps) do
+        eq(gap >= 18, true)
+    end
+
+    helpers.cleanup(repo)
+end
+
 T['shared'] = new_set()
 
 T['shared']['two subscribers of a root share one poll timer'] = function()

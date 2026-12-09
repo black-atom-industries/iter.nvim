@@ -76,13 +76,29 @@ local function new_shared(root, poll_ms)
         table.insert(self.events, event)
     end
 
-    self.poll:start(
-        poll_ms,
-        poll_ms,
-        vim.schedule_wrap(function()
-            self:notify('poll')
-        end)
-    )
+    -- The next poll is armed once this one has run, so a refresh slower than
+    -- `poll_ms` cannot queue polls faster than the main loop runs them.
+    local function arm_poll()
+        -- The loop's cached time predates the refresh that just ran.
+        vim.uv.update_time()
+        self.poll:start(
+            poll_ms,
+            0,
+            vim.schedule_wrap(function()
+                local ok, err = pcall(self.notify, self, 'poll')
+
+                if not self.poll:is_closing() then
+                    arm_poll()
+                end
+
+                if not ok then
+                    error(err, 0)
+                end
+            end)
+        )
+    end
+
+    arm_poll()
 
     next_id = next_id + 1
     self.group =
@@ -148,10 +164,11 @@ function Shared:close()
 end
 
 --- Call `opts.on_change` when the index or HEAD of `opts.root` changes, when
---- Neovim gains focus, when a file under the root is written, and every
---- `opts.poll_ms`. Git events are debounced. One set of watchers and one
---- poll timer serve every subscriber of a root, started by the first and
---- stopped with the last; the first subscriber's `poll_ms` applies.
+--- Neovim gains focus, when a file under the root is written, and
+--- `opts.poll_ms` after the last poll ran. Git events are debounced. One set
+--- of watchers and one poll timer serve every subscriber of a root, started
+--- by the first and stopped with the last; the first subscriber's `poll_ms`
+--- applies.
 ---@param opts IterWatchOpts
 ---@return IterWatch
 function M.start(opts)
