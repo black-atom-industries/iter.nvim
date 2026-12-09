@@ -33,6 +33,7 @@ local SCHEMA = {
         tree_max_width = 'integer',
         tree_counts = 'boolean',
     },
+    panel = { padding_left = 'integer', padding_right = 'integer' },
     export = { intro = 'string', approval = 'string', clear = 'string' },
     annotate = {
         side = 'string',
@@ -292,6 +293,14 @@ local function validate(opts)
 
     if tree_max_width ~= nil and tree_max_width < 10 then
         error('opts.review.tree_max_width must be 10 or more', 0)
+    end
+
+    for _, name in ipairs({ 'padding_left', 'padding_right' }) do
+        local padding = opts.panel and opts.panel[name]
+
+        if padding ~= nil and padding < 0 then
+            error('opts.panel.' .. name .. ' must be 0 or more', 0)
+        end
     end
 
     local review_breakpoint = opts.annotate and opts.annotate.review_breakpoint

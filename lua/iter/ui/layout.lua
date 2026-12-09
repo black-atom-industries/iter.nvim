@@ -393,10 +393,12 @@ end
 ---@param line IterRenderLine
 ---@param progress IterLayoutProgress
 ---@param first integer byte column the cell starts at
----@param width integer
+---@param width integer the cell's cells, its last one empty
+---@param left? integer empty cells before the text, 1 when omitted
 ---@return string
-function M.progress_cell(line, progress, first, width)
-    local word = ' reviewed '
+function M.progress_cell(line, progress, first, width, left)
+    local indent = string.rep(' ', left or 1)
+    local word = indent .. 'reviewed '
     local counts = string.format(' %d of %d', progress.reviewed, progress.total)
     local changed = progress.changed > 0
             and string.format(' · ↻ %d', progress.changed)
@@ -408,7 +410,7 @@ function M.progress_cell(line, progress, first, width)
 
     -- A narrow cell keeps the numbers rather than the word.
     if room() < M.PROGRESS_MIN_CELLS then
-        word = ' '
+        word = indent
     end
 
     local cells = math.max(room(), M.PROGRESS_MIN_CELLS)
@@ -926,18 +928,19 @@ function M.status_head(branch, recent, width, summary, total)
         or head
 end
 
---- A recent commit's row in the panel: the panel's 3-cell gutter, the
---- short sha, the subject cut with `…` to fit, then `↑` when unpushed and
---- the age at the right edge.
+--- A recent commit's row in the panel: `padding.left` cells, the short
+--- sha, the subject cut with `…` to fit, then `↑` when unpushed and the age,
+--- `padding.right` cells before the edge.
 ---@param commit GitCommit
 ---@param age string
 ---@param width integer
+---@param padding IterPanelPadding
 ---@return IterRenderLine
-local function panel_commit_line(commit, age, width)
+local function panel_commit_line(commit, age, width, padding)
     local line = render.line('')
-    local prefix = '   ' .. commit.sha .. ' '
+    local prefix = string.rep(' ', padding.left) .. commit.sha .. ' '
     local marker = commit.unpushed and '↑ ' or ''
-    local suffix = '  ' .. marker .. age .. ' '
+    local suffix = '  ' .. marker .. age .. string.rep(' ', padding.right)
     local room = width
         - vim.fn.strdisplaywidth(prefix)
         - vim.fn.strdisplaywidth(suffix)
@@ -945,7 +948,12 @@ local function panel_commit_line(commit, age, width)
     local right = #prefix + #subject + 2
 
     line.text = prefix .. subject .. suffix
-    render.add_highlight(line, 'IterCommitSha', 3, 3 + #commit.sha)
+    render.add_highlight(
+        line,
+        'IterCommitSha',
+        padding.left,
+        padding.left + #commit.sha
+    )
 
     if commit.unpushed then
         render.add_highlight(line, 'IterUnpushed', right, right + #'↑')
@@ -959,23 +967,28 @@ end
 --- The Recent commits section, `width` cells wide: a title with
 --- `· ↑n unpushed` and `· ↓m behind` when not 0, then a row per commit,
 --- each holding its commit as `commit`. Empty without commits. With
---- `panel`, the title is the bare `Recent commits` and the rows take the
---- panel's shape (`panel_commit_line`).
+--- `padding`, the section is the panel's: the title is the bare
+--- `Recent commits` and the rows take the panel's shape (`panel_commit_line`).
 ---@param recent GitRecent?
 ---@param width integer
 ---@param now integer seconds since the epoch the ages count to
----@param panel? boolean
+---@param padding? IterPanelPadding
 ---@return IterLayout
-function M.commits(recent, width, now, panel)
+function M.commits(recent, width, now, padding)
     local result = { lines = {}, rows = {}, cells = {} }
 
     if recent == nil or #recent.commits == 0 then
         return result
     end
 
-    local parts = { { ' Recent commits', 'IterDrawerTitle' } }
+    local parts = {
+        {
+            string.rep(' ', padding and padding.left or 1) .. 'Recent commits',
+            'IterDrawerTitle',
+        },
+    }
 
-    if not panel and recent.ahead > 0 then
+    if not padding and recent.ahead > 0 then
         table.insert(parts, { ' · ', 'IterDrawerHint' })
         table.insert(
             parts,
@@ -983,7 +996,7 @@ function M.commits(recent, width, now, panel)
         )
     end
 
-    if not panel and recent.behind > 0 then
+    if not padding and recent.behind > 0 then
         table.insert(parts, { ' · ', 'IterDrawerHint' })
         table.insert(
             parts,
@@ -1007,7 +1020,7 @@ function M.commits(recent, width, now, panel)
 
         table.insert(
             lines,
-            panel and panel_commit_line(commit, age, width)
+            padding and panel_commit_line(commit, age, width, padding)
                 or commit_line(commit, recent.upstream ~= nil, age, width)
         )
     end
@@ -1023,9 +1036,10 @@ end
 
 --- The logo row that tops the tree and the annotation sidebar: iter's
 --- wordmark on a band of its own across the window, then an empty row.
+---@param left? integer empty cells before the wordmark, 1 when omitted
 ---@return IterRenderLine[]
-function M.logo()
-    local line = render.line(' iter.nvim')
+function M.logo(left)
+    local line = render.line(string.rep(' ', left or 1) .. 'iter.nvim')
 
     line.line_hl_group = 'IterLogo'
 
@@ -1038,17 +1052,23 @@ end
 ---@field rex? boolean `H` sends into an agent's pane in Rex; else it copies
 ---@field kind? IterHandBackKind what `H` hands back, from `export.hand_back_kind`; `none` dims the button
 
--- The cells left of a label on the button's row.
-local BUTTON_KEY = ' H  '
+-- The cells left of a label on the button's row: `left` empty cells, then
+-- the key.
+---@param left? integer
+---@return string
+local function button_key(left)
+    return string.rep(' ', left or 1) .. 'H  '
+end
 
 --- The label of the hand back button, what `H` does, and its group. In
 --- Rex an approval with files left counts them as `(2 unreviewed)`, or as
 --- `(12 left)` when that doesn't fit in `width` cells with the key.
 ---@param state IterHandBackState
 ---@param width? integer the button's width; the long form when omitted
+---@param left? integer empty cells before the key, 1 when omitted
 ---@return string label
 ---@return string group
-function M.hand_back_label(state, width)
+function M.hand_back_label(state, width, left)
     local approve = 'IterHandBackApprove'
 
     if state.kind == 'none' then
@@ -1073,7 +1093,7 @@ function M.hand_back_label(state, width)
 
     local long = string.format('Approve (%d unreviewed)', state.unreviewed)
 
-    if width == nil or #BUTTON_KEY + #long <= width then
+    if width == nil or #button_key(left) + #long <= width then
         return long, approve
     end
 
@@ -1087,10 +1107,11 @@ end
 ---@param state IterHandBackState
 ---@param width? integer the button's width
 ---@param room? integer rows the window has left for the button; nil for three
+---@param left? integer empty cells before the key, 1 when omitted
 ---@return IterRenderLine[]
-function M.hand_back_button(state, width, room)
-    local label, group = M.hand_back_label(state, width)
-    local row = render.line(BUTTON_KEY .. label)
+function M.hand_back_button(state, width, room, left)
+    local label, group = M.hand_back_label(state, width, left)
+    local row = render.line(button_key(left) .. label)
     local lines = (room == nil or room >= 3)
             and { render.line(''), row, render.line('') }
         or { row }
@@ -1102,13 +1123,14 @@ function M.hand_back_button(state, width, room)
     return lines
 end
 
---- Append `hints`, a chunk list per line, one cell in, so they end on line
---- `height` of the page; past it, a blank line keeps them apart from
+--- Append `hints`, a chunk list per line, `left` cells in, so they end on
+--- line `height` of the page; past it, a blank line keeps them apart from
 --- `lines`.
 ---@param lines IterRenderLine[]
 ---@param hints [string, string?][][]
 ---@param height integer
-function M.bottom_hints(lines, hints, height)
+---@param left? integer empty cells before each hint line, 1 when omitted
+function M.bottom_hints(lines, hints, height, left)
     local gap = height - #lines - #hints
 
     for _ = 1, gap < 0 and 1 or gap do
@@ -1118,7 +1140,9 @@ function M.bottom_hints(lines, hints, height)
     for _, chunks in ipairs(hints) do
         table.insert(
             lines,
-            render.chunks_line(vim.list_extend({ { ' ' } }, chunks))
+            render.chunks_line(
+                vim.list_extend({ { string.rep(' ', left or 1) } }, chunks)
+            )
         )
     end
 end

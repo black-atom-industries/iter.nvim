@@ -632,6 +632,10 @@ require('iter').setup({
         tree_max_width = 60,  -- most columns under 'auto', 10 or more; tree_min_width wins over it
         tree_counts = true,   -- whether a Neovim session starts with line counts in the file trees
     },
+    panel = {
+        padding_left = 1,   -- empty cells before the text of the panel's rows, 0 or more
+        padding_right = 2,  -- empty cells between the last character of the panel's rows and its right edge, 0 or more
+    },
     export = {
         -- the text after the sentence that opens the annotations y, Y and H copy
         intro = 'Check each one against the code before you act on it. Fix the ones that hold, '

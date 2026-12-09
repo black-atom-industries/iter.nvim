@@ -125,6 +125,7 @@ function Status.open(opts)
     self.tree = review_tree.new({
         view = 'drawer',
         keys = self.keys,
+        padding = panel.padding(self.config.options),
         handlers = self:handlers(),
         header = function(width)
             return self:header(width)
@@ -154,7 +155,12 @@ function Status.open(opts)
             }
         end,
         footer = function(width)
-            local section = layout.commits(self.recent, width, os.time(), true)
+            local section = layout.commits(
+                self.recent,
+                width,
+                os.time(),
+                panel.padding(self.config.options)
+            )
             local items = {}
 
             self.ages = layout.commit_ages(self.recent)
@@ -328,15 +334,17 @@ function Status:header(width)
         table.insert(parts, partly .. ' partly')
     end
 
+    local padding = panel.padding(self.config.options)
+    local left = string.rep(' ', padding.left)
+    local room = width - padding.left - padding.right
+    local head = layout.status_head(self.changes.branch, self.recent, room)
+
     return {
         render.chunks_line(
-            vim.list_extend(
-                { { ' ' } },
-                layout.status_head(self.changes.branch, self.recent, width - 1)
-            )
+            vim.list_extend({ { left } }, tree.fade(head, room))
         ),
         render.chunks_line({
-            { ' ' .. table.concat(parts, ' · '), 'IterDrawerHint' },
+            { left .. table.concat(parts, ' · '), 'IterDrawerHint' },
         }),
     }
 end

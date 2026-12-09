@@ -42,6 +42,7 @@ local function open_page()
             },
             sections = { [2] = 'Branches', [3] = 'Commits' },
             keys = require('iter.config').resolve({}).keys.picker,
+            padding = { left = 1, right = 2 },
             on_pick = function(index)
                 _G.picked = index
             end,
@@ -78,14 +79,14 @@ T['page()']['lays out the title, the items under their sections and the hints'] 
         ' Base of the review',
         ' / search',
         '',
-        '   one                     parent',
+        ' one                      parent',
         '',
         ' Branches',
-        '   two',
+        ' two',
         '',
         ' Commits',
     })
-    eq(shown[10], '   abc ' .. ('x'):rep(27))
+    eq(shown[10], ' abc ' .. ('x'):rep(27))
     eq(vim.list_slice(shown, #shown - 1), {
         ' <CR> pick  / search',
         ' q back to the tree',

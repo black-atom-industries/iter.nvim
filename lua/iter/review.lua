@@ -176,6 +176,7 @@ function Review.open(opts)
     self.tree = review_tree.new({
         view = 'tree',
         keys = opts.config.keys.tree,
+        padding = panel.padding(opts.config.options),
         handlers = self:tree_handlers(),
         header = function(width)
             return self:header(width)
@@ -184,7 +185,9 @@ function Review.open(opts)
         hints = function()
             return self:hints()
         end,
-        top = layout.logo,
+        top = function()
+            return layout.logo(panel.padding(self.config.options).left)
+        end,
         bottom = function(width, room)
             -- While the annotations window is open, the button shows there
             -- alone.
@@ -192,7 +195,12 @@ function Review.open(opts)
                 return {}
             end
 
-            return layout.hand_back_button(self:hand_back_state(), width, room)
+            return layout.hand_back_button(
+                self:hand_back_state(),
+                width,
+                room,
+                panel.padding(self.config.options).left
+            )
         end,
         on_select = function(node)
             if not self.quiet and node.kind == 'file' then
@@ -619,15 +627,18 @@ end
 function Review:header(width)
     local result = self.changes
     local since = result.since
-    local title = { { ' Review', 'IterDrawerTitle' } }
+    local padding = panel.padding(self.config.options)
+    local left = string.rep(' ', padding.left)
+    local room = width - padding.right
+    local title = { { left .. 'Review', 'IterDrawerTitle' } }
     -- What the review compares, on the line under the title.
     local ref
 
     if since ~= nil then
-        ref = { { ' ' .. changes_mod.base_text(since), 'IterDrawerHint' } }
+        ref = { { left .. changes_mod.base_text(since), 'IterDrawerHint' } }
     else
         ref = {
-            { ' HEAD ', 'IterDrawerHint' },
+            { left .. 'HEAD ', 'IterDrawerHint' },
             {
                 result.branch == 'HEAD' and '(detached)' or result.branch,
                 'IterHead',
@@ -635,13 +646,20 @@ function Review:header(width)
         }
     end
 
+    ref = tree.fade(ref, room)
+
     local files = self:paths()
     local count =
         string.format('%d %s', #files, #files == 1 and 'file' or 'files')
     local what = since ~= nil and changes_mod.base_title(since)
         or 'Working changes'
-    local summary = string.format(' %s · %s', what, count)
+    local summary = string.format('%s%s · %s', left, what, count)
     local added, deleted = 0, 0
+
+    -- The name of the comparison also stands above.
+    if vim.fn.strdisplaywidth(summary) > room then
+        summary = left .. count
+    end
 
     for _, file in ipairs(files) do
         local stat = self.stats[file.path]
@@ -663,8 +681,8 @@ function Review:header(width)
         local tail = ' · ' .. lines_added .. ' ' .. lines_deleted
 
         -- The numbers stay; the name of the comparison also stands above.
-        if vim.fn.strdisplaywidth(summary .. tail) > width - 1 then
-            summary = ' ' .. count
+        if vim.fn.strdisplaywidth(summary .. tail) > room then
+            summary = left .. count
         end
 
         summary_chunks = {
@@ -677,12 +695,13 @@ function Review:header(width)
 
     local progress = render.line('')
 
-    -- Starts one cell in, as the title does, and keeps a cell to the edge.
+    -- The cell keeps its last cell empty, so it takes one more than `room`.
     progress.text = layout.progress_cell(
         progress,
         reviewed.summary(self.reviewed) --[[@as IterLayoutProgress]],
         0,
-        width - 1
+        room + 1,
+        padding.left
     )
 
     return {
@@ -1486,6 +1505,7 @@ function Review:pick_base()
         end, choices),
         sections = sections,
         keys = self.config.keys.picker,
+        padding = panel.padding(self.config.options),
         on_close = function()
             back()
             self:show_selection(true)

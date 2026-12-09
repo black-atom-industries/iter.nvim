@@ -411,11 +411,11 @@ T['tree']['rows are directories first, then files, with staging icons'] = functi
     H.open(child)
 
     eq(tree_rows(), {
-        '   ▾ d/',
-        '       ○ ? x.txt',
-        '     ○ M a.txt',
-        '     ◐ M b.txt',
-        '     ○ ? c.txt',
+        ' ▾ d/',
+        '     ○ ? x.txt',
+        '   ○ M a.txt',
+        '   ◐ M b.txt',
+        '   ○ ? c.txt',
     })
     eq(H.selected(child), 'd/x.txt')
 end
@@ -460,24 +460,24 @@ T['tree']['h and l close and open a directory, <CR> toggles it'] = function()
 
     -- h on a file closes its directory and moves onto it.
     child.type_keys('h')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], ' ▸ d/')
     eq(#tree_rows(), 4)
     eq(H.selected(child), vim.NIL)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 
     child.type_keys('l')
-    eq(tree_rows()[1], '   ▾ d/')
+    eq(tree_rows()[1], ' ▾ d/')
     eq(#tree_rows(), 5)
 
     child.type_keys('<CR>')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], ' ▸ d/')
     child.type_keys('<CR>')
-    eq(tree_rows()[2], '       ○ ? x.txt')
+    eq(tree_rows()[2], '     ○ ? x.txt')
 
     -- A closed directory stays closed across a refresh.
     child.type_keys('h')
     child.lua(R .. ':refresh()')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], ' ▸ d/')
 end
 
 T['tree']['h on a file closes its directory after a poll read the tree again'] = function()
@@ -488,7 +488,7 @@ T['tree']['h on a file closes its directory after a poll read the tree again'] =
 
     child.type_keys('h')
 
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], ' ▸ d/')
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 end
 
@@ -663,13 +663,13 @@ T['diff']['[f into a closed directory opens it'] = function()
     child.type_keys('h')
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], ' ▸ d/')
 
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
     child.type_keys('[f')
 
     eq(H.selected(child), 'd/x.txt')
-    eq(tree_rows()[1], '   ▾ d/')
+    eq(tree_rows()[1], ' ▾ d/')
     H.wait_diff(child, 'unstaged d/x.txt')
 end
 
@@ -1867,11 +1867,11 @@ T['reviewed']['rows start unreviewed, the header counts files and shows progress
     H.wait_diff(child, 'unstaged a.txt')
 
     eq(tree_rows(), {
-        '   ▾ d/',
-        '       ○ ? x.txt',
-        '     ○ M a.txt',
-        '     ◐ M b.txt',
-        '     ○ ? c.txt',
+        ' ▾ d/',
+        '     ○ ? x.txt',
+        '   ○ M a.txt',
+        '   ◐ M b.txt',
+        '   ○ ? c.txt',
     })
     eq(tree_header(), { 'Review HEAD main', 'Working changes · 4 files' })
     eq(
@@ -1975,6 +1975,59 @@ T['reviewed']['the header has no ahead count'] = function()
     H.wait_diff(child, 'unstaged a.txt')
 
     eq(tree_header(), { 'Review HEAD main', 'Working changes · 4 files' })
+end
+
+T['reviewed']['a branch too long for the tree fades out a cell before the edge'] = function()
+    helpers.git(
+        repo,
+        { 'checkout', '--quiet', '-b', 'feature/a-branch-name-too-long-to-fit' }
+    )
+    H.open(child)
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+
+    local ref = child.lua_get(
+        [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 3, 4, false)[1] ]]
+    )
+
+    eq(ref, ' HEAD feature/a-branch-name-too-')
+    eq(
+        vim.fn.strdisplaywidth(ref),
+        child.api.nvim_win_get_width(child.lua_get(H.LIST_WIN)) - 2
+    )
+    helpers.expect_screenshot(child, 'review-long-branch')
+end
+
+T['reviewed']['panel.padding_left and padding_right move the rows and the header'] = function()
+    setup([[{ panel = { padding_left = 2, padding_right = 3 } }]])
+    helpers.git(
+        repo,
+        { 'checkout', '--quiet', '-b', 'feature/a-branch-name-too-long-to-fit' }
+    )
+    H.open(child)
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+
+    local width = child.api.nvim_win_get_width(child.lua_get(H.LIST_WIN))
+    local lines = child.lua_get(
+        [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 0, -1, false)]]
+    )
+
+    eq(lines[3], '  Review')
+    eq(lines[4], '  HEAD feature/a-branch-name-to')
+    eq(vim.fn.strdisplaywidth(lines[4]), width - 3)
+    eq(
+        vim.trim(lines[7]),
+        'reviewed ▱▱▱▱▱▱▱▱▱▱▱▱▱ 0 of 4'
+    )
+    eq(lines[7]:sub(1, 2), '  ')
+    eq(vim.fn.strdisplaywidth(vim.trim(lines[7])) + 2, width - 3)
+    eq(lines[9], '  ▾ d/')
+    eq(lines[10], '      ○ ? x.txt')
+    eq(lines[11], '    ○ M a.txt')
+    eq(lines[#lines - 4], '  <Space> stage  r reviewed')
+    eq(lines[#lines - 1], '  H  Copy approval')
+    helpers.expect_screenshot(child, 'review-padding')
 end
 
 T['reviewed']['r in the tree marks the selected file, R unmarks it'] = function()
@@ -2572,7 +2625,7 @@ T['files']['u on a partly staged file unstages it and keeps its row'] = function
     -- s stages the whole file, s again unstages it.
     child.type_keys('s')
     helpers.wait_until(child, '#' .. R .. '.changes.staged == 1')
-    eq(tree_rows()[4], '     ● M b.txt')
+    eq(tree_rows()[4], '   ● M b.txt')
     child.type_keys('s')
     helpers.wait_until(child, '#' .. R .. '.changes.staged == 0')
 end
@@ -3404,9 +3457,9 @@ end
 T['tree width'] = new_set()
 
 local LONG_NAME = 'black-atom-terra-fall-light.toml'
--- 5 cells of gutter and indent, the mark, the icon, the letter, the name
--- and the edge.
-local LONG_WIDTH = 5 + 2 + 2 + 2 + #LONG_NAME + 1
+-- 3 cells of gutter and indent, the mark, the icon, the letter, the name
+-- and the right padding.
+local LONG_WIDTH = 3 + 2 + 2 + 2 + #LONG_NAME + 2
 
 local function add_long_file()
     helpers.write_file(vim.fs.joinpath(repo, 'themes', LONG_NAME), { 'colors' })

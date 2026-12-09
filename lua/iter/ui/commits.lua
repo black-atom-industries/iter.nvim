@@ -54,6 +54,7 @@ local selection_ns = vim.api.nvim_create_namespace('iter.commits.selection')
 ---@field root string
 ---@field branch string 'HEAD' when detached
 ---@field config IterConfig
+---@field padding IterPanelPadding the empty cells at the left and right of the panel's rows
 ---@field keys table<string, string[]>
 ---@field commits GitCommit[] newest first
 ---@field panel IterPanel
@@ -120,6 +121,7 @@ function M.open(opts)
     self.root = root
     self.branch = git.head_branch(root) or 'HEAD'
     self.config = config
+    self.padding = panel.padding(config.options)
     self.keys = config.keys.commits
     self.commits = recent.commits
     self.closed = false
@@ -278,20 +280,26 @@ function Commits:hint_chunks(actions, width)
     })
 
     return vim.tbl_map(function(line)
-        return layout.hints(bound, line, width - 1)
+        return layout.hints(
+            bound,
+            line,
+            width - self.padding.left - self.padding.right
+        )
     end, actions)
 end
 
 ---@param width integer
 ---@param height integer
 function Commits:render_list(width, height)
+    local padding = self.padding
+    local left = string.rep(' ', padding.left)
     local lines = {
-        render.chunks_line({
-            { ' Commits', 'IterDrawerTitle' },
+        render.chunks_line(tree.fade({
+            { left .. 'Commits', 'IterDrawerTitle' },
             { ' ' },
             { self.branch, 'IterHead' },
             { ' · last ' .. #self.commits, 'IterDrawerHint' },
-        }),
+        }, width - padding.right)),
         render.line(''),
     }
 
@@ -299,8 +307,13 @@ function Commits:render_list(width, height)
         table.insert(
             lines,
             render.chunks_line({
-                { '   ' },
-                unpack(layout.commit_short(commit, width - 4)),
+                { left },
+                unpack(
+                    layout.commit_short(
+                        commit,
+                        width - padding.left - padding.right
+                    )
+                ),
             })
         )
     end
@@ -315,7 +328,8 @@ function Commits:render_list(width, height)
             },
             { { 'close', 'close' }, { 'help', 'help' } },
         }, width),
-        height
+        height,
+        padding.left
     )
 
     local buf = self.list.buf
@@ -403,20 +417,24 @@ function Commits:files_header(width)
     local range = opened.range
     local about = range.count == 1 and range.newest.subject
         or (range.count .. ' commits')
-    local subject = layout.fit(about, width - 1):gsub('%s+$', '')
+    local padding = self.padding
+    local left = string.rep(' ', padding.left)
+    local subject =
+        layout.fit(about, width - padding.left - padding.right):gsub('%s+$', '')
     local files = #opened.files
 
     return {
         render.chunks_line({
-            { ' Commits', 'IterDrawerTitle' },
+            { left .. 'Commits', 'IterDrawerTitle' },
             { ' ‹ ', 'IterDrawerHint' },
             { range_label(range), 'IterCommitSha' },
         }),
-        render.chunks_line({ { ' ' .. subject } }),
+        render.chunks_line({ { left .. subject } }),
         render.chunks_line({
             {
                 string.format(
-                    ' %d %s · ',
+                    '%s%d %s · ',
+                    left,
                     files,
                     files == 1 and 'file' or 'files'
                 ),
@@ -436,6 +454,7 @@ function Commits:files_page()
     local page = review_tree.new({
         view = 'commits',
         keys = self.keys,
+        padding = self.padding,
         handlers = self.handlers,
         header = function(width)
             return self:files_header(width)

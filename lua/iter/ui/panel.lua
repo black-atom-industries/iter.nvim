@@ -6,8 +6,22 @@ local util = require('iter.util')
 
 local M = {}
 
+---@class IterPanelPadding
+---@field left integer empty cells before the text of a row
+---@field right integer empty cells between the last character of a row and the window's right edge
+
+--- The padding the user set for the panel's rows.
+---@param options IterResolvedOptions
+---@return IterPanelPadding
+function M.padding(options)
+    return {
+        left = options.panel.padding_left,
+        right = options.panel.padding_right,
+    }
+end
+
 ---@class IterPanelPage
----@field buf integer the page's own buffer, its lines starting with a 3-cell gutter; it must survive being hidden ('bufhidden' not 'wipe' or 'delete'), since another page takes the window
+---@field buf integer the page's own buffer, its lines starting after `panel.padding_left` empty cells; it must survive being hidden ('bufhidden' not 'wipe' or 'delete'), since another page takes the window
 ---@field render fun(self, width: integer, height: integer) writes the page's lines and its line → item map
 ---@field on_cursor? fun(self, lnum: integer, prev: integer) after the cursor moved to another line, and once when the page is shown, with the panel's window current; may move the cursor to an item line
 

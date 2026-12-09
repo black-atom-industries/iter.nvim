@@ -163,14 +163,24 @@ T['commits'][':Iter commits opens a tab with the list and the summary'] = functi
     eq(page(), {
         ' Commits main · last 4',
         '',
-        '   ' .. short('HEAD') .. ' rename b',
-        '   ' .. short('HEAD~1') .. ' add b',
-        '   ' .. short('HEAD~2') .. ' edit a',
-        '   ' .. short('HEAD~3') .. ' initial',
+        ' ' .. short('HEAD') .. ' rename b',
+        ' ' .. short('HEAD~1') .. ' add b',
+        ' ' .. short('HEAD~2') .. ' edit a',
+        ' ' .. short('HEAD~3') .. ' initial',
     })
     eq(child.api.nvim_win_get_cursor(panel_win()), { 3, 0 })
     summary(sha('HEAD~1'), sha('HEAD'))
     helpers.expect_screenshot(child, 'commits-list')
+end
+
+T['commits']['a branch too long for the title fades out a cell before the edge'] = function()
+    helpers.git(
+        repo,
+        { 'checkout', '--quiet', '-b', 'feature/a-branch-name-too-long-to-fit' }
+    )
+    open_commits()
+
+    eq(page()[1], ' Commits feature/a-branch-name-t')
 end
 
 T['commits']['the summary shows the message and the files of the commit'] = function()
@@ -342,7 +352,7 @@ T['enter']['iter.commits({ sha }) opens the tab on the commit and its files'] = 
         ' edit a',
         ' 1 file · +1 −1',
         '',
-        '   M a.txt                     ±2',
+        ' M a.txt                      ±2',
     })
     eq(child.api.nvim_get_current_win(), panel_win())
 
@@ -436,7 +446,7 @@ T['files']["<CR> shows the commit's files as a tree with line counts"] = functio
         ' edit a',
         ' 1 file · +1 −1',
         '',
-        '   M a.txt                     ±2',
+        ' M a.txt                      ±2',
     })
     eq(child.api.nvim_get_current_win(), panel_win())
     eq(child.lua_get('vim.wo[' .. C .. '.win].linebreak'), false)
@@ -449,13 +459,13 @@ T['files']['gc hides and shows the line counts'] = function()
     child.type_keys('jj')
     summary(sha('HEAD~3'), sha('HEAD~2'))
     child.type_keys('<CR>')
-    eq(page()[5], '   M a.txt                     ±2')
+    eq(page()[5], ' M a.txt                      ±2')
 
     child.type_keys('gc')
-    eq(page()[5], '   M a.txt')
+    eq(page()[5], ' M a.txt')
 
     child.type_keys('gc')
-    eq(page()[5], '   M a.txt                     ±2')
+    eq(page()[5], ' M a.txt                      ±2')
 end
 
 T['files']['<CR> on a selection lists the files of its commits'] = function()
@@ -471,8 +481,8 @@ T['files']['<CR> on a selection lists the files of its commits'] = function()
         ' 2 commits',
         ' 2 files · +2 −1',
         '',
-        '   M a.txt                     ±2',
-        '   A b.txt                     +1',
+        ' M a.txt                      ±2',
+        ' A b.txt                      +1',
     })
 
     child.type_keys('j')
@@ -547,10 +557,10 @@ T['files']['h and l close and open a directory'] = function()
     shown_file(sha('HEAD~1'), sha('HEAD'), 'd/e.txt')
 
     local rows = {
-        '   ▾ d/',
-        '     A e.txt                   +1',
-        '     A f.txt                   +2',
-        '   M a.txt                     −2',
+        ' ▾ d/',
+        '   A e.txt                    +1',
+        '   A f.txt                    +2',
+        ' M a.txt                      −2',
     }
 
     eq(vim.list_slice(page(), 5), rows)
@@ -558,13 +568,13 @@ T['files']['h and l close and open a directory'] = function()
     child.type_keys('h')
 
     eq(vim.list_slice(page(), 5), {
-        '   ▸ d/',
-        '   M a.txt                     −2',
+        ' ▸ d/',
+        ' M a.txt                      −2',
     })
 
     child.type_keys('l')
 
-    eq(vim.list_slice(page(), 5)[2], '     A e.txt                   +1')
+    eq(vim.list_slice(page(), 5)[2], '   A e.txt                    +1')
 
     child.type_keys('h', '<CR>')
 

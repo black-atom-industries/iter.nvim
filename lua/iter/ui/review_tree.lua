@@ -19,6 +19,7 @@ local counts_shown = nil
 ---@class IterReviewTreeOptions
 ---@field view IterView the keys view the page maps
 ---@field keys table<string, string[]> resolved keys of `view`
+---@field padding IterPanelPadding the empty cells at the left and right of the rows
 ---@field handlers table<string, fun()> tree actions by name
 ---@field header fun(width: integer): IterRenderLine[] the lines above the rows
 ---@field decorate fun(file: IterTreeFile): IterTreeDecor
@@ -47,6 +48,7 @@ function M.new(opts)
     vim.validate('opts', opts, 'table')
     vim.validate('opts.view', opts.view, 'string')
     vim.validate('opts.keys', opts.keys, 'table')
+    vim.validate('opts.padding', opts.padding, 'table')
     vim.validate('opts.handlers', opts.handlers, 'table')
     vim.validate('opts.header', opts.header, 'function')
     vim.validate('opts.decorate', opts.decorate, 'function')
@@ -105,7 +107,7 @@ function M.toggle_counts(options)
     counts_shown = not M.counts_shown(options)
 end
 
---- The hint chunks of each line for `width` cells, one cell in.
+--- The hint chunks of each line for `width` cells, between the padding.
 ---@param self IterReviewTree
 ---@param width integer
 ---@return [string, string][][]
@@ -114,7 +116,13 @@ local function hint_chunks(self, width)
         keymap.list(self.opts.view, self.opts.keys, self.opts.handlers)
 
     return vim.tbl_map(function(actions)
-        return layout.hints(bound, actions, width - 1)
+        local padding = self.opts.padding
+
+        return layout.hints(
+            bound,
+            actions,
+            width - padding.left - padding.right
+        )
     end, self.opts.hints())
 end
 
@@ -147,7 +155,10 @@ function Tree:columns(options, available)
 
     return math.min(
         most,
-        math.max(least, tree.width(self.root, self.opts.decorate))
+        math.max(
+            least,
+            tree.width(self.root, self.opts.decorate, self.opts.padding)
+        )
     )
 end
 
@@ -163,7 +174,9 @@ function Tree:render(width, height)
     self.items = {}
 
     if #self.rows == 0 then
-        local clean = render.line(' Working tree clean')
+        local clean = render.line(
+            string.rep(' ', self.opts.padding.left) .. 'Working tree clean'
+        )
 
         render.add_highlight(clean, 'IterDrawerHint', 0, #clean.text)
         table.insert(lines, clean)
@@ -172,7 +185,15 @@ function Tree:render(width, height)
     local first = #lines
 
     for index, line in
-        ipairs(tree.lines(self.rows, width, self.collapsed, self.opts.decorate))
+        ipairs(
+            tree.lines(
+                self.rows,
+                width,
+                self.collapsed,
+                self.opts.decorate,
+                self.opts.padding
+            )
+        )
     do
         table.insert(lines, line)
         self.items[first + index] = self.rows[index]
@@ -206,7 +227,7 @@ function Tree:render(width, height)
         end
     end
 
-    layout.bottom_hints(lines, hints, bottom)
+    layout.bottom_hints(lines, hints, bottom, self.opts.padding.left)
     vim.list_extend(lines, below)
 
     vim.bo[self.buf].modifiable = true

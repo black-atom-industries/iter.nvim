@@ -29,6 +29,7 @@ local function new_page(items, selected, footer, extras)
     page = review_tree.new({
         footer = footer,
         view = 'tree',
+        padding = { left = 1, right = 2 },
         keys = { help = { '?' } },
         handlers = { help = function() end },
         header = function()
@@ -88,9 +89,9 @@ T['render']['the header, a blank line, the rows, then the hints on the last line
     eq(lines(), {
         ' Title',
         '',
-        '   ▾ lua/',
-        '     M x.lua',
-        '   M a.txt',
+        ' ▾ lua/',
+        '   M x.lua',
+        ' M a.txt',
         '',
         '',
         '',
@@ -106,7 +107,7 @@ T['render']['hints follow the rows when the page fits exactly'] = function()
 
     p:render(30, 4)
 
-    eq(lines(), { ' Title', '', '   M a.txt', ' ? help' })
+    eq(lines(), { ' Title', '', ' M a.txt', ' ? help' })
 end
 
 T['render']['a blank line keeps the hints apart when the rows overflow'] = function()
@@ -117,9 +118,9 @@ T['render']['a blank line keeps the hints apart when the rows overflow'] = funct
     eq(lines(), {
         ' Title',
         '',
-        '   M a.txt',
-        '   M b.txt',
-        '   M c.txt',
+        ' M a.txt',
+        ' M b.txt',
+        ' M c.txt',
         '',
         ' ? help',
     })
@@ -180,7 +181,7 @@ T['rows']['toggle closes a compacted directory, open_to opens it'] = function()
     eq(dir.name, 'lua/iter/')
     p:toggle(dir)
     p:render(30, 9)
-    eq(lines()[3], '   ▸ lua/iter/')
+    eq(lines()[3], ' ▸ lua/iter/')
     eq(p:line_of('lua/iter/x.lua'), nil)
 
     p:open_to('lua/iter/x.lua')
@@ -190,7 +191,7 @@ T['rows']['toggle closes a compacted directory, open_to opens it'] = function()
     p:toggle(dir)
     p:toggle(dir)
     p:render(30, 9)
-    eq(lines()[3], '   ▾ lua/iter/')
+    eq(lines()[3], ' ▾ lua/iter/')
 end
 
 T['rows']['parent is the directory above, nil at the top'] = function()
@@ -270,7 +271,7 @@ T['footer']['sits above the hints at the bottom while the rows fit'] = function(
     eq(lines(), {
         ' Title',
         '',
-        '   M a.txt',
+        ' M a.txt',
         '',
         '',
         ' Recent',
@@ -290,8 +291,8 @@ T['footer']['a blank line keeps it apart when the rows overflow'] = function()
     eq(lines(), {
         ' Title',
         '',
-        '   M a.txt',
-        '   M b.txt',
+        ' M a.txt',
+        ' M b.txt',
         '',
         ' Recent',
         ' c1',
@@ -351,8 +352,8 @@ end
 T['columns'] = new_set()
 
 local LONG = 'a_rather_long_file_name_for_the_tree.lua'
--- Gutter, letter and space, the name, the edge.
-local LONG_COLUMNS = 3 + 2 + #LONG + 1
+-- Gutter, letter and space, the name, the right padding.
+local LONG_COLUMNS = 1 + 2 + #LONG + 2
 
 --- A page listing one file, on an editor of `columns`.
 ---@param columns integer
@@ -362,6 +363,7 @@ local function long_page(columns)
 
     local fitted = review_tree.new({
         view = 'tree',
+        padding = { left = 1, right = 2 },
         keys = {},
         handlers = {},
         header = function()

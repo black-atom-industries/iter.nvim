@@ -36,6 +36,10 @@ M.options = {
         tree_max_width = 60,
         tree_counts = true,
     },
+    panel = {
+        padding_left = 1,
+        padding_right = 2,
+    },
     annotate = {
         side = 'right',
         width = 40,

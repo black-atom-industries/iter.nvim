@@ -467,7 +467,12 @@ T['commits()']['without an upstream no markers and no counts'] = function()
 end
 
 T['commits()']['in the panel: a bare title, the gutter, and ↑ by the age'] = function()
-    local result = layout.commits(recent('origin/main', 1, 2), 34, NOW, true)
+    local result = layout.commits(
+        recent('origin/main', 1, 2),
+        33,
+        NOW,
+        { left = 1, right = 2 }
+    )
 
     eq(
         vim.tbl_map(function(line)
@@ -475,14 +480,14 @@ T['commits()']['in the panel: a bare title, the gutter, and ↑ by the age'] = f
         end, result.lines),
         {
             ' Recent commits',
-            '   3f2a9c1 refactor(drawer…  ↑ 2h ',
-            '   0aa4465 fix: keep           1d ',
+            ' 3f2a9c1 refactor(drawer…  ↑ 2h  ',
+            ' 0aa4465 fix: keep           1d  ',
         }
     )
     eq(result.rows[2].commit.sha, '3f2a9c1')
-    eq(spans(result.lines[2], 'IterCommitSha'), { { 3, 10 } })
-    eq(spans(result.lines[2], 'IterUnpushed'), { { 31, 34 } })
-    eq(spans(result.lines[2], 'IterDrawerHint'), { { 35, 38 } })
+    eq(spans(result.lines[2], 'IterCommitSha'), { { 1, 8 } })
+    eq(spans(result.lines[2], 'IterUnpushed'), { { 29, 32 } })
+    eq(spans(result.lines[2], 'IterDrawerHint'), { { 33, 37 } })
     eq(spans(result.lines[3], 'IterUnpushed'), {})
 end
 

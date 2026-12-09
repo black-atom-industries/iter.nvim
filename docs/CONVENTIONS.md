@@ -173,7 +173,8 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   stays put; a change of the editor's columns, also one missed in another tab (`TabEnter`), fits in full. A width iter
   didn't set is the user's (`Panel.held`, a `WinResized` that finds the window differing from `panel.columns`). It stays
   until the panel closes and across editor resizes returns as far as half the editor allows.
-- Tree rows never shorten a name with `…`. What doesn't fit fades out (`IterTreeFade1` to `4`) before the row's right chunks or the window's edge, and the right chunks keep their cells.
+- A panel row starts `padding_left` cells in and ends `padding_right` cells before the window's right edge, both from the user's `panel` options through `panel.padding()`: tree rows, headers, the progress row, hints, picker items and commit rows. A header line too long for that fades out through `tree.fade`.
+- Tree rows never shorten a name with `…`. What doesn't fit fades out (`IterTreeFade1` to `4`) before the row's right chunks or the margin, and the right chunks keep their cells.
 - The review's tree comes from `iter.ui.tree`, pure functions from the changes to a directory tree, its visible rows and
   render lines: directories first, a chain of single directories on one row, a path's changes on one row. A closed
   directory is kept per review by path across refreshes and base changes. Tree order drives `=`, `]f` and `[f`, the

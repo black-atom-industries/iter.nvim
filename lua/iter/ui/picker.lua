@@ -4,6 +4,7 @@
 local keymap = require('iter.keymap')
 local layout = require('iter.ui.layout')
 local render = require('iter.ui.render')
+local tree = require('iter.ui.tree')
 
 local M = {}
 
@@ -18,6 +19,7 @@ local M = {}
 ---@field items IterPickerItem[] in order; the first takes the cursor
 ---@field sections? table<integer, string> a title line above the item at that index, after a blank line
 ---@field keys table<string, string[]> resolved keys of the picker view
+---@field padding IterPanelPadding the empty cells at the left and right of the rows
 ---@field on_pick fun(index: integer)
 ---@field on_close fun() after the close key
 ---@field on_select? fun(index: integer) when the cursor comes to another item, and to the first when the page shows
@@ -32,16 +34,21 @@ local M = {}
 local Page = {}
 Page.__index = Page
 
--- Cells left of an item.
-local GUTTER = '   '
-
---- The chunks of `item` in `width` cells, its tag at the right edge.
+--- The chunks of `item` in `width` cells, its tag `padding.right` cells from
+--- the edge. A label keeps a cell free before the tag, or the right padding
+--- without one, and fades out where it doesn't fit.
 ---@param item IterPickerItem
 ---@param width integer
+---@param padding IterPanelPadding
 ---@return [string, string?][]
-local function item_chunks(item, width)
-    local tag = item.tag and (' ' .. item.tag .. ' ') or ''
-    local room = width - #GUTTER - vim.fn.strdisplaywidth(tag)
+local function item_chunks(item, width, padding)
+    local gutter = string.rep(' ', padding.left)
+    local tag = item.tag and (' ' .. item.tag .. string.rep(' ', padding.right))
+        or ''
+    local room = width
+        - padding.left
+        - vim.fn.strdisplaywidth(tag)
+        - (tag == '' and padding.right or 1)
     local label = item.label
     ---@type [string, string?][]
     local chunks
@@ -54,7 +61,8 @@ local function item_chunks(item, width)
         chunks = vim.deepcopy(label)
     end
 
-    table.insert(chunks, 1, { GUTTER })
+    chunks = tree.fade(chunks, room)
+    table.insert(chunks, 1, { gutter })
 
     if tag ~= '' then
         local used = 0
@@ -81,6 +89,7 @@ function M.page(opts)
     vim.validate('opts.items', opts.items, 'table')
     vim.validate('opts.sections', opts.sections, 'table', true)
     vim.validate('opts.keys', opts.keys, 'table')
+    vim.validate('opts.padding', opts.padding, 'table')
     vim.validate('opts.on_pick', opts.on_pick, 'function')
     vim.validate('opts.on_close', opts.on_close, 'function')
     vim.validate('opts.on_select', opts.on_select, 'function', true)
@@ -120,10 +129,12 @@ end
 ---@param height integer
 function Page:render(width, height)
     local opts = self.opts
+    local padding = opts.padding
+    local left = string.rep(' ', padding.left)
     local lines = {
-        render.chunks_line({ { ' ' .. opts.title, 'IterDrawerTitle' } }),
+        render.chunks_line({ { left .. opts.title, 'IterDrawerTitle' } }),
         render.chunks_line({
-            { ' ' },
+            { left },
             { '/', 'IterDrawerKey' },
             { ' search', 'IterDrawerHint' },
         }),
@@ -141,16 +152,20 @@ function Page:render(width, height)
         if title ~= nil then
             table.insert(
                 lines,
-                render.chunks_line({ { ' ' .. title, 'IterDrawerTitle' } })
+                render.chunks_line({ { left .. title, 'IterDrawerTitle' } })
             )
         end
 
-        table.insert(lines, render.chunks_line(item_chunks(item, width)))
+        table.insert(
+            lines,
+            render.chunks_line(item_chunks(item, width, padding))
+        )
         self.indexes[#lines] = index
     end
 
     local bound = keymap.list('picker', opts.keys, self.handlers)
-    local pick = layout.hints(bound, { { 'pick', 'pick' } }, width - 1)
+    local room = width - padding.left - padding.right
+    local pick = layout.hints(bound, { { 'pick', 'pick' } }, room)
 
     if #pick > 0 then
         pick[#pick][1] = pick[#pick][1] .. '  '
@@ -163,10 +178,10 @@ function Page:render(width, height)
 
     local hints = {
         pick,
-        layout.hints(bound, { { 'close', 'back to the tree' } }, width - 1),
+        layout.hints(bound, { { 'close', 'back to the tree' } }, room),
     }
 
-    layout.bottom_hints(lines, hints, height)
+    layout.bottom_hints(lines, hints, height, padding.left)
 
     vim.bo[self.buf].modifiable = true
     vim.api.nvim_buf_set_lines(self.buf, 0, -1, false, render.text_lines(lines))

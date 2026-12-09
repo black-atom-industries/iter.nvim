@@ -8,8 +8,8 @@
 07| Working changes · 2 files        │  3     - l3                                                                         
 08| reviewed ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ 0 of 2  │      3 + l3 new                                                                     
 09|                                  │          ▎ 󰆉 Why this change?                                                       
-10|     ● M m.txt                 ✎5 │  4   4   l4                                                                         
-11|     ○ M n.txt                 ✎1 │  5   5   l5                                                                         
+10|   ● M m.txt                  ✎5  │  4   4   l4                                                                         
+11|   ○ M n.txt                  ✎1  │  5   5   l5                                                                         
 12|                                  │  6   6   l6                                                                         
 13|                                  │          ▎ 󰆉 Extract a helper                                                       
 14| <Space> stage  r reviewed        │          ▎   for these lines                                                        
@@ -40,8 +40,8 @@
 07|;;;;;;;;;;;;;;;;;;;;;;;;;;444444444>>>>>>>>>>???????????????????????????????????????????????????????????????????????????
 08|;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;444@@@@@@@@@@AAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 09|444444444444444444444444444444444448888888888CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-10|CCCCCDCECCCCCCCCCCCCCCCCCCCCCCEEEC48888888888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-11|44444;4F4444444444444444444444GGG448888888888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+10|CCCDCECCCCCCCCCCCCCCCCCCCCCCCEEECC48888888888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+11|444;4F44444444444444444444444GGG4448888888888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 12|444444444444444444444444444444444448888888888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 13|444444444444444444444444444444444448888888888444444444444444444444444444444444444444444444444444444444444444444444444444
 14|4GGGGGGG;;;;;;;;G;;;;;;;;;4444444448888888888444444444444444444444444444444444444444444444444444444444444444444444444444

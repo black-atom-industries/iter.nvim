@@ -26,7 +26,7 @@ local render = require('iter.ui.render')
 ---@class IterTreeDecor
 ---@field mark? [string, string] glyph and group before the icon
 ---@field icon? [string, string] glyph and group before the letter
----@field right? [string, string][] chunks at the right edge, one cell in
+---@field right? [string, string][] chunks at the right edge, `padding.right` cells in
 
 local M = {}
 
@@ -37,7 +37,6 @@ local STAGE_ICONS = {
     unstaged = { '○', 'IterDrawerHint' },
 }
 
-local GUTTER = '   '
 local INDENT = '  '
 local ARROW = ' ← '
 
@@ -297,11 +296,12 @@ end
 
 --- The chunks of a name cut short, its last cells fading out.
 ---@param name string
+---@param group? string the highlight group of the cells that stay whole
 ---@return [string, string?][]
-local function faded(name)
+local function faded(name, group)
     local count = vim.fn.strchars(name)
     local steps = math.min(#FADE_GROUPS, count)
-    local chunks = { { vim.fn.strcharpart(name, 0, count - steps) } }
+    local chunks = { { vim.fn.strcharpart(name, 0, count - steps), group } }
 
     for step = 1, steps do
         table.insert(chunks, {
@@ -338,13 +338,22 @@ local function clip(line, width)
     return line
 end
 
+--- The cells before a row's first glyph: the padding, then the indent.
+---@param row IterTreeRow
+---@param padding IterPanelPadding
+---@return string
+local function lead_of(row, padding)
+    return string.rep(' ', padding.left) .. INDENT:rep(row.depth)
+end
+
 ---@param row IterTreeRow
 ---@param collapsed table<string, true>
+---@param padding IterPanelPadding
 ---@return IterRenderLine
-local function dir_line(row, collapsed)
+local function dir_line(row, collapsed, padding)
     local dir = row.node
     ---@cast dir IterTreeDir
-    local lead = GUTTER .. INDENT:rep(row.depth)
+    local lead = lead_of(row, padding)
     local glyph = is_collapsed(dir, collapsed) and '▸ ' or '▾ '
 
     return render.chunks_line({
@@ -356,8 +365,9 @@ end
 ---@param row IterTreeRow
 ---@param width integer
 ---@param decor IterTreeDecor
+---@param padding IterPanelPadding
 ---@return IterRenderLine
-local function file_line(row, width, decor)
+local function file_line(row, width, decor, padding)
     local file = row.node
     ---@cast file IterTreeFile
     local renamed = vim.iter(file.items):find(function(item)
@@ -381,12 +391,13 @@ local function file_line(row, width, decor)
 
     local right = decor.right or {}
     local right_width = chunks_width(right)
-    local full_lead = vim.fn.strdisplaywidth(GUTTER .. INDENT:rep(row.depth))
+    local full_lead = vim.fn.strdisplaywidth(lead_of(row, padding))
     local lead_width = full_lead
     local room = width
         - full_lead
         - chunks_width(chunks)
-        - (right_width > 0 and right_width + 2 or 0)
+        - (right_width > 0 and right_width + 1 or 0)
+        - padding.right
 
     -- The indent gives way before the name's first cell does.
     if room < 1 then
@@ -414,13 +425,48 @@ local function file_line(row, width, decor)
     end
 
     if right_width > 0 then
-        local gap = width - 1 - right_width - chunks_width(chunks)
+        local gap = width - padding.right - right_width - chunks_width(chunks)
 
         table.insert(chunks, { string.rep(' ', math.max(gap, 1)) })
         vim.list_extend(chunks, right)
     end
 
     return render.chunks_line(chunks)
+end
+
+--- `chunks` cut to `width` cells when they are wider, the last cells of
+--- the cut text fading out as a name's do. Chunks that fit come back as
+--- they are.
+---@param chunks [string, string?][]
+---@param width integer
+---@return [string, string?][]
+function M.fade(chunks, width)
+    vim.validate('chunks', chunks, 'table')
+    vim.validate('width', width, 'number')
+
+    if chunks_width(chunks) <= width then
+        return chunks
+    end
+
+    local fitted, used = {}, 0
+
+    for _, chunk in ipairs(chunks) do
+        local room = width - used
+        local text = head(chunk[1], room)
+
+        if text == chunk[1] then
+            table.insert(fitted, chunk)
+            used = used + vim.fn.strdisplaywidth(text)
+        else
+            if text ~= '' then
+                vim.list_extend(fitted, faded(text, chunk[2]))
+            end
+
+            break
+        end
+    end
+
+    return fitted
 end
 
 --- The icon of a file's staging state, nil for a file without one.
@@ -431,20 +477,22 @@ function M.stage_icon(stage)
 end
 
 --- The cells `lines` needs to show every name of the tree whole, closed
---- directories included, with one cell left at the edge. A rename's
+--- directories included, with `padding` on both sides. A rename's
 --- `← orig_path` doesn't count.
 ---@param root IterTreeDir
 ---@param decorate fun(file: IterTreeFile): IterTreeDecor
+---@param padding IterPanelPadding
 ---@return integer
-function M.width(root, decorate)
+function M.width(root, decorate, padding)
     vim.validate('root', root, 'table')
     vim.validate('decorate', decorate, 'function')
+    vim.validate('padding', padding, 'table')
 
     local widest = 0
 
     for _, row in ipairs(M.rows(root, {})) do
         local node = row.node
-        local used = vim.fn.strdisplaywidth(GUTTER .. INDENT:rep(row.depth))
+        local used = vim.fn.strdisplaywidth(lead_of(row, padding))
             + vim.fn.strdisplaywidth(node.name)
 
         if node.kind == 'dir' then
@@ -461,34 +509,37 @@ function M.width(root, decorate)
                 + (right > 0 and right + 1 or 0)
         end
 
-        widest = math.max(widest, used + 1)
+        widest = math.max(widest, used + padding.right)
     end
 
     return widest
 end
 
---- The render lines of `rows`, each at most `width` cells: a 3-cell gutter,
---- 2 cells per depth, then a directory as `▾ name` (`▸` when collapsed) or a
---- file as `[mark ][icon ]letter name`. A rename adds `← orig_path`, dropped
---- before the name stops short; the decor's right chunks end one cell before
---- the edge. A name is never shortened: what doesn't fit stops at the right
---- chunks or the edge.
+--- The render lines of `rows`, each ending `padding.right` cells before
+--- `width`: `padding.left` cells, 2 cells per depth, then a directory as
+--- `▾ name` (`▸` when collapsed) or a file as `[mark ][icon ]letter name`. A
+--- rename adds `← orig_path`, dropped before the name stops short; the
+--- decor's right chunks end at the right padding. A name is never shortened:
+--- what doesn't fit stops at the right chunks or the right padding.
 ---@param rows IterTreeRow[]
 ---@param width integer
 ---@param collapsed table<string, true> directory paths
 ---@param decorate fun(file: IterTreeFile): IterTreeDecor
+---@param padding IterPanelPadding
 ---@return IterRenderLine[]
-function M.lines(rows, width, collapsed, decorate)
+function M.lines(rows, width, collapsed, decorate, padding)
     vim.validate('rows', rows, 'table')
     vim.validate('width', width, 'number')
     vim.validate('collapsed', collapsed, 'table')
     vim.validate('decorate', decorate, 'function')
+    vim.validate('padding', padding, 'table')
 
     return vim.tbl_map(function(row)
-        local line = row.node.kind == 'dir' and dir_line(row, collapsed)
-            or file_line(row, width, decorate(row.node))
+        local line = row.node.kind == 'dir'
+                and dir_line(row, collapsed, padding)
+            or file_line(row, width, decorate(row.node), padding)
 
-        return clip(line, width)
+        return clip(line, width - padding.right)
     end, rows)
 end
 

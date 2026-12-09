@@ -1,7 +1,20 @@
-local tree = require('iter.ui.tree')
+local real_tree = require('iter.ui.tree')
 
 local new_set = MiniTest.new_set
 local eq = MiniTest.expect.equality
+
+-- The default padding of the panel's rows.
+local PAD = { left = 1, right = 2 }
+
+-- `tree` with the default padding where a test gives none.
+local tree = setmetatable({
+    lines = function(rows, width, collapsed, decorate, padding)
+        return real_tree.lines(rows, width, collapsed, decorate, padding or PAD)
+    end,
+    width = function(root, decorate, padding)
+        return real_tree.width(root, decorate, padding or PAD)
+    end,
+}, { __index = real_tree })
 
 ---@param path string
 ---@param side? IterSide
@@ -134,7 +147,7 @@ T['build']['puts a rename under its new path'] = function()
     eq(files[1].code, 'R')
     eq(
         texts(tree.lines(tree.rows(root, {}), 34, {}, no_decor)),
-        { '   ▾ new/', '     R b.lua ← old/a.lua' }
+        { ' ▾ new/', '   R b.lua ← old/a.lua' }
     )
 end
 
@@ -230,7 +243,7 @@ T['rows']['keeps a collapse when the chain compacts'] = function()
     local rows = tree.rows(after, collapsed)
 
     eq(outline(rows), { 'lua/iter/' })
-    eq(texts(tree.lines(rows, 20, collapsed, no_decor)), { '   ▸ lua/iter/' })
+    eq(texts(tree.lines(rows, 20, collapsed, no_decor)), { ' ▸ lua/iter/' })
     eq(outline(tree.rows(after, { ['lua/iter/'] = true })), { 'lua/iter/' })
 end
 
@@ -242,7 +255,7 @@ T['lines']['draws directories, files, icons and right chunks'] = function()
         change('lua/iter/drawer.lua', 'staged'),
         change('README.md', 'unstaged', { code = '?' }),
     })
-    local lines = tree.lines(tree.rows(root, {}), 27, {}, function(file)
+    local lines = tree.lines(tree.rows(root, {}), 26, {}, function(file)
         if file.stage == 'partly' then
             return {
                 icon = { '◐', 'IterUnstage' },
@@ -254,12 +267,12 @@ T['lines']['draws directories, files, icons and right chunks'] = function()
     end)
 
     eq(texts(lines), {
-        '   ▾ lua/iter/',
-        '     ◐ M drawer.lua   ✎1 ✓',
-        '   ○ ? README.md',
+        ' ▾ lua/iter/',
+        '   ◐ M drawer.lua   ✎1 ✓',
+        ' ○ ? README.md',
     })
 
-    local dir_glyph = #'   '
+    local dir_glyph = #' '
     eq(lines[1].highlights, {
         {
             group = 'IterDrawerHint',
@@ -268,9 +281,9 @@ T['lines']['draws directories, files, icons and right chunks'] = function()
         },
     })
 
-    local icon = #'     '
+    local icon = #'   '
     local letter = icon + #'◐ '
-    local right = #'     ◐ M drawer.lua   '
+    local right = #'   ◐ M drawer.lua   '
     eq(lines[2].highlights, {
         { group = 'IterUnstage', start_col = icon, end_col = icon + #'◐' },
         {
@@ -294,7 +307,7 @@ T['lines']['shows a collapsed directory with ▸'] = function()
 
     eq(
         texts(tree.lines(tree.rows(root, collapsed), 20, collapsed, no_decor)),
-        { '   ▸ a/' }
+        { ' ▸ a/' }
     )
 end
 
@@ -314,23 +327,23 @@ T['lines']['sheds the rename before the name stops short'] = function()
     })
     local rows = tree.rows(root, {})
 
-    eq(texts(tree.lines(rows, 20, {}, no_decor)), { '   R long_name.lua' })
-    eq(texts(tree.lines(rows, 13, {}, no_decor)), { '   R long_nam' })
+    eq(texts(tree.lines(rows, 18, {}, no_decor)), { ' R long_name.lua' })
+    eq(texts(tree.lines(rows, 13, {}, no_decor)), { ' R long_nam' })
 end
 
 T['lines']['stops the name before the right chunks, without shortening it'] = function()
     local root = tree.build({ change('a_very_long_file_name.lua') })
-    local lines = tree.lines(tree.rows(root, {}), 21, {}, function()
+    local lines = tree.lines(tree.rows(root, {}), 20, {}, function()
         return { right = { { '✎12', 'IterDrawerCount' } } }
     end)
 
-    eq(texts(lines), { '   M a_very_long ✎12' })
-    eq(vim.fn.strdisplaywidth(lines[1].text), 20)
+    eq(texts(lines), { ' M a_very_long ✎12' })
+    eq(vim.fn.strdisplaywidth(lines[1].text), 18)
 end
 
 T['lines']['fades the last cells of a cut name and keeps the right chunks'] = function()
     local root = tree.build({ change('a_very_long_file_name.lua') })
-    local lines = tree.lines(tree.rows(root, {}), 21, {}, function()
+    local lines = tree.lines(tree.rows(root, {}), 20, {}, function()
         return { right = { { '✎12', 'IterDrawerCount' } } }
     end)
     local spans = vim.tbl_map(function(span)
@@ -361,14 +374,14 @@ T['lines']['fades a name shorter than the fade with the faintest steps'] = funct
     local root = tree.build({ change('abc.lua') })
     local lines = tree.lines(tree.rows(root, {}), 7, {}, no_decor)
 
-    eq(texts(lines), { '   M ab' })
+    eq(texts(lines), { ' M ab' })
     eq(lines[1].highlights[2].group, 'IterTreeFade3')
     eq(lines[1].highlights[3].group, 'IterTreeFade4')
 end
 
 T['width'] = new_set()
 
-T['width']['is what lines needs to cut no name, plus an edge cell'] = function()
+T['width']['is what lines needs to cut no name, plus the margin'] = function()
     local root = tree.build({
         change('docs/guides/a_very_long_file_name.lua'),
         change('short.lua'),
@@ -382,7 +395,7 @@ T['width']['is what lines needs to cut no name, plus an edge cell'] = function()
 
     local width = tree.width(root, decorate)
 
-    eq(width, 3 + 2 + 2 + 2 + #'a_very_long_file_name.lua' + 1 + 3 + 1)
+    eq(width, 1 + 2 + 2 + 2 + #'a_very_long_file_name.lua' + 1 + 3 + 2)
 
     local lines = tree.lines(tree.rows(root, {}), width, {}, decorate)
 
@@ -396,7 +409,7 @@ T['width']['counts a long directory row'] = function()
         change('a_long_directory_name/y.lua'),
     })
 
-    eq(tree.width(root, no_decor), 3 + 2 + #'a_long_directory_name/' + 1)
+    eq(tree.width(root, no_decor), 1 + 2 + #'a_long_directory_name/' + 2)
 end
 
 T['width']['leaves out the original path of a rename'] = function()
@@ -407,7 +420,7 @@ T['width']['leaves out the original path of a rename'] = function()
         }),
     })
 
-    eq(tree.width(root, no_decor), 3 + 2 + #'a.lua' + 1)
+    eq(tree.width(root, no_decor), 1 + 2 + #'a.lua' + 2)
 end
 
 T['width']['is 0 without rows'] = function()
@@ -418,7 +431,7 @@ T['lines']['stops multibyte names by cells'] = function()
     local root = tree.build({ change('docs/übersicht_änderungen.md') })
     local lines = tree.lines(tree.rows(root, {}), 17, {}, no_decor)
 
-    eq(texts(lines), { '   ▾ docs/', '     M übersicht_' })
+    eq(texts(lines), { ' ▾ docs/', '   M übersicht_' })
 end
 
 T['lines']['keeps deep rows within a narrow width'] = function()
@@ -452,7 +465,7 @@ T['lines']['shows the rename of a partly staged file'] = function()
     })
     local lines = tree.lines(tree.rows(root, {}), 34, {}, no_decor)
 
-    eq(texts(lines), { '   R new.lua ← old.lua' })
+    eq(texts(lines), { ' R new.lua ← old.lua' })
     eq(lines[1].highlights[1].group, 'IterCodeChanged')
 end
 
@@ -473,7 +486,7 @@ T['lines']['keeps the right chunks when a deep row has no room'] = function()
         return { icon = { '●', 'IterStage' }, right = { { '✓', 'X' } } }
     end)
 
-    eq(lines[6].text, '  ● M d ✓')
+    eq(lines[6].text, ' ● M d ✓')
     eq(lines[6].highlights[#lines[6].highlights].group, 'X')
 end
 
@@ -482,7 +495,47 @@ T['lines']['stops a long directory name at the edge'] = function()
 
     eq(
         texts(tree.lines(tree.rows(root, {}), 13, {}, no_decor)),
-        { '   ▾ a_very_l', '     M x.txt' }
+        { ' ▾ a_very_l', '   M x.txt' }
+    )
+end
+
+T['fade()'] = new_set()
+
+T['fade()']['leaves chunks that fit as they are'] = function()
+    local chunks = { { ' HEAD ', 'IterDrawerHint' }, { 'main', 'IterHead' } }
+
+    eq(tree.fade(chunks, 10), chunks)
+    eq(tree.fade(chunks, 12), chunks)
+end
+
+T['fade()']['cuts to the width and fades the last cells of the cut'] = function()
+    eq(
+        tree.fade({
+            { ' HEAD ', 'IterDrawerHint' },
+            { 'feature/long-name', 'IterHead' },
+        }, 16),
+        {
+            { ' HEAD ', 'IterDrawerHint' },
+            { 'featur', 'IterHead' },
+            { 'e', 'IterTreeFade1' },
+            { '/', 'IterTreeFade2' },
+            { 'l', 'IterTreeFade3' },
+            { 'o', 'IterTreeFade4' },
+        }
+    )
+end
+
+T['fade()']['drops chunks past the cut and cuts by cells'] = function()
+    eq(tree.fade({ { 'übersicht', 'A' }, { ' more', 'B' } }, 6), {
+        { 'üb', 'A' },
+        { 'e', 'IterTreeFade1' },
+        { 'r', 'IterTreeFade2' },
+        { 's', 'IterTreeFade3' },
+        { 'i', 'IterTreeFade4' },
+    })
+    eq(
+        tree.fade({ { 'abcdef', 'A' }, { 'gh', 'B' } }, 6),
+        { { 'abcdef', 'A' } }
     )
 end
 

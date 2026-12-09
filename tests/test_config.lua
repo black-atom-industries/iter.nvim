@@ -235,6 +235,29 @@ T['resolve() errors']['on a negative or fractional annotate.review_breakpoint'] 
     end, 'opts%.annotate%.review_breakpoint: expected integer')
 end
 
+T['resolve() errors']['on a negative or fractional panel padding'] = function()
+    for _, name in ipairs({ 'padding_left', 'padding_right' }) do
+        expect_error(function()
+            config.resolve({ panel = { [name] = -1 } })
+        end, 'opts%.panel%.' .. name .. ' must be 0 or more')
+
+        expect_error(function()
+            config.resolve({ panel = { [name] = 1.5 } })
+        end, 'opts%.panel%.' .. name .. ': expected integer')
+    end
+end
+
+T['resolve()']['pads the panel by 1 cell left and 2 right, and takes 0 or more'] = function()
+    eq(
+        config.resolve({}).options.panel,
+        { padding_left = 1, padding_right = 2 }
+    )
+    eq(
+        config.resolve({ panel = { padding_left = 0, padding_right = 4 } }).options.panel,
+        { padding_left = 0, padding_right = 4 }
+    )
+end
+
 T['resolve()']['takes either status style'] = function()
     eq(
         config.resolve({ status = { style = 'sidebar' } }).options.status.style,

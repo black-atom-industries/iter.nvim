@@ -18,6 +18,10 @@
 ---@field tree_max_width? integer Most columns under `tree_width = 'auto'`, 10 or more; `tree_min_width` wins over it
 ---@field tree_counts? boolean Whether a Neovim session starts with line counts in the file trees
 
+---@class IterPanelOptions
+---@field padding_left? integer Empty cells before the text of the panel's rows, 0 or more
+---@field padding_right? integer Empty cells between the last character of the panel's rows and its right edge, 0 or more
+
 ---@class IterDiffOptions
 ---@field expand_step? integer Hidden context lines revealed per expand
 ---@field syntax_max_lines? integer Files longer than this get no syntax
@@ -63,6 +67,7 @@
 ---@field drawer? IterDrawerOptions
 ---@field diff? IterDiffOptions
 ---@field review? IterReviewOptions
+---@field panel? IterPanelOptions
 ---@field export? IterExportOptions
 ---@field annotate? IterAnnotateOptions
 ---@field refresh? IterRefreshOptions
@@ -76,6 +81,7 @@
 ---@field drawer { height: number, zindex: integer, breakpoint: integer, commits: integer }
 ---@field diff { expand_step: integer, syntax_max_lines: integer, word_diff: boolean, layout: IterLayoutOption, split_breakpoint: integer, wrap: boolean, args: string[] }
 ---@field review { tree_width: integer|'auto', tree_min_width: integer, tree_max_width: integer, tree_counts: boolean }
+---@field panel { padding_left: integer, padding_right: integer }
 ---@field export { intro: string, approval: string, clear: IterClearOption }
 ---@field annotate { side: 'left'|'right', width: integer, review_breakpoint: integer }
 ---@field refresh { poll_ms: integer }

@@ -219,13 +219,13 @@ local ROWS = {
     ' HEAD main',
     ' 5 files · 1 staged · 1 partly',
     '',
-    '   ▾ dir/',
-    '     ▾ sub/',
-    '       ○ M d.txt            +1 −1',
-    '     ● M c.txt                 +1',
-    '   ○ M a.txt                +1 −1',
-    '   ◐ M b.txt                +2 −2',
-    '   ○ ? new.txt                 +1',
+    ' ▾ dir/',
+    '   ▾ sub/',
+    '     ○ M d.txt             +1 −1',
+    '   ● M c.txt                  +1',
+    ' ○ M a.txt                 +1 −1',
+    ' ◐ M b.txt                 +2 −2',
+    ' ○ ? new.txt                  +1',
 }
 
 T['open'] = new_set()
@@ -261,6 +261,18 @@ T['open'][':Iter opens the sidebar at the left edge and the diff in the window']
         ' <CR> open  r review  ? help',
     })
     helpers.expect_screenshot(child, 'status-sidebar')
+end
+
+T['open']['a branch too long for the header fades out a cell before the edge'] = function()
+    helpers.git(
+        repo,
+        { 'checkout', '--quiet', '-b', 'feature/a-branch-name-too-long-to-fit' }
+    )
+
+    open_status()
+    wait_preview({ 'unstaged dir/sub/d.txt' })
+
+    eq(panel_lines()[1], ' HEAD feature/a-branch-name-too-')
 end
 
 T['open']['the cursor starts on the file of the current buffer'] = function()
@@ -468,9 +480,9 @@ T['tree']['<CR> on a directory closes and opens it'] = function()
 
     child.type_keys('<CR>')
     eq(vim.list_slice(panel_lines(), 4, 6), {
-        '   ▸ dir/',
-        '   ○ M a.txt                +1 −1',
-        '   ◐ M b.txt                +2 −2',
+        ' ▸ dir/',
+        ' ○ M a.txt                 +1 −1',
+        ' ◐ M b.txt                 +2 −2',
     })
     eq(cursor_path(), 'dir/')
 
@@ -483,7 +495,7 @@ T['tree']['h closes the directory of a file, l opens it'] = function()
     move_to('dir/sub/d.txt')
 
     child.type_keys('h')
-    eq(panel_lines()[5], '     ▸ sub/')
+    eq(panel_lines()[5], '   ▸ sub/')
     eq(cursor_path(), 'dir/sub/')
 
     child.type_keys('l')
@@ -895,8 +907,8 @@ T['commits']['the recent commits sit above the hints, ↑ on unpushed ones'] = f
 
     eq(commit_lines(), {
         ' Recent commits',
-        '   sha second            ↑ 2h',
-        '   sha initial             2h',
+        ' sha second             ↑ 2h',
+        ' sha initial              2h',
         '',
         ' <Space> stage  d discard',
         ' <CR> open  r review  ? help',
@@ -1081,17 +1093,17 @@ T['counts']['gc hides and shows the line counts and fits the sidebar'] = functio
     local width = S .. '.panel.win'
 
     eq(row('? new.txt'):match('%+1$'), '+1')
-    eq(child.api.nvim_win_get_width(child.lua_get(width)), 45)
+    eq(child.api.nvim_win_get_width(child.lua_get(width)), 44)
 
     child.type_keys('gc')
 
-    eq(row('? new.txt'), '   ○ ? new.txt')
-    eq(child.api.nvim_win_get_width(child.lua_get(width)), 42)
+    eq(row('? new.txt'), ' ○ ? new.txt')
+    eq(child.api.nvim_win_get_width(child.lua_get(width)), 41)
 
     child.type_keys('gc')
 
     eq(row('? new.txt'):match('%+1$'), '+1')
-    eq(child.api.nvim_win_get_width(child.lua_get(width)), 45)
+    eq(child.api.nvim_win_get_width(child.lua_get(width)), 44)
 end
 
 T['counts']['review.tree_counts = false starts without them'] = function()
@@ -1100,7 +1112,7 @@ T['counts']['review.tree_counts = false starts without them'] = function()
 
     eq(
         vim.iter(panel_lines()):any(function(line)
-            return line == '   ○ ? new.txt'
+            return line == ' ○ ? new.txt'
         end),
         true
     )
@@ -1349,7 +1361,7 @@ T['hand back']['the sidebar grows to show long names whole'] = function()
     open_status()
     wait_preview({ 'unstaged dir/sub/d.txt' })
 
-    eq(child.api.nvim_win_get_width(child.lua_get(S .. '.panel.win')), 45)
+    eq(child.api.nvim_win_get_width(child.lua_get(S .. '.panel.win')), 44)
 end
 
 T['hand back']['a fixed review.tree_width keeps the sidebar there'] = function()
