@@ -142,10 +142,7 @@ T['copies from the first row'] = function()
 
     eq(child.lua_get('_G.echoes'), { 'Copied the approval' })
     eq(
-        vim.startswith(
-            child.fn.getreg('"'),
-            'Code review completed, no changes requested.'
-        ),
+        vim.startswith(child.fn.getreg('"'), '## iter.nvim review: approved\n'),
         true
     )
     eq(X.pastes(child), {})

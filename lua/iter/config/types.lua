@@ -28,8 +28,14 @@
 ---@field args? string[] Extra flags for every `git diff`, see the README for the allowed ones
 
 ---@class IterExportOptions
----@field intro? string Text placed before the exported annotations
----@field approval? string First line of the approval `H` hands back without annotations
+---@field intro? string Text placed after the sentence that opens the exported annotations
+---@field approval? string Text placed after the sentence that opens the approval `H` hands back without annotations
+---@field clear? IterClearOption Whether annotations that were copied or sent get cleared
+
+---@alias IterClearOption
+---| 'ask' # ask after each copy or send
+---| 'always' # clear without asking
+---| 'never' # keep them without asking
 
 ---@class IterAnnotateOptions
 ---@field side? 'left'|'right' Side of the window the sidebar opens on
@@ -70,7 +76,7 @@
 ---@field drawer { height: number, zindex: integer, breakpoint: integer, commits: integer }
 ---@field diff { expand_step: integer, syntax_max_lines: integer, word_diff: boolean, layout: IterLayoutOption, split_breakpoint: integer, wrap: boolean, args: string[] }
 ---@field review { tree_width: integer|'auto', tree_min_width: integer, tree_max_width: integer, tree_counts: boolean }
----@field export { intro: string, approval: string }
+---@field export { intro: string, approval: string, clear: IterClearOption }
 ---@field annotate { side: 'left'|'right', width: integer, review_breakpoint: integer }
 ---@field refresh { poll_ms: integer }
 ---@field confirm { discard: boolean, ignore: boolean }

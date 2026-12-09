@@ -1,5 +1,6 @@
---- The review as text for an agent: an intro, then a numbered list of the
---- annotations with the code they sit on. `yank` copies it and offers to clear.
+--- The review as Markdown for an agent, marked as iter's: a heading, an
+--- intro, then a numbered list of the annotations with the code they sit on.
+--- `yank` copies it and clears as `export.clear` says.
 --- `hand_back` gives that feedback, or without annotations an approval.
 
 local changes = require('iter.changes')
@@ -49,7 +50,7 @@ local function heading(item)
     if annotation.scope == 'review' then
         return 'Review'
     elseif annotation.scope == 'file' then
-        return a.path .. ' (file)'
+        return '`' .. a.path .. '` (file)'
     end
 
     local first, last = a.start_line, a.end_line
@@ -75,14 +76,34 @@ local function heading(item)
         table.insert(marks, 'outdated')
     end
 
-    return a.path
+    return '`'
+        .. a.path
         .. ':'
         .. loc
+        .. '`'
         .. (#marks > 0 and ' (' .. table.concat(marks, ', ') .. ')' or '')
 end
 
---- The export text: `intro`, a blank line, against a base a line naming it
---- and a blank line, then one numbered item per annotation. Files follow
+--- What the review compared: the changes since a base, else the working
+--- changes.
+---@param since? IterChangesBase
+---@return string
+local function reviewed_what(since)
+    return since ~= nil and 'the changes ' .. changes.base_text(since)
+        or 'the working changes'
+end
+
+--- `n` and `word`, with an `s` unless `n` is 1.
+---@param n integer
+---@param word string
+---@return string
+local function count_of(n, word)
+    return string.format('%d %s%s', n, word, n == 1 and '' or 's')
+end
+
+--- The export text, Markdown that says it comes from iter: a heading, a
+--- paragraph naming what was reviewed and how many annotations it holds
+--- followed by `intro`, then one numbered item per annotation. Files follow
 --- `order`, then name, with the review annotations last.
 ---@param annotations IterAnnotation[]
 ---@param opts { intro: string, order?: string[], lines_of: IterLinesOf, since?: IterChangesBase }
@@ -91,14 +112,17 @@ function M.text(annotations, opts)
     vim.validate('annotations', annotations, 'table')
     vim.validate('opts', opts, 'table')
 
-    local out = { opts.intro, '' }
-
-    if opts.since ~= nil then
-        vim.list_extend(
-            out,
-            { 'Reviewed ' .. changes.base_text(opts.since), '' }
-        )
-    end
+    local out = {
+        '## iter.nvim review: changes requested',
+        '',
+        string.format(
+            'The user reviewed %s in iter.nvim and left %s. %s',
+            reviewed_what(opts.since),
+            count_of(#annotations, 'annotation'),
+            opts.intro
+        ),
+        '',
+    }
     local n = 0
 
     for _, group in ipairs(list.groups(annotations, opts.order, opts.lines_of)) do
@@ -135,38 +159,46 @@ function M.text(annotations, opts)
 end
 
 ---@class IterApprovalOptions
----@field approval string the first line
+---@field approval string the text after the sentence naming what was approved
 ---@field since? IterChangesBase what the review compared with, against a base
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 
---- The approval: `opts.approval`, then a line naming what was reviewed and,
---- when files are left, how many are not marked reviewed. A file changed
---- since it was marked counts as not reviewed.
+--- The approval, Markdown that says it comes from iter: a heading, a
+--- paragraph naming what was approved followed by `opts.approval`, and when
+--- files are left a note on the reviewed marks that asks for nothing. A
+--- file changed since it was marked counts as not reviewed.
 ---@param opts IterApprovalOptions
 ---@return string
 function M.approval(opts)
     vim.validate('opts', opts, 'table')
     vim.validate('opts.approval', opts.approval, 'string')
 
-    local what = opts.since ~= nil and changes.base_text(opts.since)
-        or 'the working changes'
-    local line = 'Reviewed ' .. what .. '.'
+    local out = {
+        '## iter.nvim review: approved',
+        '',
+        string.format(
+            'The user reviewed %s in iter.nvim and approved them. %s',
+            reviewed_what(opts.since),
+            opts.approval
+        ),
+    }
     local summary = opts.reviewed
     local left = summary ~= nil and summary.total - summary.reviewed or 0
 
     if left > 0 then
         ---@cast summary IterReviewedSummary
-        line = line
-            .. string.format(
-                ' %d of %d %s %s not marked reviewed.',
-                left,
-                summary.total,
-                summary.total == 1 and 'file' or 'files',
-                left == 1 and 'is' or 'are'
-            )
+        vim.list_extend(out, {
+            '',
+            string.format(
+                'Reviewed marks: %d of %s. The user sets these marks to track '
+                    .. 'their own progress, so an unmarked file needs no action.',
+                summary.reviewed,
+                count_of(summary.total, 'file')
+            ),
+        })
     end
 
-    return opts.approval .. '\n' .. line
+    return table.concat(out, '\n')
 end
 
 ---@class IterHandBackOptions
@@ -269,14 +301,17 @@ local function ask(question)
     return ok and (key == 'y' or key == 'Y')
 end
 
---- Ask once whether to remove `annotations` and remove only those.
+--- Remove `annotations` and only those when `mode` says so: `always`
+--- removes them, `ask` asks `question` once, `never` keeps them.
 ---@param root string
 ---@param annotations IterAnnotation[]
+---@param mode IterClearOption
 ---@param question string
 ---@param on_clear? fun()
-local function offer_clear(root, annotations, question, on_clear)
-    if not ask(question) then
-        return
+---@return boolean cleared
+local function settle(root, annotations, mode, question, on_clear)
+    if mode == 'never' or (mode == 'ask' and not ask(question)) then
+        return false
     end
 
     local ids = vim.tbl_map(function(annotation)
@@ -286,40 +321,68 @@ local function offer_clear(root, annotations, question, on_clear)
 
     if remove_err ~= nil then
         util.error('Cannot clear the annotations: ' .. remove_err)
-        return
+        return false
     end
 
     if on_clear ~= nil then
         on_clear()
     end
+
+    return true
 end
 
---- The question after copying `n` annotations.
----@param n integer
----@return string
-local function copied_question(n)
-    return string.format(
-        'Copied %d annotation%s. %s',
-        n,
-        n == 1 and '' or 's',
-        n == 1 and 'Clear it?' or 'Clear them?'
-    )
+--- Copy `text`, which holds `annotations`, and clear them as `mode` says,
+--- saying what happened.
+---@param root string
+---@param text string
+---@param annotations IterAnnotation[]
+---@param mode IterClearOption
+---@param on_clear? fun()
+local function copy_annotations(root, text, annotations, mode, on_clear)
+    M.copy(text)
+
+    local n = #annotations
+    local copied = 'Copied ' .. count_of(n, 'annotation')
+
+    if mode == 'ask' then
+        settle(
+            root,
+            annotations,
+            mode,
+            copied .. '. ' .. (n == 1 and 'Clear it?' or 'Clear them?'),
+            on_clear
+        )
+        return
+    end
+
+    local cleared = settle(root, annotations, mode, '', on_clear)
+
+    vim.api.nvim_echo({
+        {
+            cleared and 'Copied and cleared ' .. count_of(n, 'annotation')
+                or copied,
+        },
+    }, false, {})
 end
 
---- Ask once whether to remove `annotations`, which were just sent to an
---- agent, and remove only those.
+--- Remove `annotations`, which were just sent to an agent, as `mode` says:
+--- ask once, always or never. Only those are removed.
 ---@param root string
 ---@param annotations IterAnnotation[]
+---@param mode IterClearOption
 ---@param on_clear? fun() after they are removed
-function M.clear_sent(root, annotations, on_clear)
+---@return boolean cleared
+function M.clear_sent(root, annotations, mode, on_clear)
     vim.validate('root', root, 'string')
     vim.validate('annotations', annotations, 'table')
+    vim.validate('mode', mode, 'string')
 
     local n = #annotations
 
-    offer_clear(
+    return settle(
         root,
         annotations,
+        mode,
         n == 1 and 'Clear the sent annotation?'
             or string.format('Clear the %d sent annotations?', n),
         on_clear
@@ -360,16 +423,18 @@ function M.yank(opts)
         return
     end
 
-    M.copy(M.text(annotations, {
-        intro = opts.config.options.export.intro,
-        order = opts.order,
-        lines_of = list.reader(opts.root),
-        since = opts.since,
-    }))
-    offer_clear(
+    local export = opts.config.options.export
+
+    copy_annotations(
         opts.root,
+        M.text(annotations, {
+            intro = export.intro,
+            order = opts.order,
+            lines_of = list.reader(opts.root),
+            since = opts.since,
+        }),
         annotations,
-        copied_question(#annotations),
+        export.clear,
         opts.on_clear
     )
 end
@@ -419,16 +484,16 @@ function M.copy_hand_back(opts)
         return result
     end
 
-    M.copy(result.text)
-
     if result.kind == 'feedback' then
-        offer_clear(
+        copy_annotations(
             opts.root,
+            result.text,
             result.annotations,
-            copied_question(#result.annotations),
+            opts.config.options.export.clear,
             opts.on_clear
         )
     else
+        M.copy(result.text)
         vim.api.nvim_echo({ { 'Copied the approval' } }, false, {})
     end
 

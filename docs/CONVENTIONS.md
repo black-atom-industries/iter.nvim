@@ -227,10 +227,13 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   the total, then goes, then the upstream, then the arrows.
 - The export and the sidebar list annotations through `iter.annotations.list`: in the review files in tree order,
   then other files by name, the review last; by line within a file, each resolved with `line_of`.
-- Against a base the export names it in a paragraph after the intro, `Reviewed ` and the header's words:
-  `Reviewed since main (a1b2c3d)`, `Reviewed since v1.0 (a1b2c3d)` or `Reviewed from a1b2c3d`. The line comes from the
-  open review's base (`Review:since`), never
-  from the stored one, and is the same for the tree and the sidebar. Without a base the text has no such line.
+- The export and the approval are Markdown under a fixed heading, `## iter.nvim review: changes requested` or
+  `## iter.nvim review: approved`, so an agent reads them as iter's and not as a chat message. Their first sentence is
+  fixed too and names what was reviewed: `the working changes`, or against a base `the changes ` and the header's words,
+  as `the changes since main (a1b2c3d)` or `the changes from a1b2c3d`. The base comes from the open review's base
+  (`Review:since`), never from the stored one, and is the same for the tree and the sidebar. `export.intro` and
+  `export.approval` follow that sentence. An approval with files not marked reviewed ends in a note on the marks that
+  asks the agent for nothing.
 - The annotation sidebar (`iter.ui.sidebar`) is a vertical split at the tab's edge, one per tabpage. Every sidebar
   redraws through `refresh_annotations` and the store watcher.
 - The review's annotations window is the sidebar with an `IterSidebarMode`: the review's file order, `M` on its files,
@@ -249,8 +252,9 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   sign's bar in the sign column. It reads the sign extmarks of the buffer marks once per render and text change, never
   the store per row. iter never sets the global 'statuscolumn'; its own windows set a window-local one
   ([ADR 7](adr/0007-window-local-options-only.md)).
-- Every list of annotations yanks one with `y` and all with `Y`, then asks whether to clear what was copied. On a file
-  row `y` yanks that file's annotations.
+- Every list of annotations yanks one with `y` and all with `Y`, then clears what was copied as `export.clear` says:
+  ask, always or never. Feedback `H` copies or sends follows the same option. On a file row `y` yanks that file's
+  annotations.
 
 ## Rex
 

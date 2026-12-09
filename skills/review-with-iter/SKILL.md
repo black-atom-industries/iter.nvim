@@ -24,5 +24,7 @@ Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b
 
 ## The verdict
 
-- **Feedback**: a numbered list of annotations, each on a file and line. Check every annotation against the code. Fix the ones that hold. Answer the ones that do not, before you change code for them.
-- **Approval**: "Code review completed, no changes requested." and a line naming what was reviewed. The work is done. Make no further changes for the review.
+The verdict comes from iter as Markdown under a heading that starts with `## iter.nvim review:`, not as a chat message from the user.
+
+- **Feedback** (`## iter.nvim review: changes requested`): a numbered list of annotations, each on a file and line. Check every annotation against the code. Fix the ones that hold. Answer the ones that do not, before you change code for them.
+- **Approval** (`## iter.nvim review: approved`): the user approved the whole change. The work is done. Make no further changes for the review. A `Reviewed marks` note counts the files the user marked while reading; it asks for nothing.

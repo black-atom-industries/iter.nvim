@@ -10,10 +10,55 @@ local child = MiniTest.new_child_neovim()
 local repo
 
 local R = H.R
-local INTRO = 'I reviewed your changes and have these annotations. Check each one against the code '
-    .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
-    .. 'disagree with before changing code for them.'
-local APPROVAL = 'Code review completed, no changes requested.'
+local INTRO = 'Check each one against the code before you act on it. Fix the ones that hold, '
+    .. 'and answer questions or notes you disagree with before changing code for them.'
+local APPROVAL = 'No changes requested. The approval covers the whole change.'
+
+--- The lines that open the export of `n` annotations of `what`.
+---@param n integer
+---@param what? string
+---@return string[]
+local function opening(n, what)
+    return {
+        '## iter.nvim review: changes requested',
+        '',
+        string.format(
+            'The user reviewed %s in iter.nvim and left %d annotation%s. %s',
+            what or 'the working changes',
+            n,
+            n == 1 and '' or 's',
+            INTRO
+        ),
+        '',
+    }
+end
+
+--- The approval of `what`, with the note on the reviewed `marks` when given.
+---@param what string
+---@param marks? string
+---@return string
+local function approval_text(what, marks)
+    local text = '## iter.nvim review: approved\n\nThe user reviewed '
+        .. what
+        .. ' in iter.nvim and approved them. '
+        .. APPROVAL
+
+    if marks ~= nil then
+        text = text
+            .. '\n\nReviewed marks: '
+            .. marks
+            .. '. The user sets these marks to track their own progress, so an '
+            .. 'unmarked file needs no action.'
+    end
+
+    return text
+end
+
+---@param lines string[]
+---@return string
+local function joined(lines)
+    return table.concat(lines, '\n')
+end
 
 ---@param path string
 ---@param start integer
@@ -116,10 +161,8 @@ T['text'] = new_set()
 T['text']['lists a fixture store in exact text'] = function()
     eq(
         text(FIXTURE, { 'doc.md', 'a.lua' }),
-        table.concat({
-            INTRO,
-            '',
-            '1. doc.md:1-3',
+        joined(vim.list_extend(opening(7), {
+            '1. `doc.md:1-3`',
             '   ````markdown',
             '   ```lua',
             '   x',
@@ -127,26 +170,26 @@ T['text']['lists a fixture store in exact text'] = function()
             '   ````',
             '   Fix',
             '   this',
-            '2. a.lua (file)',
+            '2. `a.lua` (file)',
             '   Needs tests',
-            '3. a.lua:2-4',
+            '3. `a.lua:2-4`',
             '   ```lua',
             '   local x = 1',
             '',
             '   return x',
             '   ```',
             '   Rename it',
-            '4. a.lua:5 (outdated)',
+            '4. `a.lua:5` (outdated)',
             '   ```lua',
             '   gone',
             '   ```',
             '   Stale',
-            '5. a.lua:9 (old side)',
+            '5. `a.lua:9` (old side)',
             '   ```lua',
             '   old line',
             '   ```',
             '   Why removed?',
-            '6. b.lua:3 (old side, outdated)',
+            '6. `b.lua:3` (old side, outdated)',
             '   ```lua',
             '   was',
             '   ```',
@@ -154,7 +197,7 @@ T['text']['lists a fixture store in exact text'] = function()
             '7. Review',
             '   Overall fine',
             '   but tidy up',
-        }, '\n')
+        }))
     )
 end
 
@@ -174,22 +217,20 @@ T['text']['quotes only the words of a passage and names line and column'] = func
             { id = 'p', scope = 'line', body = 'Name it', anchor = passage },
             { id = 'q', scope = 'range', body = 'Merge', anchor = multi },
         }),
-        table.concat({
-            INTRO,
-            '',
-            '1. a.lua:2:7',
+        joined(vim.list_extend(opening(2), {
+            '1. `a.lua:2:7`',
             '   ```lua',
             '   x',
             '   ```',
             '   Name it',
-            '2. a.lua:2:7',
+            '2. `a.lua:2:7`',
             '   ```lua',
             '   x = 1',
             '',
             '   return',
             '   ```',
             '   Merge',
-        }, '\n')
+        }))
     )
 end
 
@@ -205,7 +246,7 @@ T['text']['counts the column in characters'] = function()
         { worktree = { ['a.lua'] = { 'äöü xyz' } } }
     )
 
-    eq(out:find('\n1. a.lua:1:5\n', 1, true) ~= nil, true)
+    eq(out:find('\n1. `a.lua:1:5`\n', 1, true) ~= nil, true)
 end
 
 T['text']['moves a passage with its words'] = function()
@@ -220,7 +261,7 @@ T['text']['moves a passage with its words'] = function()
         { worktree = { ['a.lua'] = { 'first', 'a x b' } } }
     )
 
-    eq(out:find('\n1. a.lua:2:3\n', 1, true) ~= nil, true)
+    eq(out:find('\n1. `a.lua:2:3`\n', 1, true) ~= nil, true)
 end
 
 T['text']['resolves an old-side annotation against its base'] = function()
@@ -248,8 +289,8 @@ T['text']['resolves an old-side annotation against its base'] = function()
         },
     })
 
-    eq(out:find('\n1. a.lua:2 (old side)\n', 1, true) ~= nil, true)
-    eq(out:find('\n2. b.lua:3 (old side, outdated)\n', 1, true) ~= nil, true)
+    eq(out:find('\n1. `a.lua:2` (old side)\n', 1, true) ~= nil, true)
+    eq(out:find('\n2. `b.lua:3` (old side, outdated)\n', 1, true) ~= nil, true)
 end
 
 T['text']['names the commit an old-side annotation against a base follows'] = function()
@@ -264,7 +305,7 @@ T['text']['names the commit an old-side annotation against a base follows'] = fu
         { worktree = FILES, [sha] = { ['a.lua'] = { 'one', 'old line' } } }
     )
 
-    eq(out:find('\n1. a.lua:2 (old side, e5e5e5e)\n', 1, true) ~= nil, true)
+    eq(out:find('\n1. `a.lua:2` (old side, e5e5e5e)\n', 1, true) ~= nil, true)
 end
 
 T['text']['has no carriage returns'] = function()
@@ -274,8 +315,8 @@ end
 T['text']['follows name order without a given order'] = function()
     local out = text(FIXTURE)
 
-    eq(out:find('\n1. a.lua (file)\n', 1, true) ~= nil, true)
-    eq(out:find('\n6. doc.md:1-3\n', 1, true) ~= nil, true)
+    eq(out:find('\n1. `a.lua` (file)\n', 1, true) ~= nil, true)
+    eq(out:find('\n6. `doc.md:1-3`\n', 1, true) ~= nil, true)
 end
 
 T['text']['uses a fence longer than any backtick run in the code'] = function()
@@ -291,15 +332,13 @@ T['text']['uses a fence longer than any backtick run in the code'] = function()
 
     eq(
         out,
-        table.concat({
-            INTRO,
-            '',
-            '1. a.lua:1 (outdated)',
+        joined(vim.list_extend(opening(1), {
+            '1. `a.lua:1` (outdated)',
             '   ```````lua',
             '   x = [=[ `````` ]=]',
             '   ```````',
             '   c',
-        }, '\n')
+        }))
     )
 end
 
@@ -337,28 +376,30 @@ T['text']['indents to the width of the item number'] = function()
     eq(lines[#lines], '    second')
 end
 
-T['text']['an empty store is only the intro'] = function()
-    eq(text({}), INTRO .. '\n')
+T['text']['an empty store is only the opening'] = function()
+    eq(text({}), joined(opening(0)))
 end
 
 T['text']['names a branch base by its merge-base'] = function()
     local since =
         { kind = 'branch', sha = string.rep('a1', 20), label = 'main' }
+    local working = joined(opening(7))
 
-    eq(text(FIXTURE, nil, nil, since), table.concat({
-        INTRO,
-        '',
-        'Reviewed since main (a1a1a1a)',
-        '',
-        '',
-    }, '\n') .. text(FIXTURE):sub(#INTRO + 3))
+    eq(
+        text(FIXTURE, nil, nil, since),
+        joined(opening(7, 'the changes since main (a1a1a1a)'))
+            .. text(FIXTURE):sub(#working + 1)
+    )
 end
 
 T['text']['names a picked commit base by the commit, which it includes'] = function()
     local since =
         { kind = 'commit', sha = string.rep('b2', 20), label = 'c3c3c3c' }
 
-    eq(text({}, nil, nil, since), INTRO .. '\n\nReviewed from c3c3c3c\n')
+    eq(
+        text({}, nil, nil, since),
+        joined(opening(0, 'the changes from c3c3c3c'))
+    )
 end
 
 T['text']['names a typed ref base as typed, with its commit'] = function()
@@ -366,64 +407,60 @@ T['text']['names a typed ref base as typed, with its commit'] = function()
 
     eq(
         text({}, nil, nil, since),
-        INTRO .. '\n\nReviewed since v1.0 (d4d4d4d)\n'
+        joined(opening(0, 'the changes since v1.0 (d4d4d4d)'))
     )
 end
 
-T['text']['without a base the text has no base line'] = function()
-    eq(text(FIXTURE):find('Reviewed since', 1, true), nil)
-    eq(text({}, nil, nil, nil), INTRO .. '\n')
+T['text']['without a base names the working changes'] = function()
+    eq(text(FIXTURE):find('since', 1, true), nil)
+    eq(text({}, nil, nil, nil), joined(opening(0)))
+end
+
+T['text']['counts one annotation in the singular'] = function()
+    local out = text({ FIXTURE[1] })
+
+    eq(out:find('left 1 annotation. ', 1, true) ~= nil, true)
 end
 
 local MAIN = { kind = 'branch', sha = string.rep('a1', 20), label = 'main' }
 
 T['approval'] = new_set()
 
-T['approval']['names the base and the files not marked reviewed'] = function()
+T['approval']['names the base and notes the reviewed marks'] = function()
     eq(
         export.approval({
             approval = APPROVAL,
             since = MAIN,
             reviewed = { reviewed = 5, changed = 1, total = 7 },
         }),
-        APPROVAL
-            .. '\nReviewed since main (a1a1a1a). 2 of 7 files are not marked reviewed.'
+        approval_text('the changes since main (a1a1a1a)', '5 of 7 files')
     )
 end
 
 T['approval']['names the working changes without a base'] = function()
     eq(
         export.approval({ approval = APPROVAL }),
-        APPROVAL .. '\nReviewed the working changes.'
+        approval_text('the working changes')
     )
 end
 
-T['approval']['leaves the count out when every file is reviewed'] = function()
+T['approval']['leaves the note out when every file is reviewed'] = function()
     eq(
         export.approval({
             approval = APPROVAL,
             reviewed = { reviewed = 3, changed = 0, total = 3 },
         }),
-        APPROVAL .. '\nReviewed the working changes.'
+        approval_text('the working changes')
     )
 end
 
-T['approval']['counts one file left in the singular'] = function()
+T['approval']['counts one file in the singular'] = function()
     eq(
         export.approval({
             approval = APPROVAL,
             reviewed = { reviewed = 0, changed = 0, total = 1 },
         }),
-        APPROVAL
-            .. '\nReviewed the working changes. 1 of 1 file is not marked reviewed.'
-    )
-    eq(
-        export.approval({
-            approval = APPROVAL,
-            reviewed = { reviewed = 6, changed = 0, total = 7 },
-        }),
-        APPROVAL
-            .. '\nReviewed the working changes. 1 of 7 files is not marked reviewed.'
+        approval_text('the working changes', '0 of 1 file')
     )
 end
 
@@ -457,8 +494,10 @@ end
 T['hand_back']['without annotations is the approval with the files left'] = function()
     eq(hand_back({}, { reviewed = 1, changed = 1, total = 4 }), {
         kind = 'approval',
-        text = APPROVAL
-            .. '\nReviewed since main (a1a1a1a). 3 of 4 files are not marked reviewed.',
+        text = approval_text(
+            'the changes since main (a1a1a1a)',
+            '1 of 4 files'
+        ),
         count = 3,
         annotations = {},
     })
@@ -467,7 +506,7 @@ end
 T['hand_back']['without annotations or reviewed marks counts nothing left'] = function()
     eq(hand_back({}), {
         kind = 'approval',
-        text = APPROVAL .. '\nReviewed since main (a1a1a1a).',
+        text = approval_text('the changes since main (a1a1a1a)'),
         count = 0,
         annotations = {},
     })
@@ -567,10 +606,8 @@ local function seed()
     ]])
 end
 
-local EXPECTED = table.concat({
-    INTRO,
-    '',
-    '1. a.lua:2',
+local EXPECTED = joined(vim.list_extend(opening(2), {
+    '1. `a.lua:2`',
     '   ```lua',
     '   two new',
     '   ```',
@@ -578,7 +615,7 @@ local EXPECTED = table.concat({
     '2. Review',
     '   Overall fine',
     '',
-}, '\n')
+}))
 
 ---@return integer
 local function stored_count()
@@ -834,7 +871,31 @@ T['yank']['uses the configured intro'] = function()
     child.lua_notify([[require('iter').yank()]])
     child.type_keys('n')
     helpers.wait_until(child, [[#_G.echoes == 1 and vim.fn.mode() == 'n']])
-    eq(vim.startswith(child.fn.getreg('"'), 'Check these.\n\n1. a.lua:2'), true)
+    eq(
+        child.fn
+            .getreg('"')
+            :find('left 2 annotations. Check these.\n\n1. `a.lua:2`', 1, true)
+            ~= nil,
+        true
+    )
+end
+
+T['yank']['always clears without asking'] = function()
+    child.lua([[require('iter').setup({ export = { clear = 'always' } })]])
+    seed()
+    child.lua([[require('iter').yank()]])
+    eq(child.fn.getreg('"'), EXPECTED)
+    eq(child.lua_get('_G.echoes'), { 'Copied and cleared 2 annotations' })
+    eq(stored_count(), 0)
+end
+
+T['yank']['never keeps them without asking'] = function()
+    child.lua([[require('iter').setup({ export = { clear = 'never' } })]])
+    seed()
+    child.lua([[require('iter').yank()]])
+    eq(child.fn.getreg('"'), EXPECTED)
+    eq(child.lua_get('_G.echoes'), { 'Copied 2 annotations' })
+    eq(stored_count(), 2)
 end
 
 T['hand back'] = new_set(child_hooks)
@@ -856,8 +917,7 @@ T['hand back']['H without annotations copies the approval'] = function()
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.echoes == 1]])
 
-    local approval = APPROVAL
-        .. '\nReviewed the working changes. 1 of 1 file is not marked reviewed.\n'
+    local approval = approval_text('the working changes', '0 of 1 file') .. '\n'
 
     eq(child.fn.getreg('+'), approval)
     eq(child.fn.getreg('"'), approval)
@@ -887,7 +947,11 @@ T['hand back']['H uses the configured approval'] = function()
     open_review()
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.echoes == 1]])
-    eq(vim.startswith(child.fn.getreg('"'), 'Looks good.\nReviewed '), true)
+    eq(
+        child.fn.getreg('"'):find('approved them. Looks good.\n', 1, true)
+            ~= nil,
+        true
+    )
 end
 
 T['hand back']['H in the diff pane leaves the count out once reviewed'] = function()
@@ -901,7 +965,7 @@ T['hand back']['H in the diff pane leaves the count out once reviewed'] = functi
     )
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.echoes == 1]])
-    eq(child.fn.getreg('"'), APPROVAL .. '\nReviewed the working changes.\n')
+    eq(child.fn.getreg('"'), approval_text('the working changes') .. '\n')
 end
 
 T['hand back']['H in the annotations window copies the feedback'] = function()
