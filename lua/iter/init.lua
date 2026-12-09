@@ -491,8 +491,13 @@ end
 
 ---@param opts IterOptions?
 function M.setup(opts)
-    local config = require('iter.config')
-    M.config = config.resolve(opts)
+    -- In place: a view opened before setup, such as `nvim iter://review`
+    -- with a deferred setup, holds this table and sees the options too.
+    local resolved = require('iter.config').resolve(opts)
+
+    for key in pairs(M.config) do
+        M.config[key] = resolved[key]
+    end
     require('iter.annotations.marks').watch_buffers()
     require('iter.statusline').setup()
 

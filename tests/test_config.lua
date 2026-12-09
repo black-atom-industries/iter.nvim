@@ -150,6 +150,19 @@ T['resolve()']['does not mutate the defaults'] = function()
     eq(config.resolve().keys.drawer.stage, { 's' })
 end
 
+T['setup()'] = new_set()
+
+T['setup()']['reaches a view that holds the config from before'] = function()
+    local iter = require('iter')
+    local held = iter.config
+
+    iter.setup({ export = { clear = 'always' } })
+    eq(held.options.export.clear, 'always')
+
+    iter.setup({})
+    eq(held.options.export.clear, 'ask')
+end
+
 T['resolve() errors'] = new_set()
 
 T['resolve() errors']['on options that are not a table'] = function()
