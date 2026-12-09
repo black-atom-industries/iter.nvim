@@ -88,15 +88,24 @@ function M.open(label)
         win
 end
 
---- Close the tab and wipe its buffer, then go back to the tab it came from
---- when it was the current one. The last tab gives way to a new empty one.
+--- Close the tab and wipe its buffer. When it was the current one, go back to
+--- the tab it came from, or to the next tab when that is gone. The last tab
+--- gives way to a new empty one.
 ---@param t IterTab
 function M.close(t)
     local current = vim.api.nvim_get_current_tabpage() == t.tab
 
     if vim.api.nvim_tabpage_is_valid(t.tab) then
+        -- `:tabclose` of the current tab ends with E445 when a closing window
+        -- closes another one that was still to go, so the tab is left first.
         if #vim.api.nvim_list_tabpages() == 1 then
             vim.cmd.tabnew()
+        elseif current then
+            if vim.api.nvim_tabpage_is_valid(t.origin_tab) then
+                vim.api.nvim_set_current_tabpage(t.origin_tab)
+            else
+                vim.cmd.tabnext()
+            end
         end
 
         vim.cmd.tabclose({
@@ -107,10 +116,6 @@ function M.close(t)
 
     if vim.api.nvim_buf_is_valid(t.buf) then
         vim.api.nvim_buf_delete(t.buf, { force = true })
-    end
-
-    if current and vim.api.nvim_tabpage_is_valid(t.origin_tab) then
-        vim.api.nvim_set_current_tabpage(t.origin_tab)
     end
 end
 

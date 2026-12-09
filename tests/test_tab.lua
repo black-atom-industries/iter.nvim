@@ -39,6 +39,29 @@ T['open']['opens a labelled tab after the current one and switches to it'] = fun
     eq(vim.api.nvim_tabpage_get_number(t.tab), 2)
 end
 
+--- Make `t`'s tab four windows side by side, the first one current, and
+--- the closing of the second close the third: `:tabclose` of the current tab
+--- walks the windows in order and ends early on one it still had to close.
+---@param t IterTab
+local function windows_closing_each_other(t)
+    vim.api.nvim_set_current_tabpage(t.tab)
+
+    for _ = 1, 3 do
+        vim.cmd.vsplit()
+    end
+
+    local wins = vim.api.nvim_tabpage_list_wins(t.tab)
+
+    vim.api.nvim_set_current_win(wins[1])
+    vim.api.nvim_create_autocmd('WinClosed', {
+        pattern = tostring(wins[2]),
+        once = true,
+        callback = function()
+            pcall(vim.api.nvim_win_close, wins[3], true)
+        end,
+    })
+end
+
 T['close'] = new_set()
 
 T['close']['goes back to the tab it came from and wipes the buffer'] = function()
@@ -49,6 +72,40 @@ T['close']['goes back to the tab it came from and wipes the buffer'] = function(
 
     eq(vim.api.nvim_tabpage_is_valid(t.tab), false)
     eq(vim.api.nvim_get_current_tabpage(), origin_tab)
+    eq(vim.api.nvim_buf_is_valid(t.buf), false)
+end
+
+T['close']['closes the tab when a window closes another one meanwhile'] = function()
+    local origin_tab = vim.api.nvim_get_current_tabpage()
+    local t = tab.open('iter test')
+
+    windows_closing_each_other(t)
+    tab.close(t)
+
+    eq(vim.api.nvim_tabpage_is_valid(t.tab), false)
+    eq(vim.api.nvim_get_current_tabpage(), origin_tab)
+    eq(vim.api.nvim_buf_is_valid(t.buf), false)
+end
+
+T['close']['goes to another tab when the one it came from is gone'] = function()
+    local origin_tab = vim.api.nvim_get_current_tabpage()
+    local t = tab.open('iter test')
+
+    vim.cmd.tabnew()
+
+    local other_tab = vim.api.nvim_get_current_tabpage()
+
+    vim.api.nvim_set_current_tabpage(t.tab)
+    vim.cmd.tabclose({
+        vim.api.nvim_tabpage_get_number(origin_tab),
+        bang = true,
+    })
+    windows_closing_each_other(t)
+    tab.close(t)
+
+    eq(vim.api.nvim_tabpage_is_valid(origin_tab), false)
+    eq(vim.api.nvim_tabpage_is_valid(t.tab), false)
+    eq(vim.api.nvim_get_current_tabpage(), other_tab)
     eq(vim.api.nvim_buf_is_valid(t.buf), false)
 end
 

@@ -568,4 +568,51 @@ T['button in Rex']['follows reviewed marks in the annotations window'] = functio
     )
 end
 
+T['approval in Rex'] = new_set()
+
+T['approval in Rex']['closes the review when a window closes another one meanwhile'] = function()
+    start(100)
+    X.install(child, X.world(repo))
+    child.lua(
+        [[
+        local block, pid = ...
+        require('iter.rex').target({ block = block, pid = pid })
+    ]],
+        { X.CLAUDE, X.CLAUDE_PID }
+    )
+    open_review()
+    -- Three more windows in the review's tab: the closing of the first
+    -- closes the second, and `:tabclose` of the current tab ends early on
+    -- it, with the third left.
+    child.lua([[
+        local review = ]] .. R .. [[
+
+        for _ = 1, 3 do
+            vim.api.nvim_open_win(
+                vim.api.nvim_create_buf(false, true),
+                false,
+                { split = 'below', win = review.diff_win }
+            )
+        end
+
+        local wins = vim.api.nvim_tabpage_list_wins(review.tab)
+
+        vim.api.nvim_create_autocmd('WinClosed', {
+            pattern = tostring(wins[#wins - 2]),
+            once = true,
+            callback = function()
+                pcall(vim.api.nvim_win_close, wins[#wins - 1], true)
+            end,
+        })
+        vim.v.errmsg = ''
+    ]])
+
+    child.type_keys('H')
+    helpers.wait_until(child, R .. [[ == nil]])
+
+    eq(child.lua_get('vim.v.errmsg'), '')
+    eq(#child.lua_get('vim.api.nvim_list_tabpages()'), 1)
+    eq(X.pastes(child)[1].block_id, X.CLAUDE)
+end
+
 return T
