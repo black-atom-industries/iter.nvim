@@ -31,6 +31,7 @@ for _, name in ipairs({
     'REX_SERVER',
     'REX_SESSION',
     'REX_BIN_DIR',
+    'REX_CONFIG',
     'ITER_REX_TARGET',
     'ITER_REX_PID',
     'ITER_REX_OWNED',

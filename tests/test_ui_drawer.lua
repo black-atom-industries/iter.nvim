@@ -362,7 +362,7 @@ end
 T['open'][':Iter completes the subcommands'] = function()
     eq(
         child.fn.getcompletion('Iter ', 'cmdline'),
-        { 'annotate', 'commits', 'review', 'status' }
+        { 'annotate', 'commits', 'review', 'rex', 'status' }
     )
     eq(child.fn.getcompletion('Iter st', 'cmdline'), { 'status' })
     eq(child.fn.getcompletion('Iter x', 'cmdline'), {})

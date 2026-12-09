@@ -544,27 +544,79 @@ end
 
 T['health'] = new_set()
 
-T['health']['checks Neovim 0.12 and git, nothing else'] = function()
+--- The reports `:checkhealth iter` gives, each as its level and message.
+---@return string[]
+local function health_reports()
     local health = vim.health
     local reports = {}
+    local function report(level)
+        return function(msg)
+            table.insert(reports, level .. ' ' .. msg)
+        end
+    end
     vim.health = {
-        start = function(_) end,
-        ok = function(msg)
-            table.insert(reports, 'ok ' .. msg)
+        start = function(name)
+            table.insert(reports, '# ' .. name)
         end,
-        warn = function(msg)
-            table.insert(reports, 'warn ' .. msg)
-        end,
-        error = function(msg)
-            table.insert(reports, 'error ' .. msg)
-        end,
+        ok = report('ok'),
+        info = report('info'),
+        warn = report('warn'),
+        error = report('error'),
     }
 
     local ok, err = pcall(require('iter.health').check)
     vim.health = health
 
     eq({ ok, err }, { true, nil })
-    eq(reports, { 'ok Neovim 0.12 or newer', 'ok `git` is executable' })
+
+    return reports
+end
+
+T['health']['checks Neovim 0.12, git and Rex, nothing else'] = function()
+    local path = require('iter.rex.install').path()
+
+    eq(health_reports(), {
+        '# iter.nvim report',
+        'ok Neovim 0.12 or newer',
+        'ok `git` is executable',
+        '# Rex',
+        'info Not running in a Rex pane; `H` copies the hand back',
+        'info No Rex module at '
+            .. path
+            .. '; `:Iter rex install` writes it, for `iter_review`',
+    })
+end
+
+T['health']['tells a current Rex module from an outdated one'] = function()
+    local install = require('iter.rex.install')
+    local rex_dir = vim.fn.tempname()
+
+    vim.env.REX_CONFIG = rex_dir .. '/init.lua'
+
+    local path = install.path()
+    local version = install.version()
+
+    vim.fn.mkdir(vim.fs.dirname(path), 'p')
+    vim.fn.writefile({ '', 'M.version = ' .. version }, path)
+
+    local current = health_reports()[6]
+
+    vim.fn.writefile({ '', 'M.version = 0' }, path)
+
+    local outdated = health_reports()[6]
+
+    vim.env.REX_CONFIG = nil
+    vim.fn.delete(rex_dir, 'rf')
+
+    eq(current, 'ok The Rex module at ' .. path .. ' is current')
+    eq(
+        outdated,
+        string.format(
+            'warn The Rex module at %s is outdated (version 0, iter writes %d)',
+            path,
+            version
+        )
+    )
 end
 
 return T

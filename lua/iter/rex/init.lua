@@ -58,7 +58,7 @@ end
 -- The longest title a name keeps, in characters.
 local NAME_CHARS = 28
 
----@type { inside?: boolean, env_read: boolean, pending?: IterRexTarget }
+---@type { inside?: boolean, env_read: boolean, pending?: IterRexTarget, warned?: boolean }
 local state = { env_read = false }
 
 ---@return string?
@@ -433,6 +433,28 @@ local function in_repository(cwd, root)
         or vim.startswith(root, cwd .. '/')
 end
 
+--- Warn, once per Neovim, when the Rex module that opened a review for
+--- `target` is older than the one this iter writes.
+---@param target? IterRexTarget
+local function warn_outdated(target)
+    if target == nil or target.module == nil or state.warned then
+        return
+    end
+
+    local ok, version = pcall(require('iter.rex.install').version)
+
+    if ok and tostring(version) ~= target.module then
+        state.warned = true
+        require('iter.util').warn(
+            string.format(
+                'The Rex module is outdated (version %s, iter writes %d): run :Iter rex install, then rex config reload',
+                target.module,
+                version
+            )
+        )
+    end
+end
+
 --- Whether Neovim runs in a Rex pane: Rex's pane variables are set and
 --- `rex` runs. Asked once per session.
 ---@return boolean
@@ -495,6 +517,8 @@ function M.take()
     local target = state.pending
 
     state.pending = nil
+
+    warn_outdated(target)
 
     return target
 end
@@ -694,6 +718,70 @@ function M.focus(block)
     end
 
     return require('iter.rex.cli').run(scoped({ 'focus', block })).code == 0
+end
+
+--- Open a review for the agent in `opts.block`: what the launcher of iter's
+--- Rex module asks a Neovim it reuses, through `nvim --remote-expr`. The
+--- answer comes at once, and the review opens on the next turn of the event
+--- loop. `busy` when the open review is aimed at another agent, which keeps
+--- it; an open review without a target takes this one.
+---@param opts { block: string, pid?: integer, module?: string, base?: string }
+---@return 'ok'|'busy'
+function M.open(opts)
+    vim.validate('opts', opts, 'table')
+    vim.validate('opts.block', opts.block, 'string')
+    vim.validate('opts.pid', opts.pid, 'number', true)
+    vim.validate('opts.module', opts.module, 'string', true)
+    vim.validate('opts.base', opts.base, 'string', true)
+
+    local iter = require('iter')
+
+    ---@return IterReview?
+    local function open_review()
+        local review = iter.current_review
+
+        return review ~= nil and review:is_open() and review or nil
+    end
+
+    local review = open_review()
+
+    if
+        review ~= nil
+        and review.rex_target ~= nil
+        and review.rex_target.block ~= opts.block
+    then
+        return 'busy'
+    end
+
+    vim.schedule(function()
+        local target = {
+            block = opts.block,
+            pid = opts.pid,
+            owned = false,
+            module = opts.module,
+        }
+        local current = open_review()
+
+        if current == nil then
+            M.target(target)
+        elseif current.rex_target == nil then
+            current.rex_target = target
+            warn_outdated(target)
+        elseif current.rex_target.block == opts.block then
+            current.rex_target.pid = opts.pid
+            current.rex_target.module = opts.module
+            warn_outdated(target)
+        else
+            return
+        end
+
+        iter.review(opts.base ~= nil and { base = opts.base } or nil)
+        -- A review that opened took the target already; one that didn't
+        -- open, as for an unknown ref, must not leave it to the next.
+        state.pending = nil
+    end)
+
+    return 'ok'
 end
 
 return M

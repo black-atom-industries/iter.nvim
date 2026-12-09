@@ -1,6 +1,7 @@
---- Every outside call of iter's Rex code: the `rex` binary, run through
---- `vim.system`. Nothing else in `iter.rex` starts a process, so tests
---- replace this module and never reach a real Rex.
+--- Every outside call of iter's Rex code: the `rex` binary, `pgrep`, the
+--- lookup of Neovim's sockets and `nvim --server`. Nothing else in
+--- `iter.rex` starts a process or reads the file system, so tests replace
+--- this module and never reach a real Rex or a real Neovim.
 
 local M = {}
 
@@ -32,13 +33,14 @@ end
 
 ---@param cmd string[]
 ---@param stdin? string
+---@param timeout? integer milliseconds, `TIMEOUT_MS` when nil
 ---@return vim.SystemObj?
 ---@return string? error
-local function start(cmd, stdin)
+local function start(cmd, stdin, timeout)
     local ok, obj = pcall(
         vim.system,
         cmd,
-        { text = true, stdin = stdin, timeout = TIMEOUT_MS }
+        { text = true, stdin = stdin, timeout = timeout or TIMEOUT_MS }
     )
 
     if not ok then
@@ -82,6 +84,70 @@ end
 function M.run_all(calls, bin)
     local started = vim.tbl_map(function(args)
         return { start(vim.list_extend({ rex_path(bin) }, args)) }
+    end, calls)
+
+    return vim.tbl_map(function(pair)
+        return finish(pair[1], pair[2])
+    end, started)
+end
+
+--- The processes whose parent is `pid`. Rex actions run with a bare PATH,
+--- so `pgrep` is named by its path.
+---@param pid integer
+---@return integer[]
+function M.children(pid)
+    local result = finish(start({ '/usr/bin/pgrep', '-P', tostring(pid) }))
+    local pids = {}
+
+    if result.code ~= 0 then
+        return pids
+    end
+
+    for _, line in ipairs(vim.split(result.stdout, '\n', { trimempty = true })) do
+        table.insert(pids, tonumber(vim.trim(line)))
+    end
+
+    return pids
+end
+
+--- The sockets Neovim process `pid` listens on in the folder Neovim keeps
+--- them in when `$XDG_RUNTIME_DIR` is unset: `<tmpdir>/nvim.<user>/*/nvim.<pid>.0`.
+---@param tmpdir string
+---@param user string
+---@param pid integer
+---@return string[]
+function M.sockets(tmpdir, user, pid)
+    local pattern = vim.fs.joinpath(
+        vim.fs.normalize(tmpdir),
+        'nvim.' .. user,
+        '*',
+        'nvim.' .. pid .. '.0'
+    )
+
+    return vim.fn.glob(pattern, true, true)
+end
+
+--- Evaluate each call's `expr` in the Neovim at its `socket`, all at once,
+--- with `nvim --server --remote-expr`: the results in the same order. A
+--- Neovim that doesn't answer within `timeout` milliseconds, such as one
+--- waiting at a prompt, ends with code 124.
+---@param nvim string the `nvim` to run
+---@param calls { socket: string, expr: string }[]
+---@param timeout integer
+---@return IterRexResult[]
+function M.remote_all(nvim, calls, timeout)
+    local started = vim.tbl_map(function(call)
+        return {
+            start({
+                nvim,
+                '--clean',
+                '--headless',
+                '--server',
+                call.socket,
+                '--remote-expr',
+                call.expr,
+            }, nil, timeout),
+        }
     end, calls)
 
     return vim.tbl_map(function(pair)
