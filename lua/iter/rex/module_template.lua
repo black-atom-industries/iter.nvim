@@ -16,7 +16,8 @@
 --                      and repository when one takes it; default true
 --   toggle = true | false
 --                      with popups, the key hides the focused review popup
---                      and brings it back over its pane; default false
+--                      and brings it back over its pane, its review opened
+--                      again for the pane; default false
 -- For each key or `rex do` call only:
 --   base = 'main'      what the review compares with
 --
@@ -32,7 +33,7 @@ local rex = rex
 local M = {}
 
 -- Goes up whenever this file changes, so iter can tell an outdated module.
-M.version = 1
+M.version = 2
 
 -- Rex runs actions with a bare environment, so `:Iter rex install` fills in
 -- absolute paths, the temp folder and the user name.
@@ -78,6 +79,11 @@ local function launch(ctx, options)
     if options.base ~= nil then
         argv[#argv + 1] = '--base'
         argv[#argv + 1] = options.base
+    end
+
+    if options.layer ~= nil then
+        argv[#argv + 1] = '--layer'
+        argv[#argv + 1] = options.layer
     end
 
     local r, err =
@@ -143,8 +149,10 @@ local function set_state(layer, state, focus)
 end
 
 -- Before a launch: hide the remembered popup that has focus, or bring back,
--- with focus, the one opened over the focused pane. True when it did either;
--- false to launch. A placement other than a popup brings nothing back.
+-- with focus, the one opened over the focused pane. True when it hid one;
+-- else false, and the layer it brought back, whose Neovim the launch then
+-- asks first, so its review opens again aimed at the pane. A placement
+-- other than a popup brings nothing back.
 function M.toggle(ctx, placement)
     local view = rex.session.view({})
 
@@ -178,7 +186,11 @@ function M.toggle(ctx, placement)
 
     local layer = M.popups[ctx.block_id]
 
-    return layer ~= nil and (set_state(layer, 'normal', true))
+    if layer ~= nil and set_state(layer, 'normal', true) then
+        return false, layer
+    end
+
+    return false
 end
 
 -- Run the action: a key's or call's `args` win over setup's `opts`, which win
@@ -210,9 +222,13 @@ function M.run(opts, ctx, args)
         return
     end
 
-    if M.toggle(ctx, options.placement) then
+    local hidden, back = M.toggle(ctx, options.placement)
+
+    if hidden then
         return
     end
+
+    options.layer = back
 
     local layer = launch(ctx, options)
 

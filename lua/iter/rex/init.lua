@@ -58,7 +58,7 @@ end
 -- The longest title a name keeps, in characters.
 local NAME_CHARS = 28
 
----@type { inside?: boolean, env_read: boolean, pending?: IterRexTarget, warned?: boolean }
+---@type { inside?: boolean, env_read: boolean, pending?: IterRexTarget, warned?: boolean, owned?: boolean }
 local state = { env_read = false }
 
 ---@return string?
@@ -467,6 +467,36 @@ function M.inside()
     return state.inside
 end
 
+--- Read, once, the target this Neovim was started with in
+--- `ITER_REX_TARGET`, `ITER_REX_PID`, `ITER_REX_OWNED` and
+--- `ITER_REX_MODULE`, and whether it exists for a review at all.
+local function read_env()
+    if state.env_read then
+        return
+    end
+
+    state.env_read = true
+    state.owned = vim.env.ITER_REX_OWNED == '1'
+
+    local block = non_empty(vim.env.ITER_REX_TARGET)
+
+    if block ~= nil then
+        state.pending = {
+            block = block,
+            pid = tonumber(vim.env.ITER_REX_PID),
+            owned = state.owned,
+            module = non_empty(vim.env.ITER_REX_MODULE),
+        }
+    end
+
+    -- A Neovim started from this one, as in `:terminal`, is no review's
+    -- Neovim and must not inherit the target.
+    vim.env.ITER_REX_TARGET = nil
+    vim.env.ITER_REX_PID = nil
+    vim.env.ITER_REX_OWNED = nil
+    vim.env.ITER_REX_MODULE = nil
+end
+
 --- Aim the next review that opens at an agent. A review takes the target
 --- when it opens and drops it when it closes.
 ---@param opts { block: string, pid?: integer, owned?: boolean, module?: string }
@@ -477,7 +507,7 @@ function M.target(opts)
     vim.validate('opts.owned', opts.owned, 'boolean', true)
     vim.validate('opts.module', opts.module, 'string', true)
 
-    state.env_read = true
+    read_env()
     state.pending = {
         block = opts.block,
         pid = opts.pid,
@@ -492,27 +522,7 @@ end
 --- `ITER_REX_MODULE`. The variables are read once.
 ---@return IterRexTarget?
 function M.take()
-    if not state.env_read then
-        state.env_read = true
-
-        local block = non_empty(vim.env.ITER_REX_TARGET)
-
-        if block ~= nil then
-            state.pending = {
-                block = block,
-                pid = tonumber(vim.env.ITER_REX_PID),
-                owned = vim.env.ITER_REX_OWNED == '1',
-                module = non_empty(vim.env.ITER_REX_MODULE),
-            }
-        end
-
-        -- A Neovim started from this one, as in `:terminal`, is no review's
-        -- Neovim and must not inherit the target.
-        vim.env.ITER_REX_TARGET = nil
-        vim.env.ITER_REX_PID = nil
-        vim.env.ITER_REX_OWNED = nil
-        vim.env.ITER_REX_MODULE = nil
-    end
+    read_env()
 
     local target = state.pending
 
@@ -707,6 +717,22 @@ function M.send(block, pid, text)
     return { sent = true, label = agent.label }
 end
 
+--- The agent in a block's foreground, from the block's `process` and
+--- `program_status` replies, decoded: `claude`, `codex`, …; nil when the
+--- program there is no agent, such as a shell or an editor.
+---@param process? table
+---@param status? table
+---@return string?
+function M.agent_in(process, status)
+    local fg = foreground(process)
+
+    if fg == nil then
+        return nil
+    end
+
+    return reported_agent(status, fg.pid) or fg.agent
+end
+
 --- Show the block in Rex, and wait until Rex has.
 ---@param block string
 ---@return boolean ok
@@ -720,16 +746,18 @@ function M.focus(block)
     return require('iter.rex.cli').run(scoped({ 'focus', block })).code == 0
 end
 
---- Open a review for the agent in `opts.block`: what the launcher of iter's
---- Rex module asks a Neovim it reuses, through `nvim --remote-expr`. The
---- answer comes at once, and the review opens on the next turn of the event
---- loop. `busy` when the open review is aimed at another agent, which keeps
---- it; an open review without a target takes this one.
----@param opts { block: string, pid?: integer, module?: string, base?: string }
+--- Open a review for the agent in `opts.block`, or without a target when
+--- there is no block: what the launcher of iter's Rex module asks a Neovim
+--- it reuses, through `nvim --remote-expr`. The answer comes at once, and
+--- the review opens on the next turn of the event loop. `busy` when the open
+--- review is aimed at another agent, which keeps it; an open review without
+--- a target takes this one. A Neovim started for a review stays owned, so it
+--- still quits after an approval.
+---@param opts { block?: string, pid?: integer, module?: string, base?: string }
 ---@return 'ok'|'busy'
 function M.open(opts)
     vim.validate('opts', opts, 'table')
-    vim.validate('opts.block', opts.block, 'string')
+    vim.validate('opts.block', opts.block, 'string', true)
     vim.validate('opts.pid', opts.pid, 'number', true)
     vim.validate('opts.module', opts.module, 'string', true)
     vim.validate('opts.base', opts.base, 'string', true)
@@ -754,13 +782,21 @@ function M.open(opts)
     end
 
     vim.schedule(function()
+        read_env()
+
+        local current = open_review()
+
+        if opts.block == nil then
+            iter.review(opts.base ~= nil and { base = opts.base } or nil)
+            return
+        end
+
         local target = {
             block = opts.block,
             pid = opts.pid,
-            owned = false,
+            owned = state.owned == true,
             module = opts.module,
         }
-        local current = open_review()
 
         if current == nil then
             M.target(target)

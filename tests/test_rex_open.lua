@@ -149,8 +149,71 @@ T['open()']['leaves no target behind when no review opens'] = function()
     eq(child.lua_get(R .. [[.rex_target]]), vim.NIL)
 end
 
-T['open()']['rejects a call without a block'] = function()
-    eq(child.lua_get([[pcall(require('iter.rex').open, { pid = 42 })]]), false)
+T['open()']['keeps a Neovim started for a review owned'] = function()
+    child.lua(
+        [[
+        vim.env.ITER_REX_TARGET = ...
+        vim.env.ITER_REX_PID = '42'
+        vim.env.ITER_REX_OWNED = '1'
+    ]],
+        { L.AGENT }
+    )
+    H.open(child)
+
+    eq(child.lua_get(R .. [[.rex_target.owned]]), true)
+
+    -- `q` closes the review; the Neovim stays, and the next call reopens it.
+    child.lua(R .. [[:close()]])
+
+    eq(open({ block = L.AGENT, pid = 43 }), 'ok')
+    wait_review()
+
+    eq(child.lua_get(R .. [[.rex_target]]), {
+        block = L.AGENT,
+        pid = 43,
+        owned = true,
+    })
+
+    -- An open review without a target takes it owned too.
+    child.lua(R .. [[:close()]])
+    H.open(child)
+
+    eq(child.lua_get(R .. [[.rex_target]]), vim.NIL)
+    eq(open({ block = L.AGENT, pid = 44 }), 'ok')
+    helpers.wait_until(child, R .. [[.rex_target ~= nil]])
+
+    eq(child.lua_get(R .. [[.rex_target.owned]]), true)
+end
+
+T['open()']['a Neovim the user started stays unowned'] = function()
+    eq(open({ block = L.AGENT, pid = 42 }), 'ok')
+    wait_review()
+
+    eq(child.lua_get(R .. [[.rex_target.owned]]), false)
+end
+
+T['open()']['without a block opens a review without a target'] = function()
+    eq(open({}), 'ok')
+    wait_review()
+
+    eq(child.lua_get(R .. [[.rex_target]]), vim.NIL)
+end
+
+T['open()']['without a block is busy while a review is aimed at an agent'] = function()
+    child.lua(
+        [[require('iter.rex').target({ block = ..., pid = 7 })]],
+        { OTHER }
+    )
+    H.open(child)
+
+    eq(open({}), 'busy')
+end
+
+T['open()']['rejects a block that is no string'] = function()
+    eq(
+        child.lua_get([[pcall(require('iter.rex').open, { block = 42 })]]),
+        false
+    )
 end
 
 T['the launcher'] = new_set()

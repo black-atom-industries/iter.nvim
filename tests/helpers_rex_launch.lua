@@ -172,6 +172,8 @@ function M.install(child, world)
 
             if args[1] == 'window' and args[2] == 'ls' then
                 return reply(w.window_ls)
+            elseif args[1] == 'do' and args[2]:match('%.program_status$') then
+                return reply((w.status or {})[args[4]] or { records = {} })
             elseif args[1] == 'do' then
                 local value = w.process[args[4]]
 

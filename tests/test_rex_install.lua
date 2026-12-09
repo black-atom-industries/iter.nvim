@@ -298,12 +298,18 @@ T['the module']['toggle hides the focused review popup and brings it back'] = fu
     eq(child.lua_get([[#_G.execs]]), 1)
     eq(child.lua_get([[_G.module.popups]]), { [AGENT] = POPUP })
 
-    -- In the popup: hide it.
+    -- In the popup: hide it, and launch nothing.
     run_action(POPUP_BLOCK)
-    -- Over the agent again: bring it back, with focus.
-    run_action(AGENT)
 
     eq(child.lua_get([[#_G.execs]]), 1)
+
+    -- Over the agent again: bring it back, with focus, and run the launcher
+    -- with its layer, so its Neovim opens the review again for the agent.
+    run_action(AGENT)
+
+    eq(child.lua_get([[#_G.execs]]), 2)
+    eq(exec_arg('--layer'), POPUP)
+    eq(exec_arg('--block'), AGENT)
     eq(child.lua_get([[_G.states]]), {
         { layer_id = POPUP, state = 'minimized' },
         { layer_id = POPUP, state = 'normal', focus = true },
@@ -312,13 +318,15 @@ T['the module']['toggle hides the focused review popup and brings it back'] = fu
     -- A key with another placement opens its own review.
     run_action(AGENT, { placement = 'split' })
 
-    eq(child.lua_get([[#_G.execs]]), 2)
+    eq(child.lua_get([[#_G.execs]]), 3)
+    eq(exec_arg('--layer'), nil)
 
     -- Once the review ended, its popup is forgotten and a press launches.
     child.lua([[_G.view = { windows = {} }]])
     run_action(AGENT)
 
-    eq(child.lua_get([[#_G.execs]]), 3)
+    eq(child.lua_get([[#_G.execs]]), 4)
+    eq(exec_arg('--layer'), nil)
 end
 
 T['run()'] = new_set()
