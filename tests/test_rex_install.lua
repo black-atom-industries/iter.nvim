@@ -279,37 +279,43 @@ T['the module']['shows the launcher error'] = function()
     )
 end
 
-T['the module']['toggle hides the focused review popup and brings it back'] = function()
+--- A session view: the agent in the first tab, and with `popup_tab` the
+--- review popup in that tab (1) or in a second one (2).
+---@param popup_tab? integer
+local function set_view(popup_tab)
     child.lua(
         [[
-        local popup, layer = ...
-        _G.module.setup({ placement = 'popup', toggle = true })
-        _G.exec_reply = { ok = true, code = 0, stdout = layer .. '\n', stderr = '' }
-        _G.view = { windows = { { layers = {
-            { kind = 'tiled', layer_id = 'layer:tiled', blocks = {} },
-            { kind = 'floating', layer_id = layer, blocks = { { block_id = popup } } },
-        } } } }
+        local agent, popup, layer, popup_tab = ...
+        _G.view = { windows = {
+            { layers = { { kind = 'tiled', layer_id = 'layer:agents', blocks = { { block_id = agent } } } } },
+            { layers = { { kind = 'tiled', layer_id = 'layer:edit', blocks = {} } } },
+        } }
+        if popup_tab then
+            table.insert(_G.view.windows[popup_tab].layers,
+                { kind = 'floating', layer_id = layer, blocks = { { block_id = popup, label = 'iter' } } })
+        end
     ]],
-        { POPUP_BLOCK, POPUP }
+        { AGENT, POPUP_BLOCK, POPUP, popup_tab or false }
     )
+end
 
+T['the module']['toggle hides the tab review popup and brings it back'] = function()
+    child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
+
+    -- No popup in the tab: launch one.
+    set_view()
     run_action(AGENT)
 
     eq(child.lua_get([[#_G.execs]]), 1)
-    eq(child.lua_get([[_G.module.popups]]), { [AGENT] = POPUP })
 
-    -- In the popup: hide it, and launch nothing.
+    -- In the popup: hide it.
+    set_view(1)
     run_action(POPUP_BLOCK)
 
-    eq(child.lua_get([[#_G.execs]]), 1)
-
-    -- Over the agent again: bring it back, with focus, and run the launcher
-    -- with its layer, so its Neovim opens the review again for the agent.
+    -- Over the agent again: bring it back, with focus.
     run_action(AGENT)
 
-    eq(child.lua_get([[#_G.execs]]), 2)
-    eq(exec_arg('--layer'), POPUP)
-    eq(exec_arg('--block'), AGENT)
+    eq(child.lua_get([[#_G.execs]]), 1)
     eq(child.lua_get([[_G.states]]), {
         { layer_id = POPUP, state = 'minimized' },
         { layer_id = POPUP, state = 'normal', focus = true },
@@ -318,15 +324,17 @@ T['the module']['toggle hides the focused review popup and brings it back'] = fu
     -- A key with another placement opens its own review.
     run_action(AGENT, { placement = 'split' })
 
-    eq(child.lua_get([[#_G.execs]]), 3)
-    eq(exec_arg('--layer'), nil)
+    eq(child.lua_get([[#_G.execs]]), 2)
+end
 
-    -- Once the review ended, its popup is forgotten and a press launches.
-    child.lua([[_G.view = { windows = {} }]])
+T['the module']['toggle leaves the popup of another tab alone'] = function()
+    child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
+    set_view(2)
+
     run_action(AGENT)
 
-    eq(child.lua_get([[#_G.execs]]), 4)
-    eq(exec_arg('--layer'), nil)
+    eq(child.lua_get([[#_G.execs]]), 1)
+    eq(child.lua_get([[_G.states]]), {})
 end
 
 T['run()'] = new_set()

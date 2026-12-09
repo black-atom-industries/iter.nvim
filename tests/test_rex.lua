@@ -405,6 +405,70 @@ T['hand back']['sends the feedback and keeps it with clear never'] = function()
     eq(stored_count(), 2)
 end
 
+--- Start in Rex with this Neovim in a popup over the tab `api`.
+local function start_in_popup()
+    local world = X.world(repo)
+    local api_tab = world.window_ls.windows[1]
+
+    api_tab.layers[1].blocks = vim.tbl_filter(function(b)
+        return b.block_id ~= X.OWN
+    end, api_tab.layers[1].blocks)
+    table.insert(api_tab.layers, {
+        layer_id = 'layer:own-popup',
+        kind = 'floating',
+        blocks = {
+            { block_id = X.OWN, creator_name = 'com.superlogical.terminal' },
+        },
+    })
+    start_in_rex(world)
+end
+
+---@return table[] the layer states this Neovim asked Rex for
+local function layer_states()
+    return child.lua_get([[vim.iter(_G.rex_calls)
+        :filter(function(call) return call.args[3] == 'session.set_layer_state' end)
+        :map(function(call) return vim.json.decode(call.stdin) end)
+        :totable()]])
+end
+
+T['hand back']['hides its popup after the feedback'] = function()
+    start_in_popup()
+    child.lua([[require('iter').setup({ export = { clear = 'never' } })]])
+    seed()
+    aim(X.CLAUDE, X.CLAUDE_PID)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(
+        layer_states(),
+        { { layer_id = 'layer:own-popup', state = 'minimized' } }
+    )
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
+T['hand back']['hides nothing outside a popup'] = function()
+    start_in_rex()
+    child.lua([[require('iter').setup({ export = { clear = 'never' } })]])
+    seed()
+    aim(X.CLAUDE, X.CLAUDE_PID)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(layer_states(), {})
+end
+
+T['hand back']['keeps its popup when the hand back was copied instead'] = function()
+    start_in_popup()
+    aim(X.CLAUDE, 1234)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.notes == 1]])
+
+    eq(layer_states(), {})
+end
+
 T['hand back']['sends the approval, shows the agent and closes the review'] = function()
     start_in_rex()
     aim(X.CLAUDE, X.CLAUDE_PID)

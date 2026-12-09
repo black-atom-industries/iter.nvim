@@ -746,6 +746,40 @@ function M.focus(block)
     return require('iter.rex.cli').run(scoped({ 'focus', block })).code == 0
 end
 
+--- Minimize the Rex popup this Neovim runs in. False when it runs in no
+--- popup or Rex refuses.
+---@return boolean hidden
+function M.hide()
+    local own = non_empty(vim.env.REX_BLOCK)
+
+    if own == nil then
+        return false
+    end
+
+    local cli = require('iter.rex.cli')
+    local view = decode(cli.run(scoped({ 'window', 'ls', '--json' })))
+
+    for _, window in ipairs(view and view.windows or {}) do
+        for _, layer in ipairs(window.layers or {}) do
+            local holds = vim.iter(layer.blocks or {}):any(function(block)
+                return block.block_id == own
+            end)
+
+            if holds and layer.kind == 'floating' then
+                return cli.run(
+                    scoped({ 'api', 'call', 'session.set_layer_state', '-' }),
+                    vim.json.encode({
+                        layer_id = layer.layer_id,
+                        state = 'minimized',
+                    })
+                ).code == 0
+            end
+        end
+    end
+
+    return false
+end
+
 --- Open a review for the agent in `opts.block`, or without a target when
 --- there is no block: what the launcher of iter's Rex module asks a Neovim
 --- it reuses, through `nvim --remote-expr`. The answer comes at once, and
