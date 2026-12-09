@@ -334,6 +334,27 @@ T['button']['a height the user sets stays until the annotations change'] = funct
     eq(stacked_heights(), 14)
 end
 
+T['button']['the annotations window refits when the editor changes height'] = function()
+    start(100, 40)
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    eq(stacked_heights(), 13)
+
+    -- Its 13 rows within a third and a half of the column.
+    for _, lines in ipairs({ 20, 50 }) do
+        child.o.lines = lines
+        child.lua('vim.wait(50)')
+
+        local height, column = stacked_heights()
+        local most = math.floor(column / 2)
+        local least = math.min(most, math.max(5, math.floor(column / 3)))
+
+        eq({ lines, height }, { lines, math.min(most, math.max(least, 13)) })
+    end
+end
+
 T['button']['the annotations window refits when annotations go'] = function()
     start(100, 26)
     seed()
