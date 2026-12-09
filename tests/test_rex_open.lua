@@ -249,7 +249,7 @@ T['the launcher']['reaches a Neovim through nvim --server, and the review opens 
         block = L.AGENT,
         pid = L.AGENT_PID,
         owned = false,
-        module = '1',
+        module = L.MODULE,
     })
     eq(host.lua_get([[#vim.api.nvim_list_tabpages()]]), 2)
     eq(

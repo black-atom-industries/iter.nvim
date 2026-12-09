@@ -2,7 +2,8 @@
 --- Rex it sends it into an agent's pane: the review's target, else the one
 --- picked from the agents of the current Rex session. After feedback it
 --- clears what was sent as `export.clear` says; after an approval Rex shows
---- the agent and the review ends.
+--- the agent and the review ends. A review in a Rex popup minimizes it
+--- after feedback; after an approval its Neovim quits.
 
 local util = require('iter.util')
 
@@ -107,6 +108,8 @@ local function deliver(result, block, pid, owned, opts)
 
             vim.api.nvim_echo({ { message } }, true, {})
         end
+
+        require('iter.rex').hide()
     else
         vim.api.nvim_echo({ { message } }, true, {})
         finish(block, owned, opts.on_end)

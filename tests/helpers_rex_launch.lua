@@ -27,6 +27,8 @@ M.SHELL = 'block:01a1f658-9a2c-7d0b-a3ae-7899dc7d7f85'
 
 M.TMPDIR = '/private/var/folders/xy/T/'
 M.USER = 'me'
+-- The version of the module iter writes, which the launcher expects.
+M.MODULE = tostring(require('iter.rex.install').version())
 
 ---@param id string
 ---@return table
@@ -267,7 +269,7 @@ function M.argv(extra)
         '--session',
         M.SESSION,
         '--module-version',
-        '1',
+        M.MODULE,
         '--tmpdir',
         M.TMPDIR,
         '--user',

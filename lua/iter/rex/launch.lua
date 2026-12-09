@@ -2,23 +2,21 @@
 ---
 ---   nvim --headless --clean -l <iter>/lua/iter/rex/launch.lua --block <id>
 ---     --session <id> [--placement tab|split|popup] [--reuse 0|1] [--base REF]
----     [--module-version N] [--tmpdir DIR] [--user NAME] [--layer ID]
+---     [--module-version N] [--tmpdir DIR] [--user NAME]
 ---
 --- It reviews the repository of the block's foreground program and aims the
 --- review at that block when an agent runs there; a shell or an editor gets
---- a review without a target. The Neovim in `--layer`, a popup the module
---- brought back, is asked first, even with reuse off. A Neovim already open
---- in the session and repository takes the review when it answers `ok`
---- (ADR 13); otherwise a new Neovim opens in a tab, a split or a popup, the
---- way plannotator-tui's `place.rs` opens its review. For a popup it prints
---- the popup's layer id and nothing else, so the module's toggle can find it.
+--- a review without a target. For a tab or a split, a Neovim already open in
+--- the session and repository takes the review when it answers `ok` (ADR 13);
+--- a popup is a Neovim of its own. Otherwise a new Neovim opens in a tab, a
+--- split or a popup, the way plannotator-tui's `place.rs` opens its review.
 --- Every outside call goes through `iter.rex.cli`.
 
 local M = {}
 
 ---@class IterRexLaunchResult
 ---@field code integer 0 when a review opened or a Neovim took it
----@field stdout string the popup's `layer:…` id, else empty
+---@field stdout string
 ---@field stderr string why nothing opened
 
 ---@class IterRexLaunchOptions
@@ -30,7 +28,6 @@ local M = {}
 ---@field module? string
 ---@field tmpdir? string
 ---@field user? string
----@field layer? string the popup whose Neovim is asked first
 
 local TERMINAL = 'com.superlogical.terminal'
 
@@ -52,7 +49,6 @@ local FLAGS = {
     ['--module-version'] = 'module',
     ['--tmpdir'] = 'tmpdir',
     ['--user'] = 'user',
-    ['--layer'] = 'layer',
 }
 
 ---@param value any
@@ -121,12 +117,11 @@ local function parse(argv)
         -- A block's id names its session wherever Rex takes one.
         session = str(values.session) or values.block,
         placement = placement,
-        reuse = values.reuse ~= '0',
+        reuse = values.reuse ~= '0' and placement ~= 'popup',
         base = str(values.base),
         module = str(values.module),
         tmpdir = str(values.tmpdir) or str(vim.env.TMPDIR),
         user = str(values.user) or str(vim.env.USER),
-        layer = str(values.layer),
     }
 end
 
@@ -233,13 +228,11 @@ end
 ---@class IterRexOpenNeovim
 ---@field block string
 ---@field socket string
----@field preferred boolean in `--layer`
 ---@field here boolean in the agent's tab
 ---@field rank integer Rex's order of the block in the session
 
 --- The Neovims in the session's blocks, other than `opts.block`, with a
---- socket to reach them by: the one in `--layer` first, then the agent's
---- tab, then Rex's order. With reuse off, only the one in `--layer`.
+--- socket to reach them by: the agent's tab first, then Rex's order.
 ---@param opts IterRexLaunchOptions
 ---@return IterRexOpenNeovim[]
 local function neovims(opts)
@@ -256,29 +249,21 @@ local function neovims(opts)
         local ids = {}
 
         for _, layer in ipairs(window.layers or {}) do
-            local preferred = opts.layer ~= nil and layer.layer_id == opts.layer
-
             for _, block in ipairs(layer.blocks or {}) do
                 local id = str(block.block_id)
                 local creator = str(block.creator_name)
 
                 if id ~= nil and (creator == nil or creator == TERMINAL) then
-                    table.insert(ids, { id = id, preferred = preferred })
+                    table.insert(ids, id)
                 end
             end
         end
 
-        local here = vim.iter(ids):any(function(entry)
-            return entry.id == opts.block
-        end)
+        local here = vim.tbl_contains(ids, opts.block)
 
-        for _, entry in ipairs(ids) do
-            if entry.id ~= opts.block and (opts.reuse or entry.preferred) then
-                table.insert(blocks, {
-                    block = entry.id,
-                    preferred = entry.preferred,
-                    here = here,
-                })
+        for _, id in ipairs(ids) do
+            if id ~= opts.block then
+                table.insert(blocks, { block = id, here = here })
             end
         end
     end
@@ -308,7 +293,6 @@ local function neovims(opts)
                     table.insert(found, {
                         block = entry.block,
                         socket = socket,
-                        preferred = entry.preferred,
                         here = entry.here,
                         rank = i,
                     })
@@ -319,10 +303,6 @@ local function neovims(opts)
     end
 
     table.sort(found, function(a, b)
-        if a.preferred ~= b.preferred then
-            return a.preferred
-        end
-
         if a.here ~= b.here then
             return a.here
         end
@@ -476,9 +456,7 @@ local function open_pane(opts, cwd, root, pid)
             return fail(open_err or 'Rex opened no popup')
         end
 
-        local layer = str(opened.layer_id)
-
-        return { code = 0, stdout = layer and layer .. '\n' or '', stderr = '' }
+        return { code = 0, stdout = '', stderr = '' }
     end
 
     -- A tab opens behind, then its block takes the focus, as plannotator-tui
@@ -508,6 +486,21 @@ end
 ---@return IterRexLaunchResult
 function M.run(argv)
     vim.validate('argv', argv, 'table')
+
+    -- An outdated module can pass arguments this launcher no longer takes.
+    local at = vim.fn.index(argv, '--module-version')
+    local sent = at >= 0 and argv[at + 2] or nil
+    local current = tostring(require('iter.rex.install').version())
+
+    if sent ~= nil and sent ~= current then
+        return fail(
+            'the Rex module is outdated (version '
+                .. sent
+                .. ', iter writes '
+                .. current
+                .. '): run :Iter rex install, then rex config reload'
+        )
+    end
 
     local opts, err = parse(argv)
 
@@ -555,7 +548,7 @@ function M.run(argv)
     local agent = require('iter.rex').agent_in(process, decode(replies[2]))
     local pid = agent ~= nil and fg.pid or nil
 
-    if (opts.reuse or opts.layer ~= nil) and reuse(opts, root, pid) ~= nil then
+    if opts.reuse and reuse(opts, root, pid) ~= nil then
         return { code = 0, stdout = '', stderr = '' }
     end
 

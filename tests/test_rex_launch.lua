@@ -39,7 +39,7 @@ local function pane_command(last)
         'ITER_REX_TARGET=' .. L.AGENT,
         'ITER_REX_PID=' .. L.AGENT_PID,
         'ITER_REX_OWNED=1',
-        'ITER_REX_MODULE=1',
+        'ITER_REX_MODULE=' .. L.MODULE,
         progpath(),
         last,
     }
@@ -248,12 +248,8 @@ T['a new Neovim']['opens beside the agent in a split'] = function()
     })
 end
 
-T['a new Neovim']['opens in a popup over the agent and prints its layer'] = function()
-    eq(L.launch(child, L.argv({ '--placement', 'popup', '--reuse', '0' })), {
-        code = 0,
-        stdout = 'layer:01a1f658-aaaa-7000-8000-000000000001\n',
-        stderr = '',
-    })
+T['a new Neovim']['opens in a popup over the agent'] = function()
+    eq(L.launch(child, L.argv({ '--placement', 'popup', '--reuse', '0' })), OK)
 
     eq(L.api_calls(child), {
         {
@@ -289,6 +285,20 @@ T['a new Neovim']['says why when Rex refuses the pane'] = function()
     })
 end
 
+T['arguments']['an outdated module says to install again'] = function()
+    local argv = L.argv()
+
+    argv[6] = '1'
+
+    eq(L.launch(child, argv), {
+        code = 1,
+        stdout = '',
+        stderr = 'iter: the Rex module is outdated (version 1, iter writes '
+            .. L.MODULE
+            .. '): run :Iter rex install, then rex config reload\n',
+    })
+end
+
 T['reuse'] = new_set()
 
 T['reuse']['a Neovim in the repository takes the review and the focus'] = function()
@@ -301,7 +311,7 @@ T['reuse']['a Neovim in the repository takes the review and the focus'] = functi
     eq(child.lua_get('_G.rex_opens[1].fields'), {
         block = L.AGENT,
         pid = L.AGENT_PID,
-        module = '1',
+        module = L.MODULE,
         base = 'origin/main@{1}~2',
     })
     eq(L.api_calls(child), {})
@@ -382,62 +392,13 @@ T['reuse']['is skipped with reuse off'] = function()
     eq(L.calls(child, 'remote'), {})
 end
 
---- Put a popup holding a Neovim in the repository over the agent's tab:
---- the one the module brings back.
----@return string socket
-local function popup_neovim()
-    local popup = 'block:01a1f658-aaaa-7000-8000-00000000beef'
-    local socket = L.TMPDIR .. 'nvim.me/c3/nvim.84001.0'
-
-    table.insert(world.window_ls.windows[2].layers, {
-        layer_id = 'layer:popup',
-        kind = 'floating',
-        blocks = {
-            {
-                block_id = popup,
-                creator_name = 'com.superlogical.terminal',
-                flavor = 'com.superlogical.terminal.shell',
-            },
-        },
-    })
-    world.process[popup] = {
-        foreground = { pid = 84000, name = 'nvim', argv0 = 'nvim', cwd = repo },
-    }
-    world.children['84000'] = { 84001 }
-    world.sockets['84001'] = socket
-    world.remote[socket] = { cwd = repo, open = 'ok' }
+T['reuse']['a popup reuses no other Neovim'] = function()
     world.remote[SOCKET_API].cwd = repo
-
-    return socket
-end
-
-T['reuse']['the popup brought back is asked first'] = function()
-    local socket = popup_neovim()
-
     install()
 
-    eq(L.launch(child, L.argv({ '--layer', 'layer:popup' })), OK)
-    eq(opened_in(), { socket })
-end
-
-T['reuse']['the popup brought back is asked even with reuse off'] = function()
-    local socket = popup_neovim()
-
-    install()
-
-    eq(
-        L.launch(child, L.argv({ '--reuse', '0', '--layer', 'layer:popup' })),
-        OK
-    )
-    -- Only the popup's Neovim is asked: its folder, then the review.
-    eq(
-        vim.tbl_map(function(call)
-            return vim.split(call, ' ')[1]
-        end, L.calls(child, 'remote')),
-        { socket, socket }
-    )
-    eq(opened_in(), { socket })
-    eq(L.api_calls(child), {})
+    eq(L.launch(child, L.argv({ '--placement', 'popup' })), OK)
+    eq(L.calls(child, 'remote'), {})
+    eq(L.api_calls(child)[2].method, 'session.new_layer')
 end
 
 T['no agent'] = new_set()
@@ -453,7 +414,7 @@ T['no agent']['a shell gets a new pane without a target'] = function()
     eq(L.api_calls(child)[1].args.layout.block.options.command, {
         '/usr/bin/env',
         'ITER_REX_OWNED=1',
-        'ITER_REX_MODULE=1',
+        'ITER_REX_MODULE=' .. L.MODULE,
         progpath(),
         'iter://review',
     })
@@ -494,7 +455,7 @@ T['no agent']['a reused Neovim gets no block to aim at'] = function()
     eq(L.launch(child, L.argv()), OK)
 
     eq(opened_in(), { SOCKET_API })
-    eq(child.lua_get('_G.rex_opens[1].fields'), { module = '1' })
+    eq(child.lua_get('_G.rex_opens[1].fields'), { module = L.MODULE })
 end
 
 return T

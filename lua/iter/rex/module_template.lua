@@ -12,12 +12,13 @@
 --   placement = 'tab' | 'split' | 'popup'
 --                      where a new Neovim opens; default 'tab'
 --   reuse = true | false
---                      review in a Neovim already open in the pane's session
---                      and repository when one takes it; default true
+--                      for a tab or a split, review in a Neovim already open
+--                      in the pane's session and repository when one takes
+--                      it; default true
 --   toggle = true | false
---                      with popups, the key hides the focused review popup
---                      and brings it back over its pane, its review opened
---                      again for the pane; default false
+--                      with popups, like any toggled popup: the key hides the
+--                      tab's review popup when it has focus, else brings it
+--                      back; default false
 -- For each key or `rex do` call only:
 --   base = 'main'      what the review compares with
 --
@@ -33,7 +34,7 @@ local rex = rex
 local M = {}
 
 -- Goes up whenever this file changes, so iter can tell an outdated module.
-M.version = 2
+M.version = 4
 
 -- Rex runs actions with a bare environment, so `:Iter rex install` fills in
 -- absolute paths, the temp folder and the user name.
@@ -44,10 +45,6 @@ M.tmpdir = '@TMPDIR@'
 M.user = '@USER@'
 
 M.defaults = { placement = 'tab', reuse = true, toggle = false }
-
--- The review popups toggle opened, by the pane they review: each popup's
--- floating layer id, as the launcher printed it.
-M.popups = {}
 
 local function launch(ctx, options)
     if ctx.block_id == nil then
@@ -81,11 +78,6 @@ local function launch(ctx, options)
         argv[#argv + 1] = options.base
     end
 
-    if options.layer ~= nil then
-        argv[#argv + 1] = '--layer'
-        argv[#argv + 1] = options.layer
-    end
-
     local r, err =
         rex.exec(argv, { timeout = 20, env = { REX_BIN_DIR = M.rex_bin_dir } })
 
@@ -102,33 +94,27 @@ local function launch(ctx, options)
 
         error(message, 0)
     end
-
-    return (r.stdout or ''):match('^(layer:%S+)%s*$')
 end
 
--- The floating layers of a session view, by id.
-local function floating(view)
-    local layers = {}
-
+-- The review popup in the tab of `block`: its layer and its block.
+local function tab_popup(view, block)
     for _, window in ipairs(view.windows or {}) do
+        local popup, here
+
         for _, layer in ipairs(window.layers or {}) do
-            if layer.kind == 'floating' then
-                layers[layer.layer_id] = layer
+            for _, b in ipairs(layer.blocks or {}) do
+                here = here or b.block_id == block
+
+                if layer.kind == 'floating' and b.label == 'iter' then
+                    popup = { layer = layer.layer_id, block = b.block_id }
+                end
             end
         end
-    end
 
-    return layers
-end
-
-local function holds(layer, block)
-    for _, b in ipairs(layer and layer.blocks or {}) do
-        if b.block_id == block then
-            return true
+        if here then
+            return popup
         end
     end
-
-    return false
 end
 
 local function set_state(layer, state, focus)
@@ -138,59 +124,34 @@ local function set_state(layer, state, focus)
     )
 
     if not ok then
-        return false, tostring(result)
+        error(
+            'iter: cannot ' .. state .. ' the review: ' .. tostring(result),
+            0
+        )
     end
 
     if result == nil then
-        return false, tostring(err)
+        error('iter: cannot ' .. state .. ' the review: ' .. tostring(err), 0)
+    end
+end
+
+-- As a toggled popup: hide the tab's review popup when the key ran in it,
+-- else bring it back with focus. False when the tab has none.
+function M.toggle(ctx)
+    local view = rex.session.view({})
+    local popup = view and tab_popup(view, ctx.block_id)
+
+    if popup == nil then
+        return false
+    end
+
+    if popup.block == ctx.block_id then
+        set_state(popup.layer, 'minimized')
+    else
+        set_state(popup.layer, 'normal', true)
     end
 
     return true
-end
-
--- Before a launch: hide the remembered popup that has focus, or bring back,
--- with focus, the one opened over the focused pane. True when it hid one;
--- else false, and the layer it brought back, whose Neovim the launch then
--- asks first, so its review opens again aimed at the pane. A placement
--- other than a popup brings nothing back.
-function M.toggle(ctx, placement)
-    local view = rex.session.view({})
-
-    if view == nil then
-        return false
-    end
-
-    local layers = floating(view)
-
-    for block, layer in pairs(M.popups) do
-        if layers[layer] == nil then
-            M.popups[block] = nil
-        end
-    end
-
-    for _, layer in pairs(M.popups) do
-        if holds(layers[layer], ctx.block_id) then
-            local ok, message = set_state(layer, 'minimized')
-
-            if not ok then
-                error('iter: cannot hide the review: ' .. message, 0)
-            end
-
-            return true
-        end
-    end
-
-    if placement ~= 'popup' then
-        return false
-    end
-
-    local layer = M.popups[ctx.block_id]
-
-    if layer ~= nil and set_state(layer, 'normal', true) then
-        return false, layer
-    end
-
-    return false
 end
 
 -- Run the action: a key's or call's `args` win over setup's `opts`, which win
@@ -217,24 +178,16 @@ function M.run(opts, ctx, args)
         base = args.base,
     }
 
-    if not options.toggle or ctx.block_id == nil then
-        launch(ctx, options)
+    if
+        options.toggle
+        and options.placement == 'popup'
+        and ctx.block_id ~= nil
+        and M.toggle(ctx)
+    then
         return
     end
 
-    local hidden, back = M.toggle(ctx, options.placement)
-
-    if hidden then
-        return
-    end
-
-    options.layer = back
-
-    local layer = launch(ctx, options)
-
-    if layer ~= nil then
-        M.popups[ctx.block_id] = layer
-    end
+    launch(ctx, options)
 end
 
 function M.setup(opts)

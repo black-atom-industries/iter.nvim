@@ -19,7 +19,7 @@ Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b
 
 - `placement`: `tab`, `split` or `popup`. Where a new review opens.
 - `reuse`: `true` or `false`. `false` opens a new pane, even when a Neovim in this session already has the repository open.
-- `toggle`: `true` or `false`. With popups, the key hides the focused review popup and brings it back.
+- `toggle`: `true` or `false`. With popups, the key hides the tab's review popup and brings it back.
 - `base`: a branch, tag or commit to review against. Without it the review keeps its base.
 
 ## The verdict

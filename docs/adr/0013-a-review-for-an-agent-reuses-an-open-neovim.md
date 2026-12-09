@@ -18,6 +18,8 @@ split or tab only when there is none.
 - A Neovim counts only when it takes the review. One that holds a review for another agent, fails the call, or doesn't
   answer in time counts as no Neovim, so a review opened for an agent sends to that agent only (iter #46,
   [ADR 11](0011-plannotator-tui-is-the-reference-for-the-rex-hand-back.md)).
+- A review in a popup reuses no other Neovim: each popup is a Neovim of its own, and toggles like any Rex popup, one per
+  tab (iter #46).
 - Reuse is a default in the module's `setup`, and each key or `rex do` call can override it (iter #46).
 
 ## Consequences
