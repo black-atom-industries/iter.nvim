@@ -406,11 +406,14 @@ end
 --- becomes.
 ---@return boolean loaded
 function Drawer:load()
-    local snapshot =
-        git.status_snapshot(self.changes and self.changes.root or nil)
+    local root = self.changes and self.changes.root or nil
+    local snapshot = git.status_snapshot(root)
 
     if snapshot.error ~= nil then
-        util.error(snapshot.error, 'Cannot read the git status')
+        if not git.worktree_gone(root) then
+            util.error(snapshot.error, 'Cannot read the git status')
+        end
+
         return false
     end
 

@@ -165,7 +165,10 @@ function Preview:show(items, force)
             git.file_diff(root, item, self.config.options.diff.args)
 
         if source == nil then
-            util.error(err, 'Cannot read the diff of ' .. item.path)
+            if not git.worktree_gone(root) then
+                util.error(err, 'Cannot read the diff of ' .. item.path)
+            end
+
             return
         end
 
@@ -279,7 +282,9 @@ function Preview:load_all()
                 git.file_diff(root, item, self.config.options.diff.args)
 
             if source == nil then
-                util.error(err, 'Cannot read the diff of ' .. item.path)
+                if not git.worktree_gone(root) then
+                    util.error(err, 'Cannot read the diff of ' .. item.path)
+                end
             else
                 file = shown ~= nil
                         and shown.file.code == item.code

@@ -100,6 +100,17 @@ T['status_snapshot()']['reports every fixture state'] = function()
     })
 end
 
+T['worktree_gone()'] = function()
+    eq(git.worktree_gone(repo), false)
+    eq(git.worktree_gone(nil), false)
+
+    vim.fn.delete(vim.fs.joinpath(repo, '.git'), 'rf')
+    eq(git.worktree_gone(repo), true)
+
+    vim.fn.delete(repo, 'rf')
+    eq(git.worktree_gone(repo), true)
+end
+
 T['stage(), unstage(), discard() and delete_untracked()'] = function()
     write('tracked.txt', { 'changed' })
     write('untracked.txt', { 'untracked' })

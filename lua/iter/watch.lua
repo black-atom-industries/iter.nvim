@@ -122,7 +122,7 @@ end
 ---@param reason IterWatchReason
 function Shared:notify(reason)
     -- A worktree removed while its view is open has nothing left to read.
-    if vim.uv.fs_stat(self.root) == nil then
+    if git.worktree_gone(self.root) then
         return
     end
 

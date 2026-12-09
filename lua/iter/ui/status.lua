@@ -269,11 +269,14 @@ end
 --- Once loaded, the status stays on its root whatever the cwd becomes.
 ---@return boolean loaded
 function Status:load()
-    local snapshot =
-        git.status_snapshot(self.changes and self.changes.root or nil)
+    local root = self.changes and self.changes.root or nil
+    local snapshot = git.status_snapshot(root)
 
     if snapshot.error ~= nil then
-        util.error(snapshot.error, 'Cannot read the git status')
+        if not git.worktree_gone(root) then
+            util.error(snapshot.error, 'Cannot read the git status')
+        end
+
         return false
     end
 

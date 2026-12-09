@@ -480,11 +480,14 @@ end
 ---@return boolean loaded
 ---@return boolean stored_changed the annotations or reviewed states changed
 function Review:load()
-    local snapshot =
-        git.status_snapshot(self.changes and self.changes.root or nil)
+    local root = self.changes and self.changes.root or nil
+    local snapshot = git.status_snapshot(root)
 
     if snapshot.error ~= nil then
-        util.error(snapshot.error, 'Cannot read the git status')
+        if not git.worktree_gone(root) then
+            util.error(snapshot.error, 'Cannot read the git status')
+        end
+
         return false, false
     end
 
@@ -496,7 +499,10 @@ function Review:load()
             git.base_changes(snapshot.root, base.sha, snapshot.entries)
 
         if items == nil then
-            util.error(err, 'Cannot read the changes since ' .. base.label)
+            if not git.worktree_gone(snapshot.root) then
+                util.error(err, 'Cannot read the changes since ' .. base.label)
+            end
+
             return false, false
         end
 

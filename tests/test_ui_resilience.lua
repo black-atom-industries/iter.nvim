@@ -64,6 +64,61 @@ T['a removed worktree leaves an open review quiet'] = function()
     eq(child.lua_get(R .. ' ~= nil'), true)
 end
 
+T['a worktree removed while a poll reads the status leaves the review quiet'] = function()
+    child.lua([[require('iter').setup({ refresh = { poll_ms = 30 } })]])
+    H.open(child)
+    child.lua(
+        [[
+            local repo = ...
+            local git = require('iter.git')
+            local status_snapshot = git.status_snapshot
+
+            git.status_snapshot = function(...)
+                if not _G.removed then
+                    _G.removed = true
+                    vim.fn.delete(repo, 'rf')
+                end
+
+                return status_snapshot(...)
+            end
+        ]],
+        { repo }
+    )
+    helpers.wait_until(child, '_G.removed == true')
+    child.lua('vim.wait(100)')
+
+    eq(messages():find('[iter]', 1, true), nil)
+    eq(child.lua_get(R .. ' ~= nil'), true)
+end
+
+T['a worktree removed while a poll reads a diff leaves the review quiet'] = function()
+    child.lua([[require('iter').setup({ refresh = { poll_ms = 30 } })]])
+    H.open(child)
+    child.lua(
+        [[
+            local repo = ...
+            local git = require('iter.git')
+            local file_diff = git.file_diff
+
+            git.file_diff = function(...)
+                if not _G.removed then
+                    _G.removed = true
+                    vim.fn.delete(repo, 'rf')
+                end
+
+                return file_diff(...)
+            end
+        ]],
+        { repo }
+    )
+    helpers.write_file(vim.fs.joinpath(repo, 'a.txt'), { 'one', 'again' })
+    helpers.wait_until(child, '_G.removed == true')
+    child.lua('vim.wait(100)')
+
+    eq(messages():find('[iter]', 1, true), nil)
+    eq(child.lua_get(R .. ' ~= nil'), true)
+end
+
 T['a failed read of the base keeps the state of the last one'] = function()
     helpers.git(repo, { 'switch', '--quiet', '-c', 'feat' })
     helpers.git(repo, { 'commit', '--quiet', '-am', 'on feat' })

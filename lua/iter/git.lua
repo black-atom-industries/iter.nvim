@@ -185,6 +185,19 @@ function git.root()
     return return_result(out)
 end
 
+--- Whether the worktree at `root` is removed or being removed: the root or
+--- its `.git` is missing. A removal only goes forward, so a git call that
+--- failed and finds the worktree gone afterwards failed because of it.
+---@param root? string
+---@return boolean
+function git.worktree_gone(root)
+    return root ~= nil
+        and (
+            vim.uv.fs_stat(root) == nil
+            or vim.uv.fs_stat(vim.fs.joinpath(root, '.git')) == nil
+        )
+end
+
 ---@param root? string worktree root, the one of the cwd when nil
 ---@return GitStatusSnapshot
 function git.status_snapshot(root)
