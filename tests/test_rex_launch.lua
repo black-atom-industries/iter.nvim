@@ -368,19 +368,133 @@ T['reuse']['is skipped with reuse off'] = function()
     eq(L.launch(child, L.argv({ '--reuse', '0' })), OK)
 
     eq(L.calls(child, 'rex'), {
-        table.concat({
-            'do',
-            'com.superlogical.terminal.process',
-            '-b',
-            L.AGENT,
-            '--json',
-            '-s',
-            L.SESSION,
-        }, ' '),
+        'do com.superlogical.terminal.process -b '
+            .. L.AGENT
+            .. ' --json -s '
+            .. L.SESSION,
+        'do com.superlogical.terminal.program_status -b '
+            .. L.AGENT
+            .. ' --json -s '
+            .. L.SESSION,
         'api call session.new_window - -s ' .. L.SESSION,
         'api call session.focus_block - -s ' .. L.SESSION,
     })
     eq(L.calls(child, 'remote'), {})
+end
+
+--- Put a popup holding a Neovim in the repository over the agent's tab:
+--- the one the module brings back.
+---@return string socket
+local function popup_neovim()
+    local popup = 'block:01a1f658-aaaa-7000-8000-00000000beef'
+    local socket = L.TMPDIR .. 'nvim.me/c3/nvim.84001.0'
+
+    table.insert(world.window_ls.windows[2].layers, {
+        layer_id = 'layer:popup',
+        kind = 'floating',
+        blocks = {
+            {
+                block_id = popup,
+                creator_name = 'com.superlogical.terminal',
+                flavor = 'com.superlogical.terminal.shell',
+            },
+        },
+    })
+    world.process[popup] = {
+        foreground = { pid = 84000, name = 'nvim', argv0 = 'nvim', cwd = repo },
+    }
+    world.children['84000'] = { 84001 }
+    world.sockets['84001'] = socket
+    world.remote[socket] = { cwd = repo, open = 'ok' }
+    world.remote[SOCKET_API].cwd = repo
+
+    return socket
+end
+
+T['reuse']['the popup brought back is asked first'] = function()
+    local socket = popup_neovim()
+
+    install()
+
+    eq(L.launch(child, L.argv({ '--layer', 'layer:popup' })), OK)
+    eq(opened_in(), { socket })
+end
+
+T['reuse']['the popup brought back is asked even with reuse off'] = function()
+    local socket = popup_neovim()
+
+    install()
+
+    eq(
+        L.launch(child, L.argv({ '--reuse', '0', '--layer', 'layer:popup' })),
+        OK
+    )
+    -- Only the popup's Neovim is asked: its folder, then the review.
+    eq(
+        vim.tbl_map(function(call)
+            return vim.split(call, ' ')[1]
+        end, L.calls(child, 'remote')),
+        { socket, socket }
+    )
+    eq(opened_in(), { socket })
+    eq(L.api_calls(child), {})
+end
+
+T['no agent'] = new_set()
+
+T['no agent']['a shell gets a new pane without a target'] = function()
+    world.process[L.AGENT] = {
+        foreground = { pid = 700, name = 'zsh', argv0 = '-zsh', cwd = repo },
+    }
+    install()
+
+    eq(L.launch(child, L.argv({ '--reuse', '0' })), OK)
+
+    eq(L.api_calls(child)[1].args.layout.block.options.command, {
+        '/usr/bin/env',
+        'ITER_REX_OWNED=1',
+        'ITER_REX_MODULE=1',
+        progpath(),
+        'iter://review',
+    })
+end
+
+T['no agent']['an agent named only by its status report still gets the target'] = function()
+    world.process[L.AGENT] = {
+        foreground = {
+            pid = 700,
+            name = 'node',
+            argv0 = 'node',
+            script = '/x/cli.js',
+            cwd = repo,
+        },
+    }
+    world.status = {
+        [L.AGENT] = {
+            records = { { state = 'idle', app = 'pi', owner = { pid = 700 } } },
+        },
+    }
+    install()
+
+    eq(L.launch(child, L.argv({ '--reuse', '0' })), OK)
+
+    eq(
+        L.api_calls(child)[1].args.layout.block.options.command[2],
+        'ITER_REX_TARGET=' .. L.AGENT
+    )
+end
+
+T['no agent']['a reused Neovim gets no block to aim at'] = function()
+    world.process[L.AGENT] = {
+        foreground = { pid = 700, name = 'zsh', argv0 = '-zsh', cwd = repo },
+    }
+    world.remote[SOCKET_API].cwd = repo
+    install()
+
+    eq(L.launch(child, L.argv()), OK)
+
+    eq(opened_in(), { SOCKET_API })
+    eq(child.lua_get('_G.rex_opens[1].fields'), { module = '1' })
 end
 
 return T

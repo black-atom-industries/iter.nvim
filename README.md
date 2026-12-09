@@ -224,11 +224,17 @@ agent's pane, or the agent runs it itself.
 `iter_review` first looks for a Neovim open in the pane's Rex session whose
 folder is in the same repository; a worktree counts as a repository of its own.
 The one in the pane's tab wins, then the first in Rex's order. Rex switches to
-it and the review opens there. A Neovim that holds a review for another agent,
-waits at a prompt or has no iter doesn't count
+it and the review opens there. A Neovim that holds a review for another agent
+answers busy and doesn't count, and neither does one that fails the call, such
+as a Neovim without iter, or doesn't answer within two seconds
 ([ADR 13](docs/adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
 Without one, a new Neovim opens in the pane's folder, and quits after an
-approval.
+approval to the agent it opened for. A pane that runs no agent, such as a
+shell, gets a review without a target, where `H` offers the picker.
+
+With `toggle`, the key hides the focused review popup. Pressed over the pane
+again, it brings the popup back and opens the review there again, aimed at the
+pane, also after the review was closed with `q`.
 
 The options, in `setup` and for each key or `rex do` call:
 

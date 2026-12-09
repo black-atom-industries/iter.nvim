@@ -129,8 +129,8 @@ end
 
 --- Evaluate each call's `expr` in the Neovim at its `socket`, all at once,
 --- with `nvim --server --remote-expr`: the results in the same order. A
---- Neovim that doesn't answer within `timeout` milliseconds, such as one
---- waiting at a prompt, ends with code 124.
+--- call to a Neovim that doesn't answer within `timeout` milliseconds ends
+--- with code 124.
 ---@param nvim string the `nvim` to run
 ---@param calls { socket: string, expr: string }[]
 ---@param timeout integer
