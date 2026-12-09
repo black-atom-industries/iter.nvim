@@ -1,8 +1,8 @@
 --- What `H` does: outside Rex it copies the feedback or the approval. In
 --- Rex it sends it into an agent's pane: the review's target, else the one
 --- picked from the agents of the current Rex session. After feedback it
---- asks whether to clear what was sent; after an approval Rex shows the
---- agent and the review ends.
+--- clears what was sent as `export.clear` says; after an approval Rex shows
+--- the agent and the review ends.
 
 local util = require('iter.util')
 
@@ -72,15 +72,43 @@ local function deliver(result, block, pid, owned, opts)
         message = message .. '. ' .. sent.notice
     end
 
-    vim.api.nvim_echo({ { message } }, true, {})
-
     if feedback then
-        vim.cmd.redraw()
-        export.clear_sent(opts.root, result.annotations, opts.on_clear)
-        -- The question took the message's place; it names the agent, so it
-        -- comes back.
-        vim.api.nvim_echo({ { message } }, false, {})
+        local mode = opts.config.options.export.clear
+
+        if mode == 'ask' then
+            vim.api.nvim_echo({ { message } }, true, {})
+            vim.cmd.redraw()
+            export.clear_sent(
+                opts.root,
+                result.annotations,
+                mode,
+                opts.on_clear
+            )
+            -- The question took the message's place; it names the agent, so
+            -- it comes back.
+            vim.api.nvim_echo({ { message } }, false, {})
+        else
+            if
+                export.clear_sent(
+                    opts.root,
+                    result.annotations,
+                    mode,
+                    opts.on_clear
+                )
+            then
+                local n = #result.annotations
+
+                message = message
+                    .. (
+                        n == 1 and ' and cleared the annotation'
+                        or string.format(' and cleared the %d annotations', n)
+                    )
+            end
+
+            vim.api.nvim_echo({ { message } }, true, {})
+        end
     else
+        vim.api.nvim_echo({ { message } }, true, {})
         finish(block, owned, opts.on_end)
     end
 end

@@ -1345,9 +1345,15 @@ T['annotations']['Y in the tree and in the sidebar copy the same text'] = functi
     eq(child.fn.getreg('"'), from_drawer)
     local base = rev({ 'merge-base', 'HEAD', 'main' }):sub(1, 7)
 
-    eq(vim.split(from_drawer, '\n')[3], 'Reviewed since main (' .. base .. ')')
     eq(
-        from_drawer:find('a.txt:3 (old side, ' .. base .. ')', 1, true) ~= nil,
+        vim.startswith(
+            vim.split(from_drawer, '\n')[3],
+            'The user reviewed the changes since main (' .. base .. ') in '
+        ),
+        true
+    )
+    eq(
+        from_drawer:find('`a.txt:3` (old side, ' .. base .. ')', 1, true) ~= nil,
         true
     )
 end

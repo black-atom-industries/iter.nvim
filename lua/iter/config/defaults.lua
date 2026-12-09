@@ -25,10 +25,10 @@ M.options = {
         args = {},
     },
     export = {
-        intro = 'I reviewed your changes and have these annotations. Check each one against the code '
-            .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
-            .. 'disagree with before changing code for them.',
-        approval = 'Code review completed, no changes requested.',
+        intro = 'Check each one against the code before you act on it. Fix the ones that hold, '
+            .. 'and answer questions or notes you disagree with before changing code for them.',
+        approval = 'No changes requested. The approval covers the whole change.',
+        clear = 'ask',
     },
     review = {
         tree_width = 'auto',

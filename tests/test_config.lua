@@ -32,10 +32,10 @@ T['resolve()']['returns the defaults without options'] = function()
         args = {},
     })
     eq(resolved.options.export, {
-        intro = 'I reviewed your changes and have these annotations. Check each one against the code '
-            .. 'before you act on it. Fix the ones that hold, and answer questions or notes you '
-            .. 'disagree with before changing code for them.',
-        approval = 'Code review completed, no changes requested.',
+        intro = 'Check each one against the code before you act on it. Fix the ones that hold, '
+            .. 'and answer questions or notes you disagree with before changing code for them.',
+        approval = 'No changes requested. The approval covers the whole change.',
+        clear = 'ask',
     })
     eq(
         resolved.options.annotate,
@@ -198,6 +198,12 @@ T['resolve() errors']['on a diff layout other than unified, split or auto'] = fu
     expect_error(function()
         config.resolve({ diff = { layout = 'stacked' } })
     end, "opts%.diff%.layout must be 'unified', 'split' or 'auto'")
+end
+
+T['resolve() errors']['on an export clear other than ask, always or never'] = function()
+    expect_error(function()
+        config.resolve({ export = { clear = 'sometimes' } })
+    end, "opts%.export%.clear must be 'ask', 'always' or 'never'")
 end
 
 T['resolve() errors']['on an annotate side other than left or right'] = function()

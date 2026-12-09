@@ -342,7 +342,7 @@ T['list']['a file gone from the worktree outdates its annotations everywhere'] =
             lines_of = require('iter.annotations.list').reader(vim.fn.getcwd()),
         }
     )]])
-    eq(text:find('n.txt:3 (outdated)', 1, true) ~= nil, true)
+    eq(text:find('`n.txt:3` (outdated)', 1, true) ~= nil, true)
 end
 
 T['list']['the tree counts annotations per file'] = function()

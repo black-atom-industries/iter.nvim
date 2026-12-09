@@ -33,7 +33,7 @@ local SCHEMA = {
         tree_max_width = 'integer',
         tree_counts = 'boolean',
     },
-    export = { intro = 'string', approval = 'string' },
+    export = { intro = 'string', approval = 'string', clear = 'string' },
     annotate = {
         side = 'string',
         width = 'integer',
@@ -251,6 +251,17 @@ local function validate(opts)
         and layout ~= 'auto'
     then
         error("opts.diff.layout must be 'unified', 'split' or 'auto'", 0)
+    end
+
+    local clear = opts.export and opts.export.clear
+
+    if
+        clear ~= nil
+        and clear ~= 'ask'
+        and clear ~= 'always'
+        and clear ~= 'never'
+    then
+        error("opts.export.clear must be 'ask', 'always' or 'never'", 0)
     end
 
     local side = opts.annotate and opts.annotate.side

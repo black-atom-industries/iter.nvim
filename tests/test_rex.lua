@@ -374,6 +374,37 @@ T['hand back']['sends the feedback to the target and asks to clear'] = function(
     eq(child.fn.getreg('"'), '')
 end
 
+T['hand back']['sends the feedback and clears it with clear always'] = function()
+    start_in_rex()
+    child.lua([[require('iter').setup({ export = { clear = 'always' } })]])
+    seed()
+    aim(X.CLAUDE, X.CLAUDE_PID)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(child.lua_get('_G.echoes'), {
+        'Sent feedback to claude · Fix login redirect and cleared the 2 annotations',
+    })
+    eq(stored_count(), 0)
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
+T['hand back']['sends the feedback and keeps it with clear never'] = function()
+    start_in_rex()
+    child.lua([[require('iter').setup({ export = { clear = 'never' } })]])
+    seed()
+    aim(X.CLAUDE, X.CLAUDE_PID)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(child.lua_get('_G.echoes'), {
+        'Sent feedback to claude · Fix login redirect',
+    })
+    eq(stored_count(), 2)
+end
+
 T['hand back']['sends the approval, shows the agent and closes the review'] = function()
     start_in_rex()
     aim(X.CLAUDE, X.CLAUDE_PID)
@@ -388,10 +419,7 @@ T['hand back']['sends the approval, shows the agent and closes the review'] = fu
         'Sent the approval to claude · Fix login redirect',
     })
     eq(X.pastes(child)[1].event.payload.text, text)
-    eq(
-        vim.startswith(text, 'Code review completed, no changes requested.'),
-        true
-    )
+    eq(vim.startswith(text, '## iter.nvim review: approved\n'), true)
 
     local calls = X.calls(child)
 
