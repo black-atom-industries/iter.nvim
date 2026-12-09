@@ -36,8 +36,29 @@ local T = new_set({
 T['a removed worktree leaves an open review quiet'] = function()
     child.lua([[require('iter').setup({ refresh = { poll_ms = 30 } })]])
     H.open(child)
+    child.lua(string.format(
+        [[
+            local shared = %s.watch.shared
+            local notify = shared.notify
+            _G.polls_without_root = 0
+
+            shared.notify = function(self, reason)
+                if reason == 'poll' and vim.uv.fs_stat(self.root) == nil then
+                    _G.polls_without_root = _G.polls_without_root + 1
+                end
+
+                return notify(self, reason)
+            end
+        ]],
+        R
+    ))
     vim.fn.delete(repo, 'rf')
-    vim.uv.sleep(200)
+    helpers.wait_until(
+        child,
+        '_G.polls_without_root > 0 and not '
+            .. R
+            .. '.watch.shared.debounce:is_active()'
+    )
 
     eq(messages():find('ENOENT', 1, true), nil)
     eq(child.lua_get(R .. ' ~= nil'), true)
