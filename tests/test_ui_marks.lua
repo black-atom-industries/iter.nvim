@@ -555,9 +555,9 @@ T['counts']['the tree shows counts on rows and files in the header'] = function(
     )
 
     -- The count and the reviewed slot at the right edge of the 34 cells.
-    eq(lines[6], '     ○ M m.txt' .. string.rep(' ', 17) .. '✎6')
-    eq(lines[7], '     ○ M n.txt' .. string.rep(' ', 17) .. '✎1')
-    eq(vim.trim(lines[3]), 'Working changes · 2 files')
+    eq(lines[8], '     ○ M m.txt' .. string.rep(' ', 17) .. '✎6')
+    eq(lines[9], '     ○ M n.txt' .. string.rep(' ', 17) .. '✎1')
+    eq(vim.trim(lines[5]), 'Working changes · 2 files')
 end
 
 T['counts']['the status drawer shows no counts and no marks'] = function()

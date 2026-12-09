@@ -1762,15 +1762,20 @@ local function row_of(path)
     )
 end
 
---- The tree's title and subtitle lines, trimmed.
+--- The tree's title and subtitle lines, trimmed; the empty row between
+--- them is checked here.
 ---@return string[]
 local function tree_header()
-    return vim.tbl_map(
+    local lines = vim.tbl_map(
         vim.trim,
         child.lua_get(
-            [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 1, 3, false)]]
+            [[vim.api.nvim_buf_get_lines(]] .. R .. [[.tree.buf, 2, 5, false)]]
         )
     )
+
+    eq(lines[2], '')
+
+    return { lines[1], lines[3] }
 end
 
 --- The reviewed progress line of the tree, trimmed.
@@ -1780,7 +1785,7 @@ local function progress()
         child.lua_get(
             [[vim.api.nvim_buf_get_lines(]]
                 .. R
-                .. [[.tree.buf, 3, 4, false)[1] ]]
+                .. [[.tree.buf, 5, 6, false)[1] ]]
         )
     )
 end

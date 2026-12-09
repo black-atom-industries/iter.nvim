@@ -791,9 +791,10 @@ end
 T['logo()'] = function()
     local lines = layout.logo()
 
-    eq(#lines, 1)
+    eq(#lines, 2)
     eq(lines[1].text, ' iter.nvim')
     eq(lines[1].line_hl_group, 'IterLogo')
+    eq({ lines[2].text, lines[2].line_hl_group }, { '', nil })
 end
 
 T['hand_back_button()'] = new_set()

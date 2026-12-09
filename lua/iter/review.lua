@@ -182,6 +182,12 @@ function Review.open(opts)
         end,
         top = layout.logo,
         bottom = function(width)
+            -- With the annotations window right of the diff, the button
+            -- shows there alone.
+            if self:annotations_beside() then
+                return {}
+            end
+
             return layout.hand_back_button(self:hand_back_state(), width)
         end,
         on_select = function(node)
@@ -672,6 +678,7 @@ function Review:header(width)
 
     return {
         render.chunks_line(title),
+        render.line(''),
         render.chunks_line(summary_chunks),
         progress,
     }
@@ -2144,10 +2151,24 @@ function Review:sidebar_mode()
         end,
         on_close = function()
             self.annotations_closed = true
+            -- The button goes back to the tree.
+            self:render()
         end,
     }
 
     return mode
+end
+
+--- Whether the review's annotations window is open at the tab's edge,
+--- right of the diff, where it carries the hand back button.
+---@return boolean
+function Review:annotations_beside()
+    local open = sidebar.of(self.tab)
+
+    return open ~= nil
+        and open.mode ~= nil
+        and open.placement == nil
+        and open:is_open()
 end
 
 --- Whether the annotations sit below the tree: in a tab narrower than
@@ -2187,6 +2208,9 @@ function Review:open_sidebar(id)
     if id ~= nil then
         opened:select(id)
     end
+
+    -- The button follows the annotations window.
+    self:render()
 end
 
 --- Give the annotations right of the diff their configured width, and the
@@ -2308,6 +2332,7 @@ function Review:follow_annotations()
         open.mode = nil
         open:close()
         fit_widths(self, true)
+        self:render()
     end
 end
 
