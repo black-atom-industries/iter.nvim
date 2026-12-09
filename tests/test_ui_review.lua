@@ -365,9 +365,9 @@ end
 T['open'][':Iter completes review'] = function()
     eq(
         child.fn.getcompletion('Iter ', 'cmdline'),
-        { 'annotate', 'commits', 'review', 'status' }
+        { 'annotate', 'commits', 'review', 'rex', 'status' }
     )
-    eq(child.fn.getcompletion('Iter re', 'cmdline'), { 'review' })
+    eq(child.fn.getcompletion('Iter rev', 'cmdline'), { 'review' })
 end
 
 T['open']['outside a git repository warns and opens nothing'] = function()

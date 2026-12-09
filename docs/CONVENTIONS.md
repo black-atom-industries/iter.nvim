@@ -257,11 +257,19 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   ([ADR 12](adr/0012-the-rex-connection-is-a-thin-rex-module.md)).
 - `iter_review` by default reuses a Neovim open in the agent's Rex session and repository before it opens a new one
   ([ADR 13](adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
-- Every outside call of the Rex code goes through `iter.rex.cli`; nothing else in `lua/iter/rex/` starts a process.
-  Tests replace that module in the child Neovim, and `tests/minimal_init.lua` hides Rex's pane variables and puts the
-  failing stub `tests/bin/rex` first on `PATH`, so a run inside Rex never pastes into a live agent's pane.
+- Every outside call of the Rex code goes through `iter.rex.cli`: `rex`, `pgrep`, the lookup of Neovim's sockets and
+  `nvim --server`. Nothing else in `lua/iter/rex/` starts a process or globs; git goes through `iter.git`. Tests replace
+  that module in the child Neovim, and `tests/minimal_init.lua` hides Rex's pane variables and `REX_CONFIG` and puts the
+  failing stub `tests/bin/rex` first on `PATH`, so a run inside Rex never pastes into a live agent's pane or writes
+  into Rex's config.
 - A review takes its target (`iter.rex.take`) when it opens and drops it when it closes; `H` sends to that agent only.
   Without a target `H` offers the agents of the current Rex session in `iter.ui.agent_picker`.
+- The module's source is `lua/iter/rex/module_template.lua`, and its `M.version` goes up whenever it changes, so health
+  and the review can tell an outdated module. Its work is `lua/iter/rex/launch.lua`, run under `nvim --clean -l` with a
+  bare environment: `rex`, the temp folder and the user come from the module, which `:Iter rex install` fills in, and
+  `pgrep` and `env` are named by their paths.
+- A Neovim counts for reuse only when `iter.rex.open` answers `ok`; the launcher asks one Neovim at a time, so only one
+  opens the review.
 
 ## Project shape
 

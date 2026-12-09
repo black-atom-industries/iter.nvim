@@ -12,7 +12,17 @@ local subcommands = {
     commits = function()
         require('iter').commits()
     end,
+    rex = function(action)
+        if action ~= 'install' then
+            error('[iter] Usage: :Iter rex install', 0)
+        end
+
+        require('iter.rex.install').command()
+    end,
 }
+
+-- The subcommands that take an argument.
+local takes_arg = { review = true, rex = true }
 
 vim.api.nvim_create_user_command('Iter', function(args)
     local name = args.fargs[1] or 'status'
@@ -22,7 +32,7 @@ vim.api.nvim_create_user_command('Iter', function(args)
         error('[iter] Unknown subcommand: ' .. name, 0)
     end
 
-    if #args.fargs > (name == 'review' and 2 or 1) then
+    if #args.fargs > (takes_arg[name] and 2 or 1) then
         error('[iter] Too many arguments for ' .. name, 0)
     end
 
@@ -42,6 +52,8 @@ end, {
             local root = git.root()
 
             names = root ~= '' and git.branches(root) or {}
+        elseif #args == 3 and args[2] == 'rex' then
+            names = { 'install' }
         end
 
         return vim.tbl_filter(function(name)

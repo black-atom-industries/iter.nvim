@@ -16,10 +16,45 @@ local function check_git()
     end
 end
 
+local function check_rex()
+    local install = require('iter.rex.install')
+
+    if require('iter.rex').inside() then
+        vim.health.ok('Running in a Rex pane')
+    else
+        vim.health.info('Not running in a Rex pane; `H` copies the hand back')
+    end
+
+    local status, version = install.status()
+    local path = install.path()
+
+    if status == 'missing' then
+        vim.health.info(
+            'No Rex module at '
+                .. path
+                .. '; `:Iter rex install` writes it, for `iter_review`'
+        )
+    elseif status == 'current' then
+        vim.health.ok('The Rex module at ' .. path .. ' is current')
+    else
+        vim.health.warn(
+            string.format(
+                'The Rex module at %s is outdated (version %s, iter writes %d)',
+                path,
+                version ~= nil and tostring(version) or 'unknown',
+                install.version()
+            ),
+            { 'Run `:Iter rex install`, then `rex config reload`' }
+        )
+    end
+end
+
 M.check = function()
     vim.health.start('iter.nvim report')
     check_nvim_version()
     check_git()
+    vim.health.start('Rex')
+    check_rex()
 end
 
 return M

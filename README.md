@@ -28,6 +28,7 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
   - [Annotate](#annotate)
   - [Hand back](#hand-back)
     - [Hand back in Rex](#hand-back-in-rex)
+    - [Open a review from Rex](#open-a-review-from-rex)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Launch from the shell](#launch-from-the-shell)
@@ -199,10 +200,61 @@ reviewed. Where that doesn't fit, it reads `H  Approve (12 left)`.
 The hand back follows [plannotator-tui](https://github.com/plannotator/plannotator-tui)
 ([ADR 11](docs/adr/0011-plannotator-tui-is-the-reference-for-the-rex-hand-back.md)).
 
+#### Open a review from Rex
+
+The Rex action `iter_review` opens a review of the repository the pane works
+in, aimed at that pane, so `H` hands it back there. A key runs it on an
+agent's pane, or the agent runs it itself.
+
+1. `:Iter rex install`, in a Neovim running in a Rex pane, writes the module to
+   `iter/review.lua` beside Rex's `init.lua` (`~/.config/rex/`, or beside
+   `$REX_CONFIG`). It fills in the paths to this `nvim`, `rex` and iter, since
+   Rex runs actions with a bare environment, and checks the module with
+   `rex config check` against a scratch config. Run it again after updating
+   iter; `:checkhealth iter` and the review say when the module is outdated.
+2. Load it from Rex's `init.lua` and bind a key. The module binds none:
+
+   ```lua
+   require('iter.review').setup({ placement = 'popup', toggle = true })
+   rex.bind('cmd+r', 'iter_review')
+   ```
+
+3. `rex config reload`.
+
+`iter_review` first looks for a Neovim open in the pane's Rex session whose
+folder is in the same repository; a worktree counts as a repository of its own.
+The one in the pane's tab wins, then the first in Rex's order. Rex switches to
+it and the review opens there. A Neovim that holds a review for another agent,
+waits at a prompt or has no iter doesn't count
+([ADR 13](docs/adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
+Without one, a new Neovim opens in the pane's folder, and quits after an
+approval.
+
+The options, in `setup` and for each key or `rex do` call:
+
+| Option      | Values                        | Default | What it does                                                                         |
+| ----------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `placement` | `'tab'`, `'split'`, `'popup'` | `'tab'` | Where a new Neovim opens: a tab of its own, a split beside the pane, a popup over it |
+| `reuse`     | `true`, `false`               | `true`  | Review in a Neovim already open in the session and repository                        |
+| `toggle`    | `true`, `false`               | `false` | With popups, the key hides the focused review popup and brings it back over its pane |
+| `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`          |
+
+```lua
+rex.bind('cmd+shift+r', 'iter_review', { placement = 'split', reuse = false })
+```
+
+An agent asks for a review from its own shell. `rex do` acts on the focused
+block unless `-b` names one, so the agent passes its own:
+
+```sh
+rex do iter_review -b "$REX_BLOCK"
+rex do iter_review -b "$REX_BLOCK" base=main reuse=false
+```
+
 ## Install
 
 iter needs Neovim 0.12 or newer and `git` on `PATH`. `:checkhealth iter`
-checks both.
+checks both, and reports Rex and iter's Rex module.
 
 With `vim.pack`:
 
@@ -240,6 +292,7 @@ plugin manager must not delay it until the first `:Iter`.
 :Iter review main " open it against a branch or another ref
 :Iter commits     " browse the recent commits and their diffs
 :Iter annotate    " open or close the annotation sidebar; in the review, focus its annotations
+:Iter rex install " write the Rex module for iter_review, see Open a review from Rex
 ```
 
 `?` lists the keys of the view you are in.
