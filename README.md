@@ -27,6 +27,7 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
     - [Review a branch or a pull request](#review-a-branch-or-a-pull-request)
   - [Annotate](#annotate)
   - [Hand back](#hand-back)
+    - [Hand back in Rex](#hand-back-in-rex)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Launch from the shell](#launch-from-the-shell)
@@ -168,6 +169,35 @@ feedback.
   ([ADR 5](docs/adr/0005-review-state-lives-per-branch-in-the-data-directory.md)).
 - The status and the review refresh on their own when the index, HEAD or the
   files change.
+
+#### Hand back in Rex
+
+In a [Rex](https://www.superlogical.com/rex) pane, `H` pastes the feedback or
+the approval into an agent's pane and presses Enter, so it arrives as the
+agent's next message. The button then reads `H  Feedback (3)` in orange,
+`H  Approve` in green, or `H  Approve (2 unreviewed)` with files not marked
+reviewed. Where that doesn't fit, it reads `H  Approve (12 left)`.
+
+- A review opened for an agent sends to that agent only.
+- Without one, `H` opens a picker. Its first row copies to the clipboard, and
+  the agents of the current Rex session follow: those in the review's tab
+  first, then those working in the repository. Each row names the agent and
+  its title, its folder, its state and where it runs, as
+  `session › tab · block`. The agent picked last is preselected. Agents are
+  the panes running Claude Code, Codex, Pi, omp, opencode or agy; a shell
+  never shows. Without an agent in the session, `H` copies.
+- iter sends nothing, copies the text instead and says why when the agent
+  waits on a question or a permission, has not reported its state to Rex, or
+  its pane runs another program now.
+- After sending, a message names the agent, as in
+  `Sent feedback to claude · Fix flaky upload test`. After feedback the review
+  stays open and asks whether to clear the sent annotations.
+- After an approval Rex shows the agent's pane and the review ends: a Neovim
+  opened for the review quits with `:qa`, so unsaved buffers keep it open,
+  and otherwise the review tab closes.
+
+The hand back follows [plannotator-tui](https://github.com/plannotator/plannotator-tui)
+([ADR 11](docs/adr/0011-plannotator-tui-is-the-reference-for-the-rex-hand-back.md)).
 
 ## Install
 
@@ -666,81 +696,81 @@ in the drawer.
 
 The review's file tree (`tree`):
 
-| Key       | Action          | Does                                                   |
-| --------- | --------------- | ------------------------------------------------------ |
-| `<CR>`    | `open`          | Open the diff, or open or close the directory          |
-| `s`       | `stage`         | Stage or unstage the file or directory                 |
-| `u`       | `unstage`       | Unstage the file or directory                          |
-| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                 |
-| `d`       | `discard`       | Discard changes in the file                            |
-| `I`       | `ignore`        | Add the untracked file to .gitignore                   |
-| `r`       | `reviewed`      | Mark reviewed and go to the next file                  |
-| `R`       | `unreviewed`    | Remove the reviewed mark                               |
-| `b`       | `base`          | Pick what the review compares with                     |
-| `=`       | `mode`          | Toggle one file or all files                           |
-| `\|`      | `split`         | Show the diff side by side                             |
-| `-`       | `unified`       | Show the diff unified                                  |
-| `gw`      | `wrap`          | Toggle wrapping long lines                             |
-| `gc`      | `counts`        | Toggle the line counts in the tree                     |
-| `A`       | `annotate_file` | Annotate the file                                      |
-| `y`       | `yank`          | Copy the file's annotations                            |
-| `Y`       | `yank_all`      | Copy all annotations                                   |
-| `H`       | `hand_back`     | Copy the feedback, or the approval without annotations |
-| `h`       | `collapse`      | Close the directory, or the file's directory           |
-| `l`       | `expand`        | Open the directory                                     |
-| `q`       | `close`         | Close                                                  |
-| `?`       | `help`          | Show the keys                                          |
-| `<C-d>`   | `scroll_down`   | Scroll the diff down                                   |
-| `<C-u>`   | `scroll_up`     | Scroll the diff up                                     |
+| Key       | Action          | Does                                                        |
+| --------- | --------------- | ----------------------------------------------------------- |
+| `<CR>`    | `open`          | Open the diff, or open or close the directory               |
+| `s`       | `stage`         | Stage or unstage the file or directory                      |
+| `u`       | `unstage`       | Unstage the file or directory                               |
+| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                      |
+| `d`       | `discard`       | Discard changes in the file                                 |
+| `I`       | `ignore`        | Add the untracked file to .gitignore                        |
+| `r`       | `reviewed`      | Mark reviewed and go to the next file                       |
+| `R`       | `unreviewed`    | Remove the reviewed mark                                    |
+| `b`       | `base`          | Pick what the review compares with                          |
+| `=`       | `mode`          | Toggle one file or all files                                |
+| `\|`      | `split`         | Show the diff side by side                                  |
+| `-`       | `unified`       | Show the diff unified                                       |
+| `gw`      | `wrap`          | Toggle wrapping long lines                                  |
+| `gc`      | `counts`        | Toggle the line counts in the tree                          |
+| `A`       | `annotate_file` | Annotate the file                                           |
+| `y`       | `yank`          | Copy the file's annotations                                 |
+| `Y`       | `yank_all`      | Copy all annotations                                        |
+| `H`       | `hand_back`     | Hand back the feedback, or the approval without annotations |
+| `h`       | `collapse`      | Close the directory, or the file's directory                |
+| `l`       | `expand`        | Open the directory                                          |
+| `q`       | `close`         | Close                                                       |
+| `?`       | `help`          | Show the keys                                               |
+| `<C-d>`   | `scroll_down`   | Scroll the diff down                                        |
+| `<C-u>`   | `scroll_up`     | Scroll the diff up                                          |
 
 The diff pane (`diff`), in the review tab and beside the status. Beside the
 status sidebar it takes `]c`, `[c`, `s`, `u`, `<Space>`, `<CR>`, `gf`, `=`, `|`,
 `-`, `gw`, `<C-j>`, `q` and `?`; above the status drawer `<Space>`, `<CR>`, `=`, `|`, `-`, `gw`
 and `<C-j>`.
 
-| Key       | Action            | Does                                                                  |
-| --------- | ----------------- | --------------------------------------------------------------------- |
-| `]c`      | `next_hunk`       | Next change                                                           |
-| `[c`      | `prev_hunk`       | Previous change                                                       |
-| `]a`      | `next_annotation` | Next annotation                                                       |
-| `[a`      | `prev_annotation` | Previous annotation                                                   |
-| `]f`      | `next_file`       | Next file                                                             |
-| `[f`      | `prev_file`       | Previous file                                                         |
-| `s`       | `stage`           | Stage the hunk or the selected lines (normal and visual mode)         |
-| `u`       | `unstage`         | Unstage the hunk or the selected lines (normal and visual mode)       |
-| `<Space>` | `toggle_stage`    | Toggle the hunk or the selected lines (normal and visual mode)        |
-| `a`       | `annotate`        | Annotate the line or range (normal and visual mode)                   |
-| `A`       | `annotate_file`   | Annotate the file                                                     |
-| `e`       | `edit`            | Edit the annotation                                                   |
-| `d`       | `delete`          | Delete the annotation                                                 |
-| `<CR>`    | `expand`          | Expand the collapsed file or hidden context                           |
-| `gf`      | `goto_file`       | Go to the line in the file                                            |
-| `r`       | `reviewed`        | Mark reviewed and go to the next file                                 |
-| `R`       | `unreviewed`      | Remove the reviewed mark                                              |
-| `=`       | `mode`            | Toggle one file or all files                                          |
-| `\|`      | `split`           | Show the diff side by side                                            |
-| `-`       | `unified`         | Show the diff unified                                                 |
-| `gw`      | `wrap`            | Toggle wrapping long lines                                            |
-| `y`       | `yank`            | Copy the annotation or file                                           |
-| `Y`       | `yank_all`        | Copy all annotations                                                  |
-| `H`       | `hand_back`       | Copy the feedback, or the approval without annotations, in the review |
-| `<C-j>`   | `focus_drawer`    | Focus the drawer or the file tree                                     |
-| `q`       | `close`           | Close                                                                 |
-| `?`       | `help`            | Show the keys                                                         |
+| Key       | Action            | Does                                                                       |
+| --------- | ----------------- | -------------------------------------------------------------------------- |
+| `]c`      | `next_hunk`       | Next change                                                                |
+| `[c`      | `prev_hunk`       | Previous change                                                            |
+| `]a`      | `next_annotation` | Next annotation                                                            |
+| `[a`      | `prev_annotation` | Previous annotation                                                        |
+| `]f`      | `next_file`       | Next file                                                                  |
+| `[f`      | `prev_file`       | Previous file                                                              |
+| `s`       | `stage`           | Stage the hunk or the selected lines (normal and visual mode)              |
+| `u`       | `unstage`         | Unstage the hunk or the selected lines (normal and visual mode)            |
+| `<Space>` | `toggle_stage`    | Toggle the hunk or the selected lines (normal and visual mode)             |
+| `a`       | `annotate`        | Annotate the line or range (normal and visual mode)                        |
+| `A`       | `annotate_file`   | Annotate the file                                                          |
+| `e`       | `edit`            | Edit the annotation                                                        |
+| `d`       | `delete`          | Delete the annotation                                                      |
+| `<CR>`    | `expand`          | Expand the collapsed file or hidden context                                |
+| `gf`      | `goto_file`       | Go to the line in the file                                                 |
+| `r`       | `reviewed`        | Mark reviewed and go to the next file                                      |
+| `R`       | `unreviewed`      | Remove the reviewed mark                                                   |
+| `=`       | `mode`            | Toggle one file or all files                                               |
+| `\|`      | `split`           | Show the diff side by side                                                 |
+| `-`       | `unified`         | Show the diff unified                                                      |
+| `gw`      | `wrap`            | Toggle wrapping long lines                                                 |
+| `y`       | `yank`            | Copy the annotation or file                                                |
+| `Y`       | `yank_all`        | Copy all annotations                                                       |
+| `H`       | `hand_back`       | Hand back the feedback, or the approval without annotations, in the review |
+| `<C-j>`   | `focus_drawer`    | Focus the drawer or the file tree                                          |
+| `q`       | `close`           | Close                                                                      |
+| `?`       | `help`            | Show the keys                                                              |
 
 The annotation sidebar (`annotate`):
 
-| Key     | Action         | Does                                                                  |
-| ------- | -------------- | --------------------------------------------------------------------- |
-| `<CR>`  | `jump`         | Jump to the annotation                                                |
-| `y`     | `yank`         | Copy the annotation or file                                           |
-| `Y`     | `yank_all`     | Copy all annotations                                                  |
-| `H`     | `hand_back`    | Copy the feedback, or the approval without annotations, in the review |
-| `d`     | `delete`       | Delete the annotation                                                 |
-| `e`     | `edit`         | Edit the annotation                                                   |
-| `<C-j>` | `focus_drawer` | Focus the file tree, in the review                                    |
-| `q`     | `close`        | Close                                                                 |
-| `?`     | `help`         | Show the keys                                                         |
+| Key     | Action         | Does                                                                       |
+| ------- | -------------- | -------------------------------------------------------------------------- |
+| `<CR>`  | `jump`         | Jump to the annotation                                                     |
+| `y`     | `yank`         | Copy the annotation or file                                                |
+| `Y`     | `yank_all`     | Copy all annotations                                                       |
+| `H`     | `hand_back`    | Hand back the feedback, or the approval without annotations, in the review |
+| `d`     | `delete`       | Delete the annotation                                                      |
+| `e`     | `edit`         | Edit the annotation                                                        |
+| `<C-j>` | `focus_drawer` | Focus the file tree, in the review                                         |
+| `q`     | `close`        | Close                                                                      |
+| `?`     | `help`         | Show the keys                                                              |
 
 The annotation float (`annotation`):
 
@@ -770,7 +800,8 @@ The commits tab (`commits`):
 | `<C-d>` | `scroll_down` | Scroll the summary or the diff down                         |
 | `<C-u>` | `scroll_up`   | Scroll the summary or the diff up                           |
 
-The base picker (`picker`):
+The base picker and the agent picker of [Hand back in Rex](#hand-back-in-rex)
+(`picker`):
 
 | Key         | Action  | Does                  |
 | ----------- | ------- | --------------------- |
@@ -1011,55 +1042,55 @@ event, so no colorscheme needs to define them.
 - A `DiffAdd` or `DiffDelete` background that can't be told from `Normal` is
   replaced by 30 % of the sign colour over `Normal`.
 
-| Group                        | Colours                                                   | Derived from                                                                |
-| ---------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `IterStage`                  | Staged files in the drawer, `●` in the tree               | fg of `Added`, `String`                                                     |
-| `IterUnstage`                | Unstaged files in the drawer, `◐` in the tree             | fg of `Removed`, `Error`                                                    |
-| `IterUntracked`              | Untracked files                                           | fg of `DiagnosticInfo`, `Directory`, `Identifier`                           |
-| `IterConflict`               | Files with merge conflicts                                | fg of `DiagnosticError`, `ErrorMsg`, `Error`                                |
-| `IterCodeAdded`              | Letter `A` in the trees and the diff header               | fg of `Added`, `String`                                                     |
-| `IterCodeChanged`            | `M` and other letters in the trees and the diff header    | fg of `Changed`, `Identifier`                                               |
-| `IterCodeRemoved`            | Letter `D` in the trees and the diff header               | fg of `Removed`, `Error`                                                    |
-| `IterHead`                   | Branch name in the drawer and the tree                    | fg of `Identifier`, `Keyword`                                               |
-| `IterUnpushed`               | Unpushed commits and the ahead count                      | fg of `Constant`, `Number`                                                  |
-| `IterBehind`                 | Behind count                                              | fg of `Removed`, `Error`                                                    |
-| `IterReviewed`               | Reviewed marks and progress                               | fg of `Added`, `String`                                                     |
-| `IterReviewedChanged`        | Files changed since reviewed                              | fg of `DiagnosticWarn`, `WarningMsg`, `Constant`                            |
-| `IterSidebar`                | Annotation sidebar and file tree background               | link to `NormalFloat`                                                       |
-| `IterDrawer`                 | Drawer text                                               | link to `Normal`, `NormalFloat` when `Normal` has no bg                     |
-| `IterDrawerTitle`            | Drawer titles                                             | link to `Title`                                                             |
-| `IterDrawerHeader`           | Drawer header row, under its rule                         | bg of `Title` fg, blended with `Normal`                                     |
-| `IterDrawerSelected`         | Selected drawer row, the tree's cursor line               | link to `Visual`                                                            |
-| `IterDrawerKey`              | Key hints                                                 | link to `Special`                                                           |
-| `IterDrawerHint`             | Dimmed drawer and tree text, `○` in the tree              | link to `Comment`                                                           |
-| `IterDrawerCount`            | Counts in section titles, `✎n` in the tree                | link to `Special`                                                           |
-| `IterLogo`                   | The `iter.nvim` row on top of the tree and the sidebar    | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
-| `IterHandBackFeedback`       | The `H` button with annotations                           | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
-| `IterHandBackApprove`        | The `H` button without annotations                        | bg of `Added`, `String` fg; fg of `Normal` bg; bold                         |
-| `IterTreeFade1` to `4`       | Last cells of a name cut short in the tree                | fg of `IterSidebar`, blended with its bg in fading shares                   |
-| `IterDiffHeaderFade1` to `4` | Last cells of a path cut short in the diff header         | fg of `IterDiffHeader`, blended with its bg in fading shares                |
-| `IterCommitSha`              | Commit sha in the commits tab, the base list and previews | link to `Constant`                                                          |
-| `IterCommitDate`             | Commit date and time in the commit and base previews      | link to `Special`                                                           |
-| `IterCommitAuthor`           | Commit author in the commit and base previews             | link to `Identifier`                                                        |
-| `IterDiffAdd`                | Added line rows                                           | bg of `DiffAdd`, blended with `Normal`                                      |
-| `IterDiffDelete`             | Deleted line rows                                         | bg of `DiffDelete`, blended with `Normal`                                   |
-| `IterDiffAddCursor`          | Added row under the cursor, its change with ribbons       | bg of `IterDiffAdd`, 10 % towards the fg of `IterDiffAddNr`                 |
-| `IterDiffDeleteCursor`       | Deleted row under the cursor, its change with ribbons     | bg of `IterDiffDelete`, 10 % towards the fg of `IterDiffDeleteNr`           |
-| `IterDiffAddText`            | Changed words in added lines                              | bg of `DiffAdd`                                                             |
-| `IterDiffDeleteText`         | Changed words in deleted lines                            | bg of `DiffDelete`                                                          |
-| `IterDiffAddNr`              | Line number of added lines                                | fg of `diffAdded`, `Added`, `DiffAdd`; bg as `IterDiffAdd`                  |
-| `IterDiffDeleteNr`           | Line number of deleted lines                              | fg of `diffRemoved`, `Removed`, `DiffDelete`; bg as `IterDiffDelete`        |
-| `IterDiffNr`                 | Line number of context lines                              | link to `LineNr`                                                            |
-| `IterDiffHeader`             | File header rows in the diff                              | fg of `Normal`; bg of `Title` fg, blended with `Normal`; bold               |
-| `IterDiffHeaderRule`         | Rule above a file header and the drawer                   | fg of `Title`                                                               |
-| `IterDiffHunk`               | Hunk headers and stats                                    | link to `Comment`                                                           |
-| `IterDiffGap`                | Collapsed unchanged lines                                 | link to `Comment`                                                           |
-| `IterDiffFiller`             | Filler rows beside a one-sided change, without ribbons    | link to `NonText`                                                           |
-| `IterDiffAnnotation`         | Annotation text                                           | link to `NormalFloat`                                                       |
-| `IterDiffAnnotationOutdated` | Annotation whose lines changed                            | link to `Comment`                                                           |
-| `IterDiffAnnotationFocus`    | Focused annotation                                        | link to `Visual`                                                            |
-| `IterAnnotationSign`         | Annotation sign in the gutter                             | link to `Special`                                                           |
-| `IterAnnotationText`         | Annotated text: the words of a passage, else full lines   | fg of `@function`, `Function`, blended 15 % into `Normal`; else `Visual` bg |
+| Group                        | Colours                                                                             | Derived from                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `IterStage`                  | Staged files in the drawer, `●` in the tree                                         | fg of `Added`, `String`                                                     |
+| `IterUnstage`                | Unstaged files in the drawer, `◐` in the tree                                       | fg of `Removed`, `Error`                                                    |
+| `IterUntracked`              | Untracked files                                                                     | fg of `DiagnosticInfo`, `Directory`, `Identifier`                           |
+| `IterConflict`               | Files with merge conflicts                                                          | fg of `DiagnosticError`, `ErrorMsg`, `Error`                                |
+| `IterCodeAdded`              | Letter `A` in the trees and the diff header                                         | fg of `Added`, `String`                                                     |
+| `IterCodeChanged`            | `M` and other letters in the trees and the diff header                              | fg of `Changed`, `Identifier`                                               |
+| `IterCodeRemoved`            | Letter `D` in the trees and the diff header                                         | fg of `Removed`, `Error`                                                    |
+| `IterHead`                   | Branch name in the drawer and the tree                                              | fg of `Identifier`, `Keyword`                                               |
+| `IterUnpushed`               | Unpushed commits and the ahead count                                                | fg of `Constant`, `Number`                                                  |
+| `IterBehind`                 | Behind count                                                                        | fg of `Removed`, `Error`                                                    |
+| `IterReviewed`               | Reviewed marks and progress                                                         | fg of `Added`, `String`                                                     |
+| `IterReviewedChanged`        | Files changed since reviewed                                                        | fg of `DiagnosticWarn`, `WarningMsg`, `Constant`                            |
+| `IterSidebar`                | Annotation sidebar and file tree background                                         | link to `NormalFloat`                                                       |
+| `IterDrawer`                 | Drawer text                                                                         | link to `Normal`, `NormalFloat` when `Normal` has no bg                     |
+| `IterDrawerTitle`            | Drawer titles                                                                       | link to `Title`                                                             |
+| `IterDrawerHeader`           | Drawer header row, under its rule                                                   | bg of `Title` fg, blended with `Normal`                                     |
+| `IterDrawerSelected`         | Selected drawer row, the tree's cursor line                                         | link to `Visual`                                                            |
+| `IterDrawerKey`              | Key hints, also in the agent picker                                                 | link to `Special`                                                           |
+| `IterDrawerHint`             | Dimmed drawer and tree text, `○` in the tree, the agent picker's folders and places | link to `Comment`                                                           |
+| `IterDrawerCount`            | Counts in section titles, `✎n` in the tree                                          | link to `Special`                                                           |
+| `IterLogo`                   | The `iter.nvim` row on top of the tree and the sidebar                              | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
+| `IterHandBackFeedback`       | The `H` button with annotations: `Copy feedback`, or `Feedback` in Rex              | bg of `DiagnosticWarn`, `WarningMsg` fg; fg of `Normal` bg; bold            |
+| `IterHandBackApprove`        | The `H` button without annotations: `Copy approval`, or `Approve` in Rex            | bg of `Added`, `String` fg; fg of `Normal` bg; bold                         |
+| `IterTreeFade1` to `4`       | Last cells of a name cut short in the tree                                          | fg of `IterSidebar`, blended with its bg in fading shares                   |
+| `IterDiffHeaderFade1` to `4` | Last cells of a path cut short in the diff header                                   | fg of `IterDiffHeader`, blended with its bg in fading shares                |
+| `IterCommitSha`              | Commit sha in the commits tab, the base list and previews                           | link to `Constant`                                                          |
+| `IterCommitDate`             | Commit date and time in the commit and base previews                                | link to `Special`                                                           |
+| `IterCommitAuthor`           | Commit author in the commit and base previews                                       | link to `Identifier`                                                        |
+| `IterDiffAdd`                | Added line rows                                                                     | bg of `DiffAdd`, blended with `Normal`                                      |
+| `IterDiffDelete`             | Deleted line rows                                                                   | bg of `DiffDelete`, blended with `Normal`                                   |
+| `IterDiffAddCursor`          | Added row under the cursor, its change with ribbons                                 | bg of `IterDiffAdd`, 10 % towards the fg of `IterDiffAddNr`                 |
+| `IterDiffDeleteCursor`       | Deleted row under the cursor, its change with ribbons                               | bg of `IterDiffDelete`, 10 % towards the fg of `IterDiffDeleteNr`           |
+| `IterDiffAddText`            | Changed words in added lines                                                        | bg of `DiffAdd`                                                             |
+| `IterDiffDeleteText`         | Changed words in deleted lines                                                      | bg of `DiffDelete`                                                          |
+| `IterDiffAddNr`              | Line number of added lines                                                          | fg of `diffAdded`, `Added`, `DiffAdd`; bg as `IterDiffAdd`                  |
+| `IterDiffDeleteNr`           | Line number of deleted lines                                                        | fg of `diffRemoved`, `Removed`, `DiffDelete`; bg as `IterDiffDelete`        |
+| `IterDiffNr`                 | Line number of context lines                                                        | link to `LineNr`                                                            |
+| `IterDiffHeader`             | File header rows in the diff                                                        | fg of `Normal`; bg of `Title` fg, blended with `Normal`; bold               |
+| `IterDiffHeaderRule`         | Rule above a file header and the drawer                                             | fg of `Title`                                                               |
+| `IterDiffHunk`               | Hunk headers and stats                                                              | link to `Comment`                                                           |
+| `IterDiffGap`                | Collapsed unchanged lines                                                           | link to `Comment`                                                           |
+| `IterDiffFiller`             | Filler rows beside a one-sided change, without ribbons                              | link to `NonText`                                                           |
+| `IterDiffAnnotation`         | Annotation text                                                                     | link to `NormalFloat`                                                       |
+| `IterDiffAnnotationOutdated` | Annotation whose lines changed                                                      | link to `Comment`                                                           |
+| `IterDiffAnnotationFocus`    | Focused annotation                                                                  | link to `Visual`                                                            |
+| `IterAnnotationSign`         | Annotation sign in the gutter                                                       | link to `Special`                                                           |
+| `IterAnnotationText`         | Annotated text: the words of a passage, else full lines                             | fg of `@function`, `Function`, blended 15 % into `Normal`; else `Visual` bg |
 
 The ribbons take their colours from these groups: bands from the bg of
 `IterDiffAdd` and `IterDiffDelete`, the change under the cursor from the bg of

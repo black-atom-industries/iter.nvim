@@ -1,5 +1,6 @@
 local helpers = dofile('tests/helpers.lua')
 local H = dofile('tests/helpers_review.lua')
+local X = dofile('tests/helpers_rex.lua')
 
 local new_set = MiniTest.new_set
 local eq = MiniTest.expect.equality
@@ -194,6 +195,93 @@ T['button']['in a narrow tab the logo and the button show once, on the tree'] = 
         logo_and_button(count, 'Copy feedback (2)', 'IterHandBackFeedback')
     )
     eq(side, {})
+end
+
+T['button in Rex'] = new_set()
+
+T['button in Rex']['offers to send the feedback'] = function()
+    start(170)
+    X.install(child, X.world(repo))
+    seed()
+    open_review()
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    local tree, count = bands(R .. '.tree.buf')
+    local side, side_count = bands(S .. '.buf')
+
+    eq(tree, logo_and_button(count, 'Feedback (2)', 'IterHandBackFeedback'))
+    eq(
+        side,
+        logo_and_button(side_count, 'Feedback (2)', 'IterHandBackFeedback')
+    )
+    helpers.expect_screenshot(child, 'hand-back-rex-feedback')
+end
+
+T['button in Rex']['offers to approve, counting the files left'] = function()
+    start(100)
+    X.install(child, X.world(repo))
+    open_review()
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(
+        tree,
+        logo_and_button(count, 'Approve (1 unreviewed)', 'IterHandBackApprove')
+    )
+
+    child.lua(R .. [[:mark_reviewed('a.txt')]])
+    tree, count = bands(R .. '.tree.buf')
+
+    eq(tree, logo_and_button(count, 'Approve', 'IterHandBackApprove'))
+end
+
+T['button in Rex']['counts the files left as left where unreviewed does not fit'] = function()
+    local files = {}
+
+    for i = 1, 12 do
+        files[string.format('f%02d.txt', i)] = { 'old' }
+    end
+
+    repo = helpers.create_repo(files)
+
+    for path in pairs(files) do
+        helpers.write_file(vim.fs.joinpath(repo, path), { 'new' })
+    end
+
+    helpers.start_child(child, repo, { lines = 26, columns = 100 })
+    helpers.hide_tree_counts(child)
+    child.lua([[require('iter').setup({ review = { tree_width = 26 } })]])
+    X.install(child, X.world(repo))
+    open_review()
+
+    local tree, count = bands(R .. '.tree.buf')
+
+    eq(tree, logo_and_button(count, 'Approve (12 left)', 'IterHandBackApprove'))
+    helpers.expect_screenshot(child, 'hand-back-rex-approve')
+end
+
+T['button in Rex']['follows reviewed marks in the annotations window'] = function()
+    start(170)
+    helpers.write_file(vim.fs.joinpath(repo, 'b.txt'), { 'b new' })
+    X.install(child, X.world(repo))
+    open_review()
+    child.lua([[require('iter').annotations()]])
+    helpers.wait_until(child, S .. [[ ~= nil]])
+
+    local side, count = bands(S .. '.buf')
+
+    eq(
+        side,
+        logo_and_button(count, 'Approve (2 unreviewed)', 'IterHandBackApprove')
+    )
+
+    child.lua(R .. [[:mark_reviewed('a.txt')]])
+    side, count = bands(S .. '.buf')
+
+    eq(
+        side,
+        logo_and_button(count, 'Approve (1 unreviewed)', 'IterHandBackApprove')
+    )
 end
 
 return T

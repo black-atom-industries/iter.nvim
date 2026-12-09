@@ -1035,28 +1035,56 @@ end
 ---@class IterHandBackState what the review would hand back
 ---@field count integer annotations, handed back as feedback
 ---@field unreviewed integer files not marked reviewed
+---@field rex? boolean `H` sends into an agent's pane in Rex; else it copies
 
---- The label of the hand back button, what `H` does, and its group.
+-- The cells left of a label on the button's row.
+local BUTTON_KEY = ' H  '
+
+--- The label of the hand back button, what `H` does, and its group. In
+--- Rex an approval with files left counts them as `(2 unreviewed)`, or as
+--- `(12 left)` when that doesn't fit in `width` cells with the key.
 ---@param state IterHandBackState
+---@param width? integer the button's width; the long form when omitted
 ---@return string label
 ---@return string group
-function M.hand_back_label(state)
+function M.hand_back_label(state, width)
+    local approve = 'IterHandBackApprove'
+
     if state.count > 0 then
-        return string.format('Copy feedback (%d)', state.count),
+        return string.format(
+            state.rex and 'Feedback (%d)' or 'Copy feedback (%d)',
+            state.count
+        ),
             'IterHandBackFeedback'
     end
 
-    return 'Copy approval', 'IterHandBackApprove'
+    if not state.rex then
+        return 'Copy approval', approve
+    end
+
+    if state.unreviewed == 0 then
+        return 'Approve', approve
+    end
+
+    local long = string.format('Approve (%d unreviewed)', state.unreviewed)
+
+    if width == nil or #BUTTON_KEY + #long <= width then
+        return long, approve
+    end
+
+    return string.format('Approve (%d left)', state.unreviewed), approve
 end
 
 --- The hand back button: its label between two empty rows, all three in
---- its colour across the window. The label is never cut.
+--- its colour across the window. The label is never cut, down to 26
+--- columns.
 ---@param state IterHandBackState
+---@param width? integer the button's width
 ---@return IterRenderLine[]
-function M.hand_back_button(state)
-    local label, group = M.hand_back_label(state)
+function M.hand_back_button(state, width)
+    local label, group = M.hand_back_label(state, width)
     local lines =
-        { render.line(''), render.line(' H  ' .. label), render.line('') }
+        { render.line(''), render.line(BUTTON_KEY .. label), render.line('') }
 
     for _, line in ipairs(lines) do
         line.line_hl_group = group

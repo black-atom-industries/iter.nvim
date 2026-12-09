@@ -1704,7 +1704,7 @@ T['hunks']['? in the diff pane lists its keys'] = function()
                 ' gw       Toggle wrapping long lines',
                 ' y        Copy the annotation or file',
                 ' Y        Copy all annotations',
-                ' H        Copy the feedback, or the approval without annotations',
+                ' H        Hand back the feedback, or the approval without annotations',
                 ' <C-j>    Focus the drawer or the file tree',
                 ' q        Close',
                 ' ?        Show the keys',
