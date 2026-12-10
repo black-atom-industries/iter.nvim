@@ -1,7 +1,8 @@
-# Ribbons: visual contract
+# Ribbons and images: visual contract
 
-Rules of the split layout's ribbons that screenshots can't check, because a test's
-child Neovim shows no images. The designs are the "Split ribbons" page of the
+Rules of the split layout's ribbons and of image previews that screenshots can't
+check, because a test's child Neovim shows no images. The ribbon designs are the
+"Split ribbons" page of the
 [iter.nvim canvas](https://claude.ai/artifact/N3QkZ8nf9AuZvRTnR3geRQ): R2 in G2's
 5-column gutter. `tests/test_ribbons.lua` and
 `tests/test_ui_ribbons.lua` check what can be checked in memory. Check the rest by eye
@@ -54,3 +55,29 @@ in a Ghostty-based and a Kitty-based terminal.
 - Every edge between rows, rail and band sits on a cell's edge, so they meet in any font.
   iter draws no terminal underlines here, since each font places them differently.
 - The row under the cursor stands out through its line number and the cursor.
+
+## Images
+
+A changed image file shows its image in the diff where the ribbons show. The designs
+are the image boards of the [iter.nvim canvas](https://claude.ai/artifact/N3QkZ8nf9AuZvRTnR3geRQ).
+`tests/test_ui_images.lua` checks the rows, the overlays and the escape sequences.
+Check the rest by eye, with the fixtures in `tests/fixtures/images/`.
+
+- The image starts at the left edge of its side's text, right of the rail.
+- It keeps its aspect: the image of a square file is square on screen.
+- It is never larger than the file's own pixels, except that an image smaller
+  than a cell fills one cell. It shrinks to its side's width and to the window's
+  height, less the header and the label rows.
+- In the split layout the old image sits left and the new one right. Both start
+  after a blank row under the header, the row of the unified layout's label.
+- In the unified layout the `old` label carries the deleted rows' tint, the `new`
+  label the added rows'.
+- Transparent pixels show the window's background.
+- It scrolls with the buffer, and a window, float or the window's edge clips it
+  like text.
+- It follows a resize of its window, and a font size change at the next show.
+- A PNG file the terminal can't decode shows its rows empty, without a warning,
+  and ribbons stay on.
+- A JPEG, WebP or GIF file shows its header alone until its conversion ends,
+  then its image, the first frame of a GIF. An SVG file keeps its text diff, or
+  shows `binary` where git diffs it as binary.

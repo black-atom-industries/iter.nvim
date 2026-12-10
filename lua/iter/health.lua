@@ -49,10 +49,27 @@ local function check_rex()
     end
 end
 
+local function check_converter()
+    local converter = require('iter.graphics.convert').converter()
+
+    if converter ~= nil then
+        vim.health.info(
+            'Image previews convert JPEG, WebP and GIF files through `'
+                .. converter
+                .. '`'
+        )
+    else
+        vim.health.info(
+            'No `magick` or `sips` found; image previews show PNG files only'
+        )
+    end
+end
+
 M.check = function()
     vim.health.start('iter.nvim report')
     check_nvim_version()
     check_git()
+    check_converter()
     vim.health.start('Rex')
     check_rex()
 end

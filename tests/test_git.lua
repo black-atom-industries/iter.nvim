@@ -495,7 +495,211 @@ T['ignore()']['escapes glob characters so only the path matches'] = function()
     eq(entry('a1.txt') ~= nil, true)
 end
 
+T['file_bytes()'] = new_set()
+
+---@param path string
+---@param bytes string
+local function write_bytes(path, bytes)
+    local fd = assert(io.open(vim.fs.joinpath(repo, path), 'wb'))
+
+    fd:write(bytes)
+    fd:close()
+end
+
+local V1, V2, V3 = 'one\0\r\n\255', 'two\0\r\n\254', 'three\0'
+
+--- `img.bin` committed as V1, staged as V2, in the worktree as V3.
+local function three_versions()
+    write_bytes('img.bin', V1)
+    helpers.git(repo, { 'add', 'img.bin' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'img' })
+    write_bytes('img.bin', V2)
+    helpers.git(repo, { 'add', 'img.bin' })
+    write_bytes('img.bin', V3)
+end
+
+T['file_bytes()']['reads both sides of an unstaged and a staged change'] = function()
+    three_versions()
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'img.bin', side = 'unstaged', code = 'M' }
+        ),
+        { old = V2, new = V3 }
+    )
+    eq(
+        git.file_bytes(repo, { path = 'img.bin', side = 'staged', code = 'M' }),
+        { old = V1, new = V2 }
+    )
+end
+
+T['file_bytes()']['reads a base and a commit range'] = function()
+    three_versions()
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'two' })
+
+    local first = vim.trim(helpers.git(repo, { 'rev-parse', 'HEAD~1' }))
+    local second = vim.trim(helpers.git(repo, { 'rev-parse', 'HEAD' }))
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'img.bin', side = 'base', base = first, code = 'M' }
+        ),
+        { old = V1, new = V3 }
+    )
+    eq(
+        git.file_bytes(repo, {
+            path = 'img.bin',
+            side = 'commit',
+            base = first,
+            head = second,
+            code = 'M',
+        }),
+        { old = V1, new = V2 }
+    )
+end
+
+T['file_bytes()']['has no old side for a new file, no new side for a deleted one'] = function()
+    write_bytes('new.bin', V1)
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'new.bin', side = 'unstaged', code = '?' }
+        ),
+        { new = V1 }
+    )
+
+    vim.fn.delete(vim.fs.joinpath(repo, 'tracked.txt'))
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'tracked.txt', side = 'unstaged', code = 'D' }
+        ),
+        { old = 'one\n' }
+    )
+end
+
+T['file_bytes()']['leaves out a side larger than max'] = function()
+    three_versions()
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'img.bin', side = 'unstaged', code = 'M' },
+            { max = #V3 }
+        ),
+        { new = V3 }
+    )
+end
+
+T['file_bytes()']['never reads a blob larger than max'] = function()
+    three_versions()
+
+    local run = git.run
+    local reads = {}
+    ---@diagnostic disable-next-line: duplicate-set-field
+    git.run = function(args, opts)
+        table.insert(reads, args[2])
+        return run(args, opts)
+    end
+
+    local ok, bytes = pcall(
+        git.file_bytes,
+        repo,
+        { path = 'img.bin', side = 'staged', code = 'M' },
+        { max = #V1 - 1 }
+    )
+    git.run = run
+
+    eq(ok, true)
+    eq(bytes, {})
+    eq(reads, { '-s', '-s' })
+end
+
+T['file_bytes()']['reads only the sides asked for'] = function()
+    three_versions()
+
+    local change = { path = 'img.bin', side = 'unstaged', code = 'M' }
+
+    eq(git.file_bytes(repo, change, { old = false }), { new = V3 })
+    eq(git.file_bytes(repo, change, { new = false }), { old = V2 })
+end
+
+T['file_bytes()']['leaves out a side whose start accept refuses'] = function()
+    three_versions()
+
+    local heads = {}
+
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'img.bin', side = 'unstaged', code = 'M' },
+            {
+                accept = function(head)
+                    table.insert(heads, head)
+                    return vim.startswith(head, 'two')
+                end,
+            }
+        ),
+        { old = V2 }
+    )
+    eq(heads, { V2, V3 })
+end
+
+T['file_bytes()']['gives accept the first HEAD_BYTES bytes'] = function()
+    local long = string.rep('a', git.HEAD_BYTES) .. 'rest'
+    local seen
+
+    write_bytes('long.bin', long)
+    eq(
+        git.file_bytes(
+            repo,
+            { path = 'long.bin', side = 'unstaged', code = '?' },
+            {
+                accept = function(head)
+                    seen = head
+                    return true
+                end,
+            }
+        ),
+        { new = long }
+    )
+    eq(seen, string.rep('a', git.HEAD_BYTES))
+end
+
+T['file_bytes()']['reads the old side of a rename at its old path'] = function()
+    helpers.git(repo, { 'mv', 'tracked.txt', 'moved.txt' })
+
+    eq(
+        git.file_bytes(repo, {
+            path = 'moved.txt',
+            orig_path = 'tracked.txt',
+            side = 'staged',
+            code = 'R',
+        }),
+        { old = 'one\n', new = 'one\n' }
+    )
+end
+
 T['file_diff()'] = new_set()
+
+T['file_diff()']['a binary source reads its bytes on demand'] = function()
+    three_versions()
+
+    local source = assert(
+        git.file_diff(
+            repo,
+            { path = 'img.bin', side = 'unstaged', code = 'M' },
+            {}
+        )
+    )
+
+    eq(source.binary, true)
+    eq(source.read_bytes(), { old = V2, new = V3 })
+end
 
 ---@param args string[]
 ---@return string[] hunk headers

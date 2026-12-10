@@ -66,13 +66,6 @@ end
 local Canvas = {}
 Canvas.__index = Canvas
 
-local next_id = graphics.FIRST_ID
-
--- Ids of closed canvases. Each id has a highlight group, which Neovim never
--- forgets, so ids go round instead of growing.
----@type integer[]
-local free_ids = {}
-
 ---@param opts { anchor: integer, col: integer, cols: integer }
 ---@return IterCanvas
 function Canvas.new(opts)
@@ -80,12 +73,7 @@ function Canvas.new(opts)
     vim.validate('opts.col', opts.col, 'number')
     vim.validate('opts.cols', opts.cols, 'number')
 
-    local id = table.remove(free_ids)
-
-    if id == nil then
-        id = next_id
-        next_id = next_id + 1
-    end
+    local id = graphics.take_id()
 
     local self = setmetatable({
         id = id,
@@ -243,7 +231,7 @@ function Canvas:close()
         graphics.send(protocol.delete(self.id))
     end
 
-    table.insert(free_ids, self.id)
+    graphics.release_id(self.id)
 end
 
 return Canvas

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stands in for macOS sips in every test run: it logs its arguments to
+# $ITER_TEST_HOME/converter.log and writes tests/fixtures/images/sample.png
+# to the `--out` target. It fails when ITER_TEST_CONVERT_FAIL names it, and
+# hangs when ITER_TEST_CONVERT_HANG does.
+echo "sips $*" >> "$ITER_TEST_HOME/converter.log"
+case " $ITER_TEST_CONVERT_FAIL " in *" sips "*) exit 1 ;; esac
+case " $ITER_TEST_CONVERT_HANG " in *" sips "*) sleep 10 ;; esac
+while test $# -gt 0; do
+    test "$1" = --out && target=$2
+    shift
+done
+cp "$(dirname "$0")/../fixtures/images/sample.png" "$target"

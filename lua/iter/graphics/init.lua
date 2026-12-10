@@ -20,6 +20,32 @@ local QUERY_ID = 0x1A0000
 --- Image ids start here, so a reply can be told as iter's.
 M.FIRST_ID = QUERY_ID + 1
 
+local next_id = M.FIRST_ID
+
+-- Ids given back. Each id has a highlight group, which Neovim never forgets,
+-- so ids go round instead of growing.
+---@type integer[]
+local free_ids = {}
+
+--- An image id no one else holds until `release_id`.
+---@return integer
+function M.take_id()
+    local id = table.remove(free_ids)
+
+    if id == nil then
+        id = next_id
+        next_id = next_id + 1
+    end
+
+    return id
+end
+
+--- Give `id` back for the next `take_id`.
+---@param id integer
+function M.release_id(id)
+    table.insert(free_ids, id)
+end
+
 -- How long a stray attributes answer waits for the graphics reply, since
 -- Neovim sends the same request at startup.
 local GRACE_MS = 60
@@ -234,6 +260,32 @@ function M.cell_size()
     end
 
     return FALLBACK_CELL
+end
+
+--- The cells an image of `size` pixels takes: its own size in whole cells,
+--- shrunk with its aspect kept to fit `room`, never scaled up, at least one
+--- cell, and no more than a placeholder can address.
+---@param size { width: integer, height: integer }
+---@param room { cols: integer, rows: integer }
+---@param cell { w: integer, h: integer }
+---@return { cols: integer, rows: integer }
+function M.fit(size, room, cell)
+    local cols = math.max(1, math.min(room.cols, protocol.MAX_CELLS))
+    local rows = math.max(1, math.min(room.rows, protocol.MAX_CELLS))
+    local scale =
+        math.min(1, cols * cell.w / size.width, rows * cell.h / size.height)
+
+    -- The epsilon keeps a size scaled to the room's edge from rounding below it.
+    return {
+        cols = math.max(
+            1,
+            math.min(cols, math.floor(size.width * scale / cell.w + 1e-9))
+        ),
+        rows = math.max(
+            1,
+            math.min(rows, math.floor(size.height * scale / cell.h + 1e-9))
+        ),
+    }
 end
 
 -- Linear sRGB to linear Display P3, both D65.

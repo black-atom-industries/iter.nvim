@@ -327,6 +327,30 @@ local function command(control, payload)
     return '\27_G' .. control .. ';' .. payload .. '\27\\'
 end
 
+--- `data` in base64 as commands of at most `CHUNK` bytes, the first with the
+--- control keys `head`, the others with `rest` when given.
+---@param head string
+---@param data string
+---@param rest? string
+---@return string
+local function chunked(head, data, rest)
+    local payload = vim.base64.encode(data)
+    local parts = {}
+    local first = true
+    local keys = rest and (rest .. ',') or ''
+
+    for pos = 1, math.max(#payload, 1), CHUNK do
+        local more = pos + CHUNK <= #payload and 1 or 0
+        local control = first and (head .. ',m=' .. more)
+            or (keys .. 'm=' .. more)
+
+        parts[#parts + 1] = command(control, payload:sub(pos, pos + CHUNK - 1))
+        first = false
+    end
+
+    return table.concat(parts)
+end
+
 ---@param cp integer
 ---@return string
 local function char(cp)
@@ -383,19 +407,50 @@ function M.transmit(image)
         image.cols,
         image.rows
     )
-    local payload = vim.base64.encode(image.data)
-    local parts = {}
-    local first = true
 
-    for pos = 1, math.max(#payload, 1), CHUNK do
-        local more = pos + CHUNK <= #payload and 1 or 0
-        local control = first and (head .. ',m=' .. more) or ('m=' .. more)
+    return chunked(head, image.data)
+end
 
-        parts[#parts + 1] = command(control, payload:sub(pos, pos + CHUNK - 1))
-        first = false
-    end
+---@class IterGraphicsPng
+---@field id integer
+---@field cols integer cells the placement spans
+---@field rows integer
+---@field data string the bytes of a PNG file
 
-    return table.concat(parts)
+--- Send a PNG file as it is and make it the virtual placement its
+--- placeholders show, scaled into its cells with its aspect kept. It replaces
+--- the image of that id. Every chunk asks for no answer, since a terminal may
+--- take the last chunk's: a file it can't decode leaves its cells empty and
+--- images on.
+---@param image IterGraphicsPng
+---@return string
+function M.transmit_png(image)
+    local head = string.format(
+        'a=T,U=1,f=100,t=d,i=%d,c=%d,r=%d,q=2',
+        image.id,
+        image.cols,
+        image.rows
+    )
+
+    return chunked(head, image.data, 'q=2')
+end
+
+--- Give an image the terminal holds new cells: its placements go, its data
+--- stays, and one virtual placement of `cols` by `rows` takes their place. A
+--- placement without an id never replaces another, so it would join them.
+---@param image { id: integer, cols: integer, rows: integer }
+---@return string
+function M.replace(image)
+    return command(string.format('a=d,d=i,i=%d,q=2', image.id), '')
+        .. command(
+            string.format(
+                'a=p,U=1,i=%d,c=%d,r=%d,q=2',
+                image.id,
+                image.cols,
+                image.rows
+            ),
+            ''
+        )
 end
 
 --- Ask whether the terminal takes images: a 1x1 image it checks and drops.

@@ -244,6 +244,79 @@ T['build()']['binary file has a header and no blobs'] = function()
     eq(file.old_lines, nil)
     eq(file.new_lines, nil)
     eq(file.stat, { add = 0, del = 0 })
+    eq(file.read_bytes(), { new = '\0\1\2binary\0' })
+end
+
+T['fit_images()'] = new_set()
+
+--- A binary file of `code` with only its header row.
+---@param code string
+---@return IterFileDiff
+local function binary(code)
+    return model.build(
+        { path = 'a.png', side = 'unstaged', code = code },
+        { raw = {}, binary = true }
+    )
+end
+
+--- Rows as `kind side cell`, the label row's cell as its text.
+---@param file IterFileDiff
+---@return string[]
+local function image_rows(file)
+    return vim.tbl_map(function(row)
+        return table.concat({
+            row.kind,
+            row.side or '',
+            tostring(row.cell or row.text),
+        }, ' ')
+    end, file.rows)
+end
+
+T['fit_images()']['gives each side a label row and a row per cell'] = function()
+    local file = binary('M')
+
+    eq(
+        model.fit_images(file, {
+            old = { cols = 4, rows = 2 },
+            new = { cols = 6, rows = 3 },
+        }),
+        true
+    )
+    eq(image_rows(file), {
+        'header  a.png',
+        'image old old',
+        'image old 1',
+        'image old 2',
+        'image new new',
+        'image new 1',
+        'image new 2',
+        'image new 3',
+    })
+    eq(file.image_cells.new, { cols = 6, rows = 3 })
+end
+
+T['fit_images()']['an added file has its new side only'] = function()
+    local file = binary('?')
+
+    model.fit_images(file, { new = { cols = 2, rows = 1 } })
+
+    eq(image_rows(file), {
+        'header  a.png',
+        'image new new',
+        'image new 1',
+    })
+end
+
+T['fit_images()']['the same cells change nothing, none leave the header'] = function()
+    local file = binary('D')
+    local cells = { old = { cols = 2, rows = 1 } }
+
+    model.fit_images(file, cells)
+
+    eq(model.fit_images(file, vim.deepcopy(cells)), false)
+    eq(model.fit_images(file, nil), true)
+    eq(image_rows(file), { 'header  a.png' })
+    eq(model.fit_images(file, nil), false)
 end
 
 T['build()']['blobs that differ from the diff give hunk-only rows'] = function()

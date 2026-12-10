@@ -82,6 +82,15 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   attributes sentinel, never a terminal's name; off in tmux, without a terminal UI or true colour) and the cell size,
   `protocol` the escape sequences, `surface` pixels in memory, `canvas` a float showing them. The answer can change
   after a split opened, also when a terminal rejects an image late; every split view then shows its document again.
+- A binary file whose version is an image shows it, where the probe answers, as image rows (`kind = 'image'`,
+  `tests/test_ui_images.lua`): per side a label row and one row per cell row of the image, which
+  `model.fit_images` sets from the cells the view has room for (`graphics.fit`: its own size, shrunk to the side's
+  text width and the window's height, aspect kept). The view fits them on every show and again when a resize changes
+  the cells. The split pairs the old side's rows with the new side's and blanks the labels. `iter.diff.images` reads
+  the bytes once per file through `git.file_bytes`, gets a PNG file for every other format from
+  `iter.graphics.convert`, sends each image as PNG (`protocol.transmit_png`, an id from `graphics.take_id`) and
+  overlays its placeholders on the image rows, so it scrolls and clips with the buffer. Without images the file is its
+  header row alone.
 - A patch of selected lines (`patch.lines`) writes each change group in pair order, the split layout's: a deleted
   line next to the added line it pairs with, so a staged or unstaged line goes next to its partner, which stays unless the selection takes it too.
 - A document of several files decorates per viewport: syntax, word emphasis and annotation `virt_lines` for the lines
@@ -101,7 +110,8 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - A conflicted file (code `U`) is a section of its header row alone, which says `conflicted`; iter reads no combined
   diffs.
 - The renderer is pure Lua, and a binary dependency comes in only after Nik decides for it
-  ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md)).
+  ([ADR 4](adr/0004-iter-renders-diffs-from-gits-hunks.md)). The image converters `magick` and `sips` are optional
+  and run in the background ([ADR 14](adr/0014-image-preview-converts-through-magick-or-sips.md)).
 - `Iter*` highlight groups derive from the colorscheme on every `ColorScheme` event.
 - Annotations are `virt_lines` extmarks: line and range annotations under their last row, deleted-line annotations on
   the del row, file annotations on the header row.

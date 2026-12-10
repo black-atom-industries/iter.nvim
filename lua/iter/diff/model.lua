@@ -16,7 +16,7 @@ local parser = require('iter.diff.parser')
 ---@field count integer
 
 ---@class IterDiffRow
----@field kind 'header'|'hunk'|'context'|'del'|'add'|'gap'
+---@field kind 'header'|'hunk'|'context'|'del'|'add'|'gap'|'image'
 ---@field text string plain code, no +/- prefix
 ---@field old? integer
 ---@field new? integer
@@ -24,6 +24,30 @@ local parser = require('iter.diff.parser')
 ---@field pair? integer row of the paired del/add
 ---@field words? integer[][] byte ranges { start, end }
 ---@field gap? IterDiffGap
+---@field side? 'old'|'new' image rows: the version the image shows
+---@field cell? integer image rows: the row of the image's cells, nil on its label row
+
+---@class IterImageCells
+---@field cols integer
+---@field rows integer
+
+---@class IterDiffImage
+---@field data string PNG bytes
+---@field width integer pixels
+---@field height integer pixels
+
+---@class IterImageSides
+---@field old? IterDiffImage
+---@field new? IterDiffImage
+
+---@class IterImageSource
+---@field data string the version's bytes
+---@field format 'png'|'jpeg'|'gif'|'webp'
+---@field key? string its key in the converter's cache, for every format but PNG
+
+---@class IterImageCellSides
+---@field old? IterImageCells
+---@field new? IterImageCells
 
 ---@class IterFileDiff
 ---@field path string
@@ -40,6 +64,10 @@ local parser = require('iter.diff.parser')
 ---@field binary boolean
 ---@field stat { add: integer, del: integer }
 ---@field mode? { old: string, new: string } file mode change
+---@field read_bytes? fun(opts?: IterFileBytesOptions): IterFileBytes binary files: both versions byte for byte
+---@field images? IterImageSides|false binary files once read: the versions that are images, false for none
+---@field image_sources? table<'old'|'new', IterImageSource> binary files once read: the versions whose image is still to come, as they convert
+---@field image_cells? IterImageCellSides the cells each image row set shows, see `fit_images`
 
 local M = {}
 
@@ -197,6 +225,7 @@ function M.build(change, source)
         binary = source.binary,
         stat = { add = 0, del = 0 },
         mode = mode_change(source.raw),
+        read_bytes = source.read_bytes,
     }
 
     if source.binary then
@@ -308,6 +337,40 @@ function M.expand(file, index, step)
     end
 
     return count
+end
+
+--- Give binary `file` the image rows of `cells` after its header: per side,
+--- old first, a label row and a row per cell row of its image. Nil cells
+--- leave the header alone.
+---@param file IterFileDiff
+---@param cells? IterImageCellSides
+---@return boolean changed
+function M.fit_images(file, cells)
+    if vim.deep_equal(file.image_cells, cells) then
+        return false
+    end
+
+    local rows = { file.rows[1] }
+
+    for _, side in ipairs({ 'old', 'new' }) do
+        local fit = cells and cells[side]
+
+        if fit ~= nil then
+            table.insert(rows, { kind = 'image', side = side, text = side })
+
+            for cell = 1, fit.rows do
+                table.insert(
+                    rows,
+                    { kind = 'image', side = side, cell = cell, text = '' }
+                )
+            end
+        end
+    end
+
+    file.rows = rows
+    file.image_cells = cells
+
+    return true
 end
 
 --- The new line number that old line `old_line` of `file` lands on. A deleted

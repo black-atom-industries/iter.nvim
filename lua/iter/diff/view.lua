@@ -1,5 +1,7 @@
 local Gutter = require('iter.diff.gutter')
+local Images = require('iter.diff.images')
 local anchor = require('iter.annotations.anchor')
+local convert = require('iter.graphics.convert')
 local document = require('iter.diff.document')
 local graphics = require('iter.graphics')
 local highlight = require('iter.highlight')
@@ -48,6 +50,7 @@ local words = require('iter.diff.words')
 ---@field wrap boolean long lines wrap in the unified layout
 ---@field old? IterDiffPane the old side, in the split layout
 ---@field gutter? IterDiffGutter the ribbons, in the split layout of a terminal that shows them
+---@field images IterDiffImages the images of the binary files, in a terminal that shows them
 ---@field name? string buffer name, see `set_name`
 ---@field files IterFileDiff[] the files of the document, in order
 ---@field saved_winopts? table<string, any> restored when the view leaves a user window
@@ -92,8 +95,7 @@ local WORD_PRIORITY = vim.hl.priorities.treesitter + 50
 
 local WORD_HL = { add = 'IterDiffAddText', del = 'IterDiffDeleteText' }
 
--- A filler row faces a change on the other side of the split layout.
-local CHANGE_KINDS = { add = true, del = true, filler = true }
+local CHANGE_KINDS = { add = true, del = true }
 
 -- The blank cells of the new side's rail that the gutter's canvas covers.
 local GUTTER_CELLS = string.rep(' ', ribbons.EXTRA)
@@ -261,6 +263,7 @@ function View.new(opts)
         marks = {},
         marks_drawn = {},
         new_follows = false,
+        images = Images.new(),
         on_cursor = opts.on_cursor,
         on_layout = opts.on_layout,
         on_pane_replaced = opts.on_pane_replaced,
@@ -296,6 +299,7 @@ function View.new(opts)
         buffer = self.buf,
         callback = function(args)
             views[args.buf] = nil
+            self.images:close()
             pcall(vim.api.nvim_del_augroup_by_id, self.group)
         end,
     })
@@ -324,6 +328,8 @@ function View.new(opts)
     vim.api.nvim_create_autocmd({ 'WinResized', 'VimResized', 'ColorScheme' }, {
         group = self.group,
         callback = function()
+            self:refit_images()
+            self.images:apply_highlights()
             self:draw_gutter()
         end,
     })
@@ -1068,6 +1074,14 @@ function View:decorate(pane, row, lnum, expand_lhs)
         }
     elseif row.kind == 'hunk' then
         mark = { line_hl_group = ROW_HL.hunk }
+    elseif row.kind == 'image' and row.cell == nil and pane.side == nil then
+        local old = row.side == 'old'
+
+        mark = {
+            end_col = #row.text,
+            hl_group = old and 'IterDiffDeleteNr' or 'IterDiffAddNr',
+            line_hl_group = old and ROW_HL.del or ROW_HL.add,
+        }
     elseif row.kind == 'gap' then
         local chunks = {
             {
@@ -1323,8 +1337,9 @@ function View:update_viewport(lnum)
 end
 
 --- The text of `row` in `pane`: the row's own, except that in the split
---- layout a header names the path of its side and a hunk row its range on
---- that side.
+--- layout a header names the path of its side, a hunk row its range on
+--- that side, and an image's label row is blank, since the header names the
+--- version.
 ---@param pane IterDiffPane
 ---@param row IterDocRow
 ---@param file? IterFileDiff
@@ -1338,6 +1353,8 @@ local function line_text(pane, row, file)
 
     if row.kind == 'header' then
         return old and (file.orig_path or file.path) or file.path
+    elseif row.kind == 'image' then
+        return ''
     end
 
     local hunk = row.kind == 'hunk' and file.hunks[row.hunk]
@@ -1440,6 +1457,8 @@ function View:render()
         end
     end
 
+    self.images:place(doc, panes)
+
     if self.gutter ~= nil then
         self.gutter:set_document(doc)
     end
@@ -1456,17 +1475,19 @@ end
 
 --- Width of the text area of `pane`, the view's own by default, right of
 --- the rail, which the view's options make the only column in front of the
---- text.
+--- text. `digits` stands for the pane's line number width.
 ---@param pane? IterDiffPane
+---@param digits? integer
 ---@return integer
-function View:text_width(pane)
+function View:text_width(pane, digits)
     pane = pane or self
+    digits = digits or pane.width
 
     if not vim.api.nvim_win_is_valid(pane.win) then
         return 1
     end
 
-    local rail = pane.side ~= nil and pane.width + 3 or 2 * pane.width + 4
+    local rail = pane.side ~= nil and digits + 3 or 2 * digits + 4
 
     if pane.side == 'new' then
         rail = rail + self:gutter_cells()
@@ -1804,9 +1825,10 @@ end
 ---@param doc IterDocument
 ---@param before IterDocSection
 ---@param row integer
+---@param model_row IterDiffRow the row itself, as it was before a fit of the images
 ---@param position integer index of `before` in its document
 ---@return integer?
-local function restored_line(doc, before, row, position)
+local function restored_line(doc, before, row, model_row, position)
     local index = document.find(doc, before.key)
     local several = #doc.sections > 1
 
@@ -1834,8 +1856,74 @@ local function restored_line(doc, before, row, position)
     return document.line_of(
         doc,
         index,
-        nearest_row(section.file.rows, before.file.rows[row], row)
+        nearest_row(section.file.rows, model_row, row)
     ) or section.first
+end
+
+--- The cells of the images of the document's binary files, by file, for the
+--- panes as they are now: false for a file without images, every file when
+--- the terminal shows none. A collapsed file is left out.
+---@return table<IterFileDiff, IterImageCellSides|false>
+function View:image_cells()
+    local doc = self.document
+    local on = graphics.on() and util.is_valid_win(self.win)
+    local room
+
+    if on then
+        -- The rows' line numbers, as `render` measures them; image rows have
+        -- none.
+        local digits = math.max(
+            number_width(doc.rows),
+            doc.old_rows and number_width(doc.old_rows) or 0
+        )
+        local height = vim.api.nvim_win_get_height(self.win)
+        local old = self.old or self
+
+        room = {
+            old = { cols = self:text_width(old, digits), rows = height },
+            new = { cols = self:text_width(self, digits), rows = height },
+        }
+    end
+
+    local result = {}
+
+    for _, section in ipairs(doc.sections) do
+        local file = section.file
+
+        if file.binary and not section.collapsed then
+            result[file] = room and Images.cells(file, room) or false
+        end
+    end
+
+    return result
+end
+
+--- Give the image rows of the document's files the cells the panes have room
+--- for now.
+---@return boolean changed
+function View:fit_images()
+    local changed = false
+
+    for file, cells in pairs(self:image_cells()) do
+        changed = model.fit_images(file, cells or nil) or changed
+    end
+
+    return changed
+end
+
+--- Show the document again when its images take other cells now, as after a
+--- resize.
+function View:refit_images()
+    if not self:is_shown() then
+        return
+    end
+
+    for file, cells in pairs(self:image_cells()) do
+        if not vim.deep_equal(file.image_cells, cells or nil) then
+            self:show_document(self.document)
+            return
+        end
+    end
 end
 
 --- Show `doc` in the borrowed window, built again in the view's layout
@@ -1873,12 +1961,25 @@ function View:show_document(doc)
         end
     end
 
+    -- Taken before a fit of the images gives the files new rows.
+    local model_row = before and row and before.file.rows[row]
+    local top_model_row = before and top_row and before.file.rows[top_row]
+
     self.document = doc
     self.files = vim.tbl_map(function(section)
         return section.file
     end, doc.sections)
     self.rows = doc.rows
     self:arrange()
+
+    -- The image cells need the pane widths, which exist only after `arrange`.
+    if self:fit_images() then
+        doc = document.build(doc.sections, self.layout)
+        self.document = doc
+        self.rows = doc.rows
+        self:arrange()
+    end
+
     self:render()
 
     if not vim.api.nvim_win_is_valid(self.win) then
@@ -1907,13 +2008,27 @@ function View:show_document(doc)
 
     local lnum = before ~= nil
         and row ~= nil
-        and restored_line(doc, before, row, position --[[@as integer]])
+        and model_row ~= nil
+        and restored_line(
+            doc,
+            before,
+            row,
+            model_row,
+            position --[[@as integer]]
+        )
     local active = self:active()
 
     if lnum and cursor ~= nil and view ~= nil then
         local top = top_row
             and before
-            and restored_line(doc, before, top_row, position --[[@as integer]])
+            and top_model_row
+            and restored_line(
+                doc,
+                before,
+                top_row,
+                top_model_row,
+                position --[[@as integer]]
+            )
         local topline = top and top <= lnum and top
             or math.max(1, view.topline + lnum - cursor[1])
 
@@ -2121,6 +2236,13 @@ function View:jump_change(dir)
     local function changed(lnum)
         local row = self.rows[lnum]
 
+        if row ~= nil and row.kind == 'filler' then
+            -- Fillers also face image rows, which are no change.
+            local old = self.document.old_rows and self.document.old_rows[lnum]
+
+            return old ~= nil and old.kind == 'del'
+        end
+
         return row ~= nil and CHANGE_KINDS[row.kind]
     end
 
@@ -2325,12 +2447,27 @@ function View.statuscolumn()
     return gutter ~= nil and pane.side == 'new' and GUTTER_CELLS .. text or text
 end
 
--- The answer about images can come after a split opened, or change later.
+-- The answer about images can come after a split or a binary file showed,
+-- or change later.
 graphics.subscribe(function()
     local shown = {}
 
     for buf, view in pairs(views) do
-        if view.buf == buf and view.layout == 'split' and view:is_shown() then
+        local binary = vim.iter(view.files):any(function(file)
+            return file.binary
+        end)
+
+        -- The answer can come from another terminal, which holds none of the
+        -- images sent so far.
+        if view.buf == buf then
+            view.images:close()
+        end
+
+        if
+            view.buf == buf
+            and (view.layout == 'split' or binary)
+            and view:is_shown()
+        then
             table.insert(shown, view)
         end
     end
@@ -2340,6 +2477,33 @@ graphics.subscribe(function()
         view:show_document(view.document)
         view:even_widths()
     end
+end)
+
+-- Conversions that end close together cost one refit, not one each.
+local refit_pending = false
+
+convert.subscribe(function()
+    if refit_pending then
+        return
+    end
+
+    refit_pending = true
+    vim.defer_fn(function()
+        local shown = {}
+
+        refit_pending = false
+
+        for buf, view in pairs(views) do
+            if view.buf == buf then
+                table.insert(shown, view)
+            end
+        end
+
+        -- Showing a document can open buffers, which adds to `views`.
+        for _, view in ipairs(shown) do
+            view:refit_images()
+        end
+    end, 100)
 end)
 
 return View

@@ -46,6 +46,7 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
   - [Events](#events)
   - [Highlight groups](#highlight-groups)
   - [Ribbons](#ribbons)
+  - [Images](#images)
   - [Files](#files)
 - [Development](#development)
 - [Credits](#credits)
@@ -53,7 +54,8 @@ iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs
 ## Install
 
 iter needs Neovim 0.12 or newer and `git` on `PATH`. `:checkhealth iter`
-checks both, and reports Rex and iter's Rex module.
+checks both, names the optional image converter (`magick` or `sips`), and
+reports Rex and iter's Rex module.
 
 With `vim.pack`:
 
@@ -829,6 +831,27 @@ In the split layout, bands between the two sides show how a change maps from
 one side to the other. They need Ghostty or Kitty; every other terminal, tmux
 included, shows `╱` filler rows instead
 ([ADR 6](docs/adr/0006-split-ribbons-depend-on-a-graphics-probe.md)).
+
+### Images
+
+A changed image file shows its image in the diff, in the terminals that draw
+ribbons. PNG files show as they are. JPEG, WebP and GIF (its first frame) files
+convert to PNG through `magick`, then through macOS's `sips` when `magick` is
+missing or fails on a file; without either, only PNG files show. An SVG file
+keeps its text diff, or shows `binary` where git diffs it as binary, since a
+converter would render the local files and URLs an SVG file can point to
+([ADR 14](docs/adr/0014-image-preview-converts-through-magick-or-sips.md)). A
+conversion runs in the background, once per version, so the image follows
+shortly after the file's header; the PNG files it makes stay in
+`stdpath('cache')/iter/images`. The split layout puts the old image left of the
+new one; the unified layout stacks them, each under an `old` or `new` label. An
+added file shows its new side alone, a deleted one its old side. Each image
+keeps its own size unless its side is narrower or the window lower. Then it
+shrinks with its aspect kept, and it follows a resize. A version that is not an
+image, fails to convert, or is larger than 16 MB before or after converting
+leaves its side out. The other side still shows. Without an image on either
+side, or in every other terminal, the file shows its header alone, marked
+`binary`.
 
 ### Files
 

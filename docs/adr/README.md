@@ -20,3 +20,4 @@ such as [`docs/CONVENTIONS.md`](../CONVENTIONS.md) state the rule and link the r
 | [0011 plannotator-tui is the reference for the Rex hand back](0011-plannotator-tui-is-the-reference-for-the-rex-hand-back.md) | Accepted |
 | [0012 The Rex connection is a thin Rex module, and Neovim does the work](0012-the-rex-connection-is-a-thin-rex-module.md)     | Accepted |
 | [0013 A review for an agent reuses an open Neovim before opening a pane](0013-a-review-for-an-agent-reuses-an-open-neovim.md) | Accepted |
+| [0014 Image preview converts through magick or sips](0014-image-preview-converts-through-magick-or-sips.md)                   | Accepted |

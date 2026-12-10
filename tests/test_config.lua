@@ -614,13 +614,14 @@ local function health_reports()
     return reports
 end
 
-T['health']['checks Neovim 0.12, git and Rex, nothing else'] = function()
+T['health']['checks Neovim 0.12, git, the converter and Rex, nothing else'] = function()
     local path = require('iter.rex.install').path()
 
     eq(health_reports(), {
         '# iter.nvim report',
         'ok Neovim 0.12 or newer',
         'ok `git` is executable',
+        'info Image previews convert JPEG, WebP and GIF files through `magick`',
         '# Rex',
         'info Not running in a Rex pane; `H` copies the hand back',
         'info No Rex module at '
@@ -641,11 +642,11 @@ T['health']['tells a current Rex module from an outdated one'] = function()
     vim.fn.mkdir(vim.fs.dirname(path), 'p')
     vim.fn.writefile({ '', 'M.version = ' .. version }, path)
 
-    local current = health_reports()[6]
+    local current = health_reports()[7]
 
     vim.fn.writefile({ '', 'M.version = 0' }, path)
 
-    local outdated = health_reports()[6]
+    local outdated = health_reports()[7]
 
     vim.env.REX_CONFIG = nil
     vim.fn.delete(rex_dir, 'rf')
@@ -658,6 +659,23 @@ T['health']['tells a current Rex module from an outdated one'] = function()
             path,
             version
         )
+    )
+end
+
+T['health']['says when no converter is found'] = function()
+    local convert = require('iter.graphics.convert')
+
+    convert.PROGRAMS = {}
+    convert.reset()
+
+    local line = health_reports()[4]
+
+    convert.PROGRAMS = { 'magick', 'sips' }
+    convert.reset()
+
+    eq(
+        line,
+        'info No `magick` or `sips` found; image previews show PNG files only'
     )
 end
 

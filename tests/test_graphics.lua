@@ -305,4 +305,154 @@ T['canvas']['close() frees the id once, new() takes it again'] = function()
     third:close()
 end
 
+T['ids'] = new_set()
+
+T['ids']['take_id() and a canvas share one pool'] = function()
+    local graphics = require('iter.graphics')
+    local Canvas = require('iter.graphics.canvas')
+    local id = graphics.take_id()
+    local canvas = Canvas.new({
+        anchor = vim.api.nvim_get_current_win(),
+        col = 0,
+        cols = 1,
+    })
+
+    eq(canvas.id ~= id, true)
+
+    graphics.release_id(id)
+    eq(graphics.take_id(), id)
+
+    graphics.release_id(id)
+    canvas:close()
+end
+
+---@param name string
+---@return string
+local function fixture(name)
+    local fd = assert(io.open('tests/fixtures/images/' .. name, 'rb'))
+    local bytes = fd:read('*a')
+
+    fd:close()
+
+    return bytes
+end
+
+T['png'] = new_set()
+
+T['png']['size() reads the pixel size from the header'] = function()
+    local png = require('iter.graphics.png')
+
+    eq(png.size(fixture('sample.png')), { width = 480, height = 320 })
+    eq(png.size(fixture('transparent.png')), { width = 320, height = 240 })
+end
+
+T['png']['size() takes nothing else for a PNG'] = function()
+    local png = require('iter.graphics.png')
+
+    eq(png.size(fixture('sample.jpg')), nil)
+    eq(png.size(fixture('sample.png'):sub(1, 20)), nil)
+    eq(png.size(''), nil)
+end
+
+T['png']['is_png() tells a PNG by its first bytes'] = function()
+    local png = require('iter.graphics.png')
+
+    eq(png.is_png(fixture('sample.png'):sub(1, 8)), true)
+    eq(png.is_png(fixture('sample.jpg'):sub(1, 32)), false)
+    eq(png.is_png(''), false)
+end
+
+T['protocol']['transmit_png() sends the file as it is'] = function()
+    eq(
+        protocol.transmit_png({ id = 7, cols = 5, rows = 9, data = 'abcd' }),
+        '\27_Ga=T,U=1,f=100,t=d,i=7,c=5,r=9,q=2,m=0;'
+            .. vim.base64.encode('abcd')
+            .. '\27\\'
+    )
+end
+
+T['protocol']['transmit_png() splits a long payload into chunks'] = function()
+    local out = protocol.transmit_png({
+        id = 7,
+        cols = 1,
+        rows = 1,
+        data = string.rep('x', 9000),
+    })
+    local _, commands = out:gsub('\27_G', '')
+    local _, quiet = out:gsub('\27_G[^;]*q=2', '')
+
+    eq(commands, 3)
+    eq(quiet, 3)
+    eq(out:find('f=100', 1, true) ~= nil, true)
+    eq(out:find('\27_Gq=2,m=1;', 1, true) ~= nil, true)
+    eq(out:find('\27_Gq=2,m=0;', 1, true) ~= nil, true)
+end
+
+T['protocol']['replace() places a held image anew without its data'] = function()
+    eq(
+        protocol.replace({ id = 7, cols = 5, rows = 9 }),
+        '\27_Ga=d,d=i,i=7,q=2;\27\\\27_Ga=p,U=1,i=7,c=5,r=9,q=2;\27\\'
+    )
+end
+
+T['fit()'] = new_set()
+
+local CELL = { w = 10, h = 20 }
+
+T['fit()']['keeps the size that fits'] = function()
+    eq(
+        require('iter.graphics').fit(
+            { width = 480, height = 320 },
+            { cols = 100, rows = 50 },
+            CELL
+        ),
+        { cols = 48, rows = 16 }
+    )
+end
+
+T['fit()']['shrinks to the width, aspect kept'] = function()
+    eq(
+        require('iter.graphics').fit(
+            { width = 480, height = 320 },
+            { cols = 24, rows = 50 },
+            CELL
+        ),
+        { cols = 24, rows = 8 }
+    )
+end
+
+T['fit()']['shrinks to the height, aspect kept'] = function()
+    eq(
+        require('iter.graphics').fit(
+            { width = 480, height = 320 },
+            { cols = 100, rows = 4 },
+            CELL
+        ),
+        { cols = 12, rows = 4 }
+    )
+end
+
+T['fit()']['never scales up, and takes a cell at the least'] = function()
+    local graphics = require('iter.graphics')
+
+    eq(
+        graphics.fit({ width = 25, height = 30 }, { cols = 9, rows = 9 }, CELL),
+        { cols = 2, rows = 1 }
+    )
+    eq(
+        graphics.fit({ width = 4, height = 4 }, { cols = 9, rows = 9 }, CELL),
+        { cols = 1, rows = 1 }
+    )
+end
+
+T['fit()']['stays within the cells a placeholder can address'] = function()
+    local fit = require('iter.graphics').fit(
+        { width = 10000, height = 10000 },
+        { cols = 1000, rows = 1000 },
+        { w = 1, h = 1 }
+    )
+
+    eq(fit, { cols = protocol.MAX_CELLS, rows = protocol.MAX_CELLS })
+end
+
 return T

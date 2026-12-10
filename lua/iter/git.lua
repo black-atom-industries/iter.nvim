@@ -585,6 +585,11 @@ end
 ---@field old_lines? string[] nil for binary files
 ---@field new_lines? string[] nil for binary files
 ---@field binary boolean
+---@field read_bytes? fun(opts?: IterFileBytesOptions): IterFileBytes binary files: `git.file_bytes` of the change
+
+---@class IterFileBytes
+---@field old? string nil when the side is missing, unreadable or larger than the limit
+---@field new? string
 
 -- Flags that keep the diff text parseable, and applicable with `-p1`,
 -- whatever the user's git config.
@@ -741,7 +746,13 @@ function git.file_diff(root, change, args)
     local untracked = change.code == '?'
 
     if is_binary_diff(raw) then
-        return { raw = raw, binary = true }
+        return {
+            raw = raw,
+            binary = true,
+            read_bytes = function(opts)
+                return git.file_bytes(root, change, opts)
+            end,
+        }
     end
 
     local old_path = change.orig_path or change.path
@@ -775,6 +786,133 @@ function git.file_diff(root, change, args)
         new_lines = new_lines,
         binary = false,
     }
+end
+
+--- Bytes of a file's start that `IterFileBytesOptions.accept` sees.
+git.HEAD_BYTES = 32
+
+---@class IterFileBytesOptions
+---@field max? integer a side with more bytes is left out
+---@field old? boolean read the old side, true by default
+---@field new? boolean read the new side, true by default
+--- A side whose first `git.HEAD_BYTES` bytes `accept` refuses is left out; a
+--- worktree file is read whole only after it accepts them.
+---@field accept? fun(head: string): boolean
+
+---@param bytes string
+---@param opts IterFileBytesOptions
+---@return string?
+local function accepted(bytes, opts)
+    if opts.max ~= nil and #bytes > opts.max then
+        return nil
+    end
+
+    if opts.accept ~= nil and not opts.accept(bytes:sub(1, git.HEAD_BYTES)) then
+        return nil
+    end
+
+    return bytes
+end
+
+--- The bytes of blob `spec`, nil when it doesn't exist or `opts` leave it
+--- out. Its size decides before it is read. `cat-file` runs no textconv
+--- filter.
+---@param root string
+---@param spec string
+---@param opts IterFileBytesOptions
+---@return string?
+local function blob_bytes(root, spec, opts)
+    if opts.max ~= nil then
+        local size = git.run(
+            { 'cat-file', '-s', spec },
+            { cwd = root, ignore_error = true }
+        )
+
+        if
+            size.exit_code ~= 0
+            or (tonumber(vim.trim(size.output)) or math.huge) > opts.max
+        then
+            return nil
+        end
+    end
+
+    local out = git.run(
+        { 'cat-file', 'blob', spec },
+        { cwd = root, ignore_error = true, bytes = true }
+    )
+
+    return out.exit_code == 0 and accepted(out.output, opts) or nil
+end
+
+--- The bytes of the file at `path`, nil when it isn't a readable file or
+--- `opts` leave it out. Its size and start decide before the rest is read.
+---@param path string
+---@param opts IterFileBytesOptions
+---@return string?
+local function worktree_bytes(path, opts)
+    local stat = vim.uv.fs_stat(path)
+
+    if
+        stat == nil
+        or stat.type ~= 'file'
+        or (opts.max and stat.size > opts.max)
+    then
+        return nil
+    end
+
+    local fd = io.open(path, 'rb')
+
+    if fd == nil then
+        return nil
+    end
+
+    local head = fd:read(git.HEAD_BYTES) or ''
+    local bytes = accepted(head, opts) and head .. (fd:read('*a') or '') or nil
+
+    fd:close()
+
+    return bytes
+end
+
+--- Both versions of one file byte for byte, read from where `git.file_diff`
+--- reads its lines: unstaged the index and the worktree, staged HEAD and the
+--- index, base `change.base` and the worktree, commit `change.base` and
+--- `change.head`. A new file has no old side, a deleted file no new side,
+--- and `opts` can leave out either.
+---@param root string
+---@param change { path: string, orig_path?: string, side: IterSide, base?: string, head?: string, code: string }
+---@param opts? IterFileBytesOptions
+---@return IterFileBytes
+function git.file_bytes(root, change, opts)
+    opts = opts or {}
+
+    local bytes = {}
+
+    if change.code ~= '?' and change.code ~= 'A' and opts.old ~= false then
+        local rev = (change.side == 'base' or change.side == 'commit')
+                and change.base
+            or change.side == 'staged' and 'HEAD'
+            or ''
+
+        bytes.old = blob_bytes(
+            root,
+            rev .. ':' .. (change.orig_path or change.path),
+            opts
+        )
+    end
+
+    if change.code ~= 'D' and opts.new ~= false then
+        if change.side == 'commit' then
+            bytes.new =
+                blob_bytes(root, change.head .. ':' .. change.path, opts)
+        elseif change.side == 'staged' then
+            bytes.new = blob_bytes(root, ':' .. change.path, opts)
+        else
+            bytes.new = worktree_bytes(vim.fs.joinpath(root, change.path), opts)
+        end
+    end
+
+    return bytes
 end
 
 --- The modes and blob ids each changed file's diff compares, by

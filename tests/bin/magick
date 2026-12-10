@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for ImageMagick in every test run: it logs its arguments to
+# $ITER_TEST_HOME/converter.log and writes tests/fixtures/images/sample.png
+# to the `png:` target. It fails when ITER_TEST_CONVERT_FAIL names it, and
+# hangs when ITER_TEST_CONVERT_HANG does.
+echo "magick $*" >> "$ITER_TEST_HOME/converter.log"
+case " $ITER_TEST_CONVERT_FAIL " in *" magick "*) exit 1 ;; esac
+case " $ITER_TEST_CONVERT_HANG " in *" magick "*) sleep 10 ;; esac
+for arg; do target=$arg; done
+cp "$(dirname "$0")/../fixtures/images/sample.png" "${target#png:}"

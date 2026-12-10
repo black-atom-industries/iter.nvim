@@ -5,9 +5,10 @@
 --- The unified layout gives every model row one line. The split layout
 --- shows the old version left and the new one right on lines of their own:
 --- a deleted line and the added line it pairs with (`model.pairs`) share a
---- line, a deleted or added line without a pair faces a filler row, and
---- every other row shows on both sides. Both put one blank line between two
---- files. A collapsed section shows its header row alone.
+--- line, a deleted or added line without a pair faces a filler row, the
+--- rows of an old image face those of the new one, and every other row
+--- shows on both sides. Both put one blank line between two files. A
+--- collapsed section shows its header row alone.
 
 local model = require('iter.diff.model')
 
@@ -69,7 +70,18 @@ function M.split_lines(rows)
     while index <= #rows do
         local kind = rows[index].kind
 
-        if kind ~= 'del' and kind ~= 'add' then
+        if kind == 'image' then
+            local sides = { old = {}, new = {} }
+
+            while rows[index] ~= nil and rows[index].kind == 'image' do
+                table.insert(sides[rows[index].side], index)
+                index = index + 1
+            end
+
+            for i = 1, math.max(#sides.old, #sides.new) do
+                table.insert(lines, { old = sides.old[i], new = sides.new[i] })
+            end
+        elseif kind ~= 'del' and kind ~= 'add' then
             table.insert(lines, { old = index, new = index })
             index = index + 1
         else

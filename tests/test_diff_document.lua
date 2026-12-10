@@ -268,6 +268,51 @@ T['split_lines()']['an add paired after unpaired adds keeps row order'] = functi
     })
 end
 
+--- Image rows: the old side's label and `old` cells, then the new side's
+--- label and `new` cells, either side left out at 0.
+---@param old integer
+---@param new integer
+---@return IterDiffRow[]
+local function image_rows(old, new)
+    local rows = { { kind = 'header', text = 'a.png' } }
+
+    for _, side in ipairs({ 'old', 'new' }) do
+        local count = side == 'old' and old or new
+
+        if count > 0 then
+            table.insert(rows, { kind = 'image', side = side, text = side })
+
+            for cell = 1, count do
+                table.insert(
+                    rows,
+                    { kind = 'image', side = side, cell = cell, text = '' }
+                )
+            end
+        end
+    end
+
+    return rows
+end
+
+T['split_lines()']['puts the old image left of the new one, row by row'] = function()
+    eq(document.split_lines(image_rows(2, 3)), {
+        { old = 1, new = 1 },
+        { old = 2, new = 5 },
+        { old = 3, new = 6 },
+        { old = 4, new = 7 },
+        { new = 8 },
+    })
+end
+
+T['split_lines()']['an added image faces fillers'] = function()
+    eq(document.split_lines(image_rows(0, 2)), {
+        { old = 1, new = 1 },
+        { new = 2 },
+        { new = 3 },
+        { new = 4 },
+    })
+end
+
 T['build() split'] = new_set()
 
 T['build() split']['aligns both sides with filler rows'] = function()

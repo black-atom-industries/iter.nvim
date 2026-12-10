@@ -25,7 +25,8 @@ end
 -- Tests never reach the real Rex: a run inside Rex would otherwise paste
 -- into the live agents' panes. Without Rex's pane variables iter sees no
 -- Rex, and the only `rex` on PATH is the stub in tests/bin, which fails.
--- Child Neovims inherit all of it.
+-- The fakes `magick` and `sips` there stand before the real converters the
+-- same way. Child Neovims inherit all of it.
 for _, name in ipairs({
     'REX_BLOCK',
     'REX_SERVER',
