@@ -1696,6 +1696,7 @@ T['hunks']['? in the diff pane lists its keys'] = function()
                 ' d        Delete the annotation',
                 ' <CR>     Expand the collapsed file or hidden context',
                 ' gf       Go to the line in the file',
+                ' O        Open the file with the system application',
                 ' r        Mark reviewed and go to the next file',
                 ' R        Remove the reviewed mark',
                 ' =        Toggle one file or all files',

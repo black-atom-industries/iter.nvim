@@ -1269,6 +1269,7 @@ T['help']['? lists the current keys and closes on q, ? and <Esc>'] = function()
         child.type_keys('?')
         eq(help_lines(), {
             ' <CR>     Open the file and close the status',
+            ' O        Open the file with the system application',
             ' S gs     Stage or unstage the file',
             ' u        Unstage the file',
             ' <Space>  Stage or unstage the file or directory',

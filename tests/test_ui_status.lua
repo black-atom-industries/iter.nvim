@@ -515,6 +515,7 @@ T['tree']['? lists the keys with collapse and expand'] = function()
 
     eq(lines, {
         ' <CR>     Open the file and close the status',
+        ' O        Open the file with the system application',
         ' s        Stage or unstage the file',
         ' u        Unstage the file',
         ' <Space>  Stage or unstage the file or directory',
@@ -639,6 +640,7 @@ T['diff']['? lists the keys of the diff'] = function()
         ' <Space>  Stage or unstage the hunk or the selected lines',
         ' <CR>     Expand the collapsed file or hidden context',
         ' gf       Go to the line in the file',
+        ' O        Open the file with the system application',
         ' =        Toggle one file or all files',
         ' |        Show the diff side by side',
         ' -        Show the diff unified',

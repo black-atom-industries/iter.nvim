@@ -189,4 +189,19 @@ function M.edit_at(path, line, name, col)
     return true
 end
 
+--- Open `rel`, a path of the repository at `root`, with the system's default
+--- application. A deleted path warns.
+---@param root string
+---@param rel string
+function M.open_external(root, rel)
+    local path = vim.fs.joinpath(root, rel)
+
+    if vim.uv.fs_stat(path) == nil then
+        M.warn(rel .. ' is deleted')
+        return
+    end
+
+    vim.ui.open(path)
+end
+
 return M

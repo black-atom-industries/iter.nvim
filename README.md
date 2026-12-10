@@ -465,28 +465,29 @@ require('iter').setup({
 
 The status, as a sidebar or a drawer (`drawer`):
 
-| Key       | Action         | Does                                         |
-| --------- | -------------- | -------------------------------------------- |
-| `<CR>`    | `open`         | Open the file and close the status           |
-| `s`       | `stage`        | Stage or unstage the file                    |
-| `u`       | `unstage`      | Unstage the file                             |
-| `<Space>` | `toggle_stage` | Stage or unstage the file or directory       |
-| `d`       | `discard`      | Discard changes in the file                  |
-| `I`       | `ignore`       | Add the untracked file to .gitignore         |
-| `r`       | `review`       | Open the review tab                          |
-| `=`       | `mode`         | Toggle one file or all files                 |
-| `\|`      | `split`        | Show the diff side by side                   |
-| `-`       | `unified`      | Show the diff unified                        |
-| `gw`      | `wrap`         | Toggle wrapping long lines                   |
-| `gc`      | `counts`       | Toggle the line counts in the tree           |
-| `q`       | `close`        | Close                                        |
-| `?`       | `help`         | Show the keys                                |
-| `<C-d>`   | `scroll_down`  | Scroll the diff down                         |
-| `<C-u>`   | `scroll_up`    | Scroll the diff up                           |
-| `h`       | `column_left`  | Select the column to the left                |
-| `l`       | `column_right` | Select the column to the right               |
-| `h`       | `collapse`     | Close the directory, or the file's directory |
-| `l`       | `expand`       | Open the directory                           |
+| Key       | Action          | Does                                         |
+| --------- | --------------- | -------------------------------------------- |
+| `<CR>`    | `open`          | Open the file and close the status           |
+| `O`       | `open_external` | Open the file with the system application    |
+| `s`       | `stage`         | Stage or unstage the file                    |
+| `u`       | `unstage`       | Unstage the file                             |
+| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory       |
+| `d`       | `discard`       | Discard changes in the file                  |
+| `I`       | `ignore`        | Add the untracked file to .gitignore         |
+| `r`       | `review`        | Open the review tab                          |
+| `=`       | `mode`          | Toggle one file or all files                 |
+| `\|`      | `split`         | Show the diff side by side                   |
+| `-`       | `unified`       | Show the diff unified                        |
+| `gw`      | `wrap`          | Toggle wrapping long lines                   |
+| `gc`      | `counts`        | Toggle the line counts in the tree           |
+| `q`       | `close`         | Close                                        |
+| `?`       | `help`          | Show the keys                                |
+| `<C-d>`   | `scroll_down`   | Scroll the diff down                         |
+| `<C-u>`   | `scroll_up`     | Scroll the diff up                           |
+| `h`       | `column_left`   | Select the column to the left                |
+| `l`       | `column_right`  | Select the column to the right               |
+| `h`       | `collapse`      | Close the directory, or the file's directory |
+| `l`       | `expand`        | Open the directory                           |
 
 `collapse` and `expand` work in the sidebar, `column_left` and `column_right`
 in the drawer.
@@ -496,6 +497,7 @@ The review's file tree (`tree`):
 | Key       | Action          | Does                                                        |
 | --------- | --------------- | ----------------------------------------------------------- |
 | `<CR>`    | `open`          | Open the diff, or open or close the directory               |
+| `O`       | `open_external` | Open the file with the system application                   |
 | `s`       | `stage`         | Stage or unstage the file or directory                      |
 | `u`       | `unstage`       | Unstage the file or directory                               |
 | `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                      |
@@ -539,6 +541,7 @@ The diff pane (`diff`), in the review tab and beside the status:
 | `d`       | `delete`          | Delete the annotation                                                      |
 | `<CR>`    | `expand`          | Expand the collapsed file or hidden context                                |
 | `gf`      | `goto_file`       | Go to the line in the file                                                 |
+| `O`       | `open_external`   | Open the file with the system application                                  |
 | `r`       | `reviewed`        | Mark reviewed and go to the next file                                      |
 | `R`       | `unreviewed`      | Remove the reviewed mark                                                   |
 | `=`       | `mode`            | Toggle one file or all files                                               |

@@ -876,6 +876,13 @@ function Status:view_handlers()
                 )
             end
         end,
+        open_external = function()
+            local section = self.view:at()
+
+            if section ~= nil and self.view:is_shown() then
+                util.open_external(self.changes.root, section.file.path)
+            end
+        end,
         focus_drawer = function()
             self.panel:focus()
         end,
@@ -909,6 +916,13 @@ function Status:handlers()
                 self:fold('toggle')
             elseif not node.items[1].dir then
                 self:edit(node.path)
+            end
+        end,
+        open_external = function()
+            local node = self.tree:node()
+
+            if node ~= nil then
+                util.open_external(self.changes.root, node.path)
             end
         end,
         stage = function()

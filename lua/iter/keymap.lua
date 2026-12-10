@@ -14,6 +14,7 @@ local HAND_BACK = 'Hand back the feedback, or the approval without annotations'
 local ACTIONS = {
     drawer = {
         { 'open', 'Open the file and close the status' },
+        { 'open_external', 'Open the file with the system application' },
         { 'stage', 'Stage or unstage the file' },
         { 'unstage', 'Unstage the file' },
         { 'toggle_stage', 'Stage or unstage the file or directory' },
@@ -36,6 +37,7 @@ local ACTIONS = {
     },
     tree = {
         { 'open', 'Open the diff, or open or close the directory' },
+        { 'open_external', 'Open the file with the system application' },
         { 'stage', 'Stage or unstage the file or directory' },
         { 'unstage', 'Unstage the file or directory' },
         { 'toggle_stage', 'Stage or unstage the file or directory' },
@@ -80,6 +82,7 @@ local ACTIONS = {
         { 'delete', 'Delete the annotation' },
         { 'expand', 'Expand the collapsed file or hidden context' },
         { 'goto_file', 'Go to the line in the file' },
+        { 'open_external', 'Open the file with the system application' },
         { 'reviewed', 'Mark reviewed and go to the next file' },
         { 'unreviewed', 'Remove the reviewed mark' },
         { 'mode', 'Toggle one file or all files' },

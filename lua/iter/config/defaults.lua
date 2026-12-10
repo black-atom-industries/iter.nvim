@@ -67,6 +67,7 @@ M.options = {
 M.keys = {
     drawer = {
         open = '<CR>',
+        open_external = 'O',
         stage = 's',
         unstage = 'u',
         toggle_stage = '<Space>',
@@ -89,6 +90,7 @@ M.keys = {
     },
     tree = {
         open = '<CR>',
+        open_external = 'O',
         stage = 's',
         unstage = 'u',
         toggle_stage = '<Space>',
@@ -129,6 +131,7 @@ M.keys = {
         delete = 'd',
         expand = '<CR>',
         goto_file = 'gf',
+        open_external = 'O',
         reviewed = 'r',
         unreviewed = 'R',
         mode = '=',

@@ -306,6 +306,7 @@ function Drawer:make_handlers()
 
     local handlers = {
         open = act('open_file'),
+        open_external = act('open_external'),
         review = act('open_review'),
         stage = act('stage'),
         unstage = act('unstage'),
@@ -1096,6 +1097,15 @@ function Drawer:open_file()
     end
 
     self:edit(item.path)
+end
+
+--- Open the selected path with the system's default application.
+function Drawer:open_external()
+    local item = self:selected()
+
+    if item ~= nil then
+        util.open_external(self.changes.root, item.path)
+    end
 end
 
 --- Close the drawer and open the review tab on the selected file.

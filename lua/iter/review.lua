@@ -317,6 +317,13 @@ function Review:view_handlers()
         goto_file = function()
             self:goto_file()
         end,
+        open_external = function()
+            local section = self.view:at()
+
+            if section ~= nil and self.view:is_shown() then
+                util.open_external(self.changes.root, section.file.path)
+            end
+        end,
         annotate = function()
             self:annotate()
         end,
@@ -1278,6 +1285,13 @@ function Review:tree_handlers()
 
             if self.view:is_shown() then
                 vim.api.nvim_set_current_win(self.diff_win)
+            end
+        end,
+        open_external = function()
+            local node = self.tree:node()
+
+            if node ~= nil then
+                util.open_external(self.changes.root, node.path)
             end
         end,
         stage = function()
