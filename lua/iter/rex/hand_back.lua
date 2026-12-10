@@ -1,9 +1,10 @@
 --- What `H` does: outside Rex it copies the feedback or the approval. In
 --- Rex it sends it into an agent's pane: the review's target, else the one
---- picked from the agents of the current Rex session. After feedback it
---- clears what was sent as `export.clear` says; after an approval Rex shows
---- the agent and the review ends. A review in a Rex popup minimizes it
---- after feedback; after an approval its Neovim quits.
+--- picked from the agents of the current Rex session. A target whose agent
+--- no longer runs in its pane counts as none. After feedback it clears what
+--- was sent as `export.clear` says; after an approval Rex shows the agent
+--- and the review ends. A review in a Rex popup minimizes it after
+--- feedback; after an approval its Neovim quits.
 
 local util = require('iter.util')
 
@@ -39,27 +40,41 @@ local function finish(block, owned, on_end)
     end)
 end
 
+--- Copy `result` and warn with `reason`.
+---@param result IterHandBack
+---@param reason string why it was not sent
+local function copy_instead(result, reason)
+    require('iter.export').copy(result.text)
+    util.warn(
+        string.format(
+            'Copied the %s instead: %s',
+            result.kind == 'feedback' and 'feedback' or 'approval',
+            reason
+        )
+    )
+end
+
 --- Send `result` to the agent in `block`, or copy it with the reason
---- when it can't go.
+--- when it can't go. When the agent is gone and `on_gone` is given, that
+--- takes over with the reason in place of the copy.
 ---@param result IterHandBack
 ---@param block string
 ---@param pid? integer
 ---@param owned boolean
 ---@param opts IterRexHandBackOptions
-local function deliver(result, block, pid, owned, opts)
+---@param on_gone? fun(reason: string)
+local function deliver(result, block, pid, owned, opts, on_gone)
     local export = require('iter.export')
     local feedback = result.kind == 'feedback'
     local sent = require('iter.rex').send(block, pid, result.text)
 
     if not sent.sent then
-        export.copy(result.text)
-        util.warn(
-            string.format(
-                'Copied the %s instead: %s',
-                feedback and 'feedback' or 'approval',
-                sent.reason
-            )
-        )
+        if sent.gone and on_gone ~= nil then
+            on_gone(sent.reason)
+        else
+            copy_instead(result, sent.reason)
+        end
+
         return
     end
 
@@ -116,10 +131,51 @@ local function deliver(result, block, pid, owned, opts)
     end
 end
 
+--- Offer the agents of the session in a picker and send to the one picked,
+--- as `owned` says. Without agents it copies, with `reason` when given.
+---@param result IterHandBack
+---@param opts IterRexHandBackOptions
+---@param owned boolean
+---@param reason? string why the review's target took no send
+local function pick(result, opts, owned, reason)
+    local export = require('iter.export')
+    local agents = require('iter.rex').agents(opts.root)
+
+    if #agents == 0 then
+        if reason ~= nil then
+            copy_instead(result, reason)
+        else
+            export.copy_hand_back(opts)
+        end
+
+        return
+    end
+
+    local config = opts.config
+
+    require('iter.ui.agent_picker').open({
+        agents = agents,
+        root = opts.root,
+        title = result.kind == 'feedback' and 'Send the feedback to'
+            or 'Send the approval to',
+        keys = config.keys.picker,
+        zindex = config.options.drawer.zindex + 10,
+        on_pick = function(agent)
+            if agent == nil then
+                export.copy_hand_back(opts)
+            else
+                deliver(result, agent.block, agent.pid, owned, opts)
+            end
+        end,
+    })
+end
+
 --- Hand the review back. Outside Rex, and in Rex when the session holds
---- no agent and the review has no target, this copies. With a target it
---- sends there and nowhere else; without, a picker asks where to. A
---- review without files or annotations hands back nothing.
+--- no agent, this copies. With a target it sends there and nowhere else,
+--- unless its agent no longer runs in its pane: then, as without a target,
+--- a picker asks where to, and the agent picked inherits the target's
+--- ownership of this Neovim. A review without files or annotations hands
+--- back nothing.
 ---@param opts IterRexHandBackOptions
 function M.run(opts)
     vim.validate('opts', opts, 'table')
@@ -146,34 +202,20 @@ function M.run(opts)
     local target = opts.target
 
     if target ~= nil then
-        deliver(result, target.block, target.pid, target.owned, opts)
-        return
-    end
-
-    local agents = rex.agents(opts.root)
-
-    if #agents == 0 then
-        export.copy_hand_back(opts)
-        return
-    end
-
-    local config = opts.config
-
-    require('iter.ui.agent_picker').open({
-        agents = agents,
-        root = opts.root,
-        title = result.kind == 'feedback' and 'Send the feedback to'
-            or 'Send the approval to',
-        keys = config.keys.picker,
-        zindex = config.options.drawer.zindex + 10,
-        on_pick = function(agent)
-            if agent == nil then
-                export.copy_hand_back(opts)
-            else
-                deliver(result, agent.block, agent.pid, false, opts)
+        deliver(
+            result,
+            target.block,
+            target.pid,
+            target.owned,
+            opts,
+            function(reason)
+                pick(result, opts, target.owned, reason)
             end
-        end,
-    })
+        )
+        return
+    end
+
+    pick(result, opts, false)
 end
 
 return M

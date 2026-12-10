@@ -305,6 +305,29 @@ T['send()']['refuses when another program runs in the block now'] = function()
     eq(refused(X.SHELL, 94666), 'the agent no longer runs in 7d7f85')
 end
 
+T['send()']['marks a refusal gone when the agent is no longer there'] = function()
+    start_in_rex()
+
+    ---@param block string
+    ---@param pid? integer
+    ---@return table
+    local function send(block, pid)
+        return child.lua_get(
+            [[require('iter.rex').send(..., select(2, ...) or nil, 'text')]],
+            { block, pid or false }
+        )
+    end
+
+    eq(send(X.CLAUDE, 1234).gone, true)
+    eq(send(X.SHELL, 94666).gone, true)
+    eq(send(X.CLAUDE).gone, true)
+    eq(send(X.BLOCKED, 94912).gone, nil)
+    eq(send(X.CLAUDE, X.CLAUDE_PID).gone, nil)
+
+    child.lua([[vim.env.REX_BLOCK = nil; vim.env.REX_SESSION = nil]])
+    eq(send(X.CLAUDE, X.CLAUDE_PID).gone, nil)
+end
+
 T['send()']['sends to an agent that reported no state'] = function()
     local world = X.world('/nowhere')
 
@@ -464,7 +487,7 @@ end
 
 T['hand back']['keeps its popup when the hand back was copied instead'] = function()
     start_in_popup()
-    aim(X.CLAUDE, 1234)
+    aim(X.BLOCKED, 94912)
     open_review()
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.notes == 1]])
@@ -544,9 +567,30 @@ T['hand back']['copies instead when the agent waits, and says why'] = function()
     eq(child.lua_get(R .. [[:is_open()]]), true)
 end
 
-T['hand back']['never sends a targeted review elsewhere'] = function()
+T['hand back']['never sends a targeted review elsewhere without asking'] = function()
     start_in_rex()
     aim(X.CLAUDE, 1234)
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[vim.bo.filetype == 'iterpicker']])
+
+    eq(notes(), {})
+    eq(X.pastes(child), {})
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
+T['hand back']['copies when the target is gone and the session holds no other agent'] = function()
+    local world = X.world('/nowhere')
+
+    world.blocks[X.CLAUDE].process = world.blocks[X.SHELL].process
+    world.blocks[X.CLAUDE].program_status = { records = {} }
+    world.window_ls.windows = { world.window_ls.windows[1] }
+    world.window_ls.windows[1].layers[1].blocks = {
+        world.window_ls.windows[1].layers[1].blocks[1],
+        world.window_ls.windows[1].layers[1].blocks[2],
+    }
+    start_in_rex(world)
+    aim(X.CLAUDE, X.CLAUDE_PID)
     open_review()
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.notes == 1]])

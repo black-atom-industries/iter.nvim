@@ -273,7 +273,9 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   into Rex's config.
 - A review takes its target (`iter.rex.take`) when it opens and drops it when it closes; `H` sends to that agent only.
   A review in a Rex popup minimizes it (`iter.rex.hide`) after it sends feedback.
-  Without a target `H` offers the agents of the current Rex session in `iter.ui.agent_picker`.
+  Without a target, or when `iter.rex.send` answers `gone` (the target's agent no longer runs in its block, or no process
+  was recorded for it), `H` offers the agents of the current Rex session in `iter.ui.agent_picker`; the agent picked
+  inherits the target's `owned`. Other refusals copy with the reason.
 - The module's source is `lua/iter/rex/module_template.lua`, and its `M.version` goes up whenever it changes, so health
   and the review can tell an outdated module. Its work is `lua/iter/rex/launch.lua`, run under `nvim --clean -l` with a
   bare environment: `rex`, the temp folder and the user come from the module, which `:Iter rex install` fills in, and

@@ -1,4 +1,5 @@
--- The agent picker `H` opens in Rex without a target, driven in a child
+-- The agent picker `H` opens in Rex without a target, or with one whose
+-- agent no longer runs in its pane, driven in a child
 -- Neovim against the fake Rex of tests/helpers_rex.lua.
 
 local helpers = dofile('tests/helpers.lua')
@@ -145,6 +146,53 @@ T['copies from the first row'] = function()
         vim.startswith(child.fn.getreg('"'), '## iter.nvim review: approved\n'),
         true
     )
+    eq(X.pastes(child), {})
+    eq(child.lua_get(R .. [[:is_open()]]), true)
+end
+
+--- Aim the open review at Claude's block with a process that no longer
+--- runs there.
+---@param owned? boolean
+local function aim_at_gone_agent(owned)
+    child.lua(
+        R
+            .. [[.rex_target = { block = ..., pid = 1234, owned = select(2, ...) }]],
+        { X.CLAUDE, owned == true }
+    )
+end
+
+T['a target whose agent is gone opens the picker'] = function()
+    aim_at_gone_agent()
+    open_picker()
+
+    eq(picker_lines()[1], 'Copy to clipboard')
+    eq(#picker_lines(), 5)
+    eq(X.pastes(child), {})
+
+    child.type_keys('j')
+    child.type_keys('<CR>')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(child.lua_get('_G.echoes'), { 'Sent the approval to codex' })
+    eq(X.pastes(child)[1].block_id, X.CODEX)
+end
+
+T['a target whose agent is gone hands its ownership to the agent picked'] = function()
+    aim_at_gone_agent(true)
+    open_picker()
+    child.api_notify.nvim_input('<CR>')
+
+    eq(vim.fn.jobwait({ child.job.id }, 5000)[1], 0)
+end
+
+T['a target whose agent is gone copies from the first row'] = function()
+    aim_at_gone_agent()
+    open_picker()
+    child.type_keys('k')
+    child.type_keys('<CR>')
+    helpers.wait_until(child, [[#_G.echoes == 1]])
+
+    eq(child.lua_get('_G.echoes'), { 'Copied the approval' })
     eq(X.pastes(child), {})
     eq(child.lua_get(R .. [[:is_open()]]), true)
 end

@@ -29,6 +29,7 @@ local M = {}
 ---@field sent boolean the text landed in the agent's prompt
 ---@field label? string the agent, as `agent · name`, when the block holds one
 ---@field reason? string why nothing was sent
+---@field gone? boolean true when nothing was sent because the agent the text was for no longer runs in its block, or no process was recorded for it
 ---@field notice? string what is left to do after a send, when Enter did not reach the agent
 
 local TERMINAL = 'com.superlogical.terminal'
@@ -611,8 +612,9 @@ end
 
 --- Send `text` to the agent in `block` as its next message: paste it, then
 --- press Enter. Nothing is sent when `pid` no longer runs in the block's
---- foreground, or when Rex marks the agent blocked, as at a permission
---- prompt or a question, since Enter would answer it. An agent that reports
+--- foreground (the reply is then `gone`, as when no `pid` was recorded), or
+--- when Rex marks the agent blocked, as at a permission prompt or a
+--- question, since Enter would answer it. An agent that reports
 --- no state gets the text too. A failed Enter after the paste still counts
 --- as sent, and the block takes the focus.
 ---@param block string
@@ -633,6 +635,7 @@ function M.send(block, pid, text)
     if pid == nil then
         return {
             sent = false,
+            gone = true,
             reason = 'no agent process was recorded for ' .. short,
         }
     end
@@ -662,6 +665,7 @@ function M.send(block, pid, text)
     if fg == nil or fg.pid ~= pid or agent == nil then
         return {
             sent = false,
+            gone = true,
             reason = 'the agent no longer runs in ' .. short,
         }
     end

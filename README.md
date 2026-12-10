@@ -155,10 +155,10 @@ In a Rex pane, `H` pastes the feedback or the approval into an agent's pane
 and presses Enter.
 
 - A review opened for an agent sends to that agent only.
-- Without one, `H` opens a picker of the session's agents. Its first row
-  copies instead.
+- Without one, or when that agent no longer runs in its pane, `H` opens a
+  picker of the session's agents. Its first row copies instead.
 - iter copies instead, and says why, when the agent waits on a question or a
-  permission, or no longer runs in its pane.
+  permission, or when the session holds no agent to pick.
 - A review in a popup minimizes it after the feedback.
 - After an approval Rex shows the agent's pane, and the review ends.
 
