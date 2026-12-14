@@ -66,7 +66,7 @@ local function open_split()
     H.open(child)
     helpers.wait_until(child, V .. ':is_shown()')
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, V .. '.old ~= nil')
 end
 
@@ -224,7 +224,7 @@ T['gutter']['closes with the split and frees the image'] = function()
     local win = child.lua_get(V .. '.gutter.canvas.win')
     local id = child.lua_get(V .. '.gutter.canvas.id')
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, V .. '.old == nil')
 
     eq(child.lua_get('vim.api.nvim_win_is_valid(' .. win .. ')'), false)

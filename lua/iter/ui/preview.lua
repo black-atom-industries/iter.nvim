@@ -401,11 +401,11 @@ function Preview:diff_width()
     return width
 end
 
---- Show diffs in `doc_layout`, here and in every preview opened after.
----@param doc_layout IterDocLayout
-function Preview:set_layout(doc_layout)
-    diff_layout = doc_layout
-    self.view:set_layout(doc_layout)
+--- Show diffs in the layout the diff is not in, here and in every preview
+--- opened after.
+function Preview:toggle_layout()
+    diff_layout = self.view.layout == 'split' and 'unified' or 'split'
+    self.view:set_layout(diff_layout)
 end
 
 --- Wrap long lines of the diff, or stop, here and in every preview opened

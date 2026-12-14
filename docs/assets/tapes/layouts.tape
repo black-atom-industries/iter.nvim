@@ -37,9 +37,9 @@ Type "r"
 Sleep 2.5s
 Ctrl+U
 Sleep 3s
-Type "|"
+Type "gl"
 Sleep 3s
-Type "-"
+Type "gl"
 Sleep 2s
 Type "="
 Sleep 2.5s

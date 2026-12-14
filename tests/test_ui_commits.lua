@@ -615,7 +615,7 @@ T['files']['in the split layout the tree stays at the left edge'] = function()
     open_commits()
     child.type_keys('<CR>')
     shown_file(sha('HEAD~1'), sha('HEAD'), 'c.txt')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, C .. '.view.old ~= nil')
 
     eq(child.api.nvim_win_get_position(panel_win())[2], 0)
@@ -641,7 +641,7 @@ T['files']['under scrolloffpad a scrolled diff stays together and in bounds'] = 
     child.o.scrolloff = 11
     child.o.scrolloffpad = 99
     open_commits()
-    child.type_keys('<CR>', '|')
+    child.type_keys('<CR>', 'gl')
     helpers.wait_until(child, C .. '.view.old ~= nil')
 
     local function check()
@@ -680,7 +680,7 @@ end
 T['files']['a resize keeps the split panes even'] = function()
     child.o.columns = 200
     open_commits()
-    child.type_keys('<CR>', '|')
+    child.type_keys('<CR>', 'gl')
     helpers.wait_until(child, C .. '.view.old ~= nil')
 
     child.o.columns = 100

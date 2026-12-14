@@ -360,12 +360,8 @@ function Review:view_handlers()
         mode = function()
             self:toggle_mode()
         end,
-        split = function()
-            self.preview:set_layout('split')
-            self:render()
-        end,
-        unified = function()
-            self.preview:set_layout('unified')
+        layout = function()
+            self.preview:toggle_layout()
             self:render()
         end,
         wrap = function()
@@ -724,8 +720,8 @@ end
 ---@return [string, string][][]
 function Review:hints()
     local all = { 'mode', self.preview.all_files and 'one file' or 'all' }
-    local split = self.view.layout == 'split' and { 'unified', 'unified' }
-        or { 'split', 'split' }
+    local split =
+        { 'layout', self.view.layout == 'split' and 'unified' or 'split' }
 
     if self.changes.base ~= nil then
         return {
@@ -1364,12 +1360,8 @@ function Review:tree_handlers()
         mode = function()
             self:toggle_mode()
         end,
-        split = function()
-            self.preview:set_layout('split')
-            self:render()
-        end,
-        unified = function()
-            self.preview:set_layout('unified')
+        layout = function()
+            self.preview:toggle_layout()
             self:render()
         end,
         wrap = function()

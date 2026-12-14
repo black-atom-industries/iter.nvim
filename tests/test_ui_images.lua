@@ -89,7 +89,7 @@ end
 
 local function to_split()
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, V .. '.old ~= nil')
 end
 

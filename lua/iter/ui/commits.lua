@@ -470,9 +470,10 @@ function Commits:files_page()
             }
         end,
         hints = function()
-            local split = self.view.layout == 'split'
-                    and { 'unified', 'unified' }
-                or { 'split', 'split' }
+            local split = {
+                'layout',
+                self.view.layout == 'split' and 'unified' or 'split',
+            }
 
             return {
                 { { 'open', 'diff' }, split, { 'review', 'review' } },
@@ -762,11 +763,8 @@ function Commits:view_handlers()
         prev_hunk = function()
             self.view:jump_change(-1)
         end,
-        split = function()
-            self.diff:set_layout('split')
-        end,
-        unified = function()
-            self.diff:set_layout('unified')
+        layout = function()
+            self.diff:toggle_layout()
         end,
         wrap = function()
             self.diff:toggle_wrap()
@@ -804,8 +802,7 @@ function Commits:make_handlers()
         review = function()
             self:review()
         end,
-        split = view.split,
-        unified = view.unified,
+        layout = view.layout,
         wrap = view.wrap,
         counts = function()
             review_tree.toggle_counts(self.config.options)

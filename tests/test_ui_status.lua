@@ -523,8 +523,7 @@ T['tree']['? lists the keys with collapse and expand'] = function()
         ' I        Add the untracked file to .gitignore',
         ' r        Open the review tab',
         ' =        Toggle one file or all files',
-        ' |        Show the diff side by side',
-        ' -        Show the diff unified',
+        ' gl       Switch between side by side and unified',
         ' gw       Toggle wrapping long lines',
         ' gc       Toggle the line counts in the tree',
         ' q        Close',
@@ -642,8 +641,7 @@ T['diff']['? lists the keys of the diff'] = function()
         ' gf       Go to the line in the file',
         ' O        Open the file with the system application',
         ' =        Toggle one file or all files',
-        ' |        Show the diff side by side',
-        ' -        Show the diff unified',
+        ' gl       Switch between side by side and unified',
         ' gw       Toggle wrapping long lines',
         ' <C-j>    Focus the drawer or the file tree',
         ' q        Close',
@@ -1313,7 +1311,7 @@ T['hand back']['a restored session keeps the window and no buffer of iter'] = fu
     child.cmd('edit a.txt')
     open_status()
     wait_preview({ 'unstaged a.txt' })
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, S .. '.view.old ~= nil')
 
     local session = vim.fn.tempname()
@@ -1392,9 +1390,9 @@ T['hand back']['a width the user set stays through editor resizes, down to half 
     wait_preview({ 'unstaged dir/sub/d.txt' })
     local panel = child.lua_get(S .. '.panel.win')
 
-    child.type_keys('|')
+    child.type_keys('gl')
     eq(child.api.nvim_win_get_width(panel), 34)
-    child.type_keys('-')
+    child.type_keys('gl')
     eq(child.api.nvim_win_get_width(panel), 34)
 
     child.cmd('vertical resize 40')

@@ -985,7 +985,7 @@ end
 T['collapse']['works side by side'] = function()
     mark_reviewed('b.txt')
     open_all()
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.old ~= nil')
 
     local old = function()

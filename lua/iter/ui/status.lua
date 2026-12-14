@@ -812,11 +812,8 @@ local function diff_handlers(self)
         mode = function()
             self:set_all_files(not self.preview.all_files)
         end,
-        split = function()
-            self.preview:set_layout('split')
-        end,
-        unified = function()
-            self.preview:set_layout('unified')
+        layout = function()
+            self.preview:toggle_layout()
         end,
         wrap = function()
             self.preview:toggle_wrap()

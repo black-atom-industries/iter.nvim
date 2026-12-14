@@ -1769,8 +1769,7 @@ T['hunks']['? in the diff pane lists its keys'] = function()
                 ' r        Mark reviewed and go to the next file',
                 ' R        Remove the reviewed mark',
                 ' =        Toggle one file or all files',
-                ' |        Show the diff side by side',
-                ' -        Show the diff unified',
+                ' gl       Switch between side by side and unified',
                 ' gw       Toggle wrapping long lines',
                 ' y        Copy the annotation or file',
                 ' Y        Copy all annotations',
@@ -2013,7 +2012,7 @@ T['reviewed']['in the split layout at 70 columns the header fits beside the path
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.old ~= nil')
 
     local fit = child.lua_get([[(function()
@@ -3232,7 +3231,7 @@ T['uri'][':edit from the split left pane'] = function()
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
     cursor_on('a3 changed')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.old ~= nil')
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.view.old.win)')
 
@@ -3430,13 +3429,13 @@ T['uri']['buffer names are stable and carry no numbers'] = function()
         child.lua_get('vim.api.nvim_buf_get_name(' .. R .. '.view.buf)'),
         'iter://review#all'
     )
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.old ~= nil')
     eq(
         child.lua_get('vim.api.nvim_buf_get_name(' .. R .. '.view.old.buf)'),
         'iter://review#all#old'
     )
-    child.type_keys('-')
+    child.type_keys('gl')
     eq(#child.api.nvim_list_bufs(), bufs)
 
     cursor_on('a3 changed')
@@ -3513,7 +3512,7 @@ T['uri']['the tab label reads iter review'] = function()
     -- The left pane of the split layout, where uri() names the new line a
     -- deleted line lands on.
     cursor_on('a3 changed')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.old ~= nil')
     child.lua([[
         local old = require('iter').current_review.view.old

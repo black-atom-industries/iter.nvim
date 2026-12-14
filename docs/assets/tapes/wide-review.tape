@@ -29,7 +29,7 @@ Type ":Iter"
 Sleep 400ms
 Enter
 Sleep 1.2s
-Type "|"
+Type "gl"
 Sleep 1.5s
 Type "q"
 Sleep 600ms

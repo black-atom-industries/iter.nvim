@@ -540,7 +540,7 @@ T['keys']['<C-j> in the preview focuses the drawer; the map leaves with it'] = f
     eq(child.api.nvim_buf_is_valid(view_buf), false)
 end
 
-T['keys']['m, | and - switch the preview from the drawer and the pane'] = function()
+T['keys']['m and gl switch the preview from the drawer and the pane'] = function()
     open_drawer()
     wait_preview('unstaged deleted.txt')
 
@@ -551,16 +551,16 @@ T['keys']['m, | and - switch the preview from the drawer and the pane'] = functi
     helpers.wait_until(child, '#' .. sections .. ' > 1')
     eq(child.lua_get(D .. [[.preview.all_files]]), true)
 
-    child.type_keys('|')
+    child.type_keys('gl')
     eq(child.lua_get(D .. [[.view.layout]]), 'split')
 
-    child.type_keys('-')
+    child.type_keys('gl')
     eq(child.lua_get(D .. [[.view.layout]]), 'unified')
 
     child.lua([[vim.api.nvim_set_current_win(require('iter').drawer.view.win)]])
-    child.type_keys('|')
+    child.type_keys('gl')
     eq(child.lua_get(D .. [[.view.layout]]), 'split')
-    child.type_keys('-')
+    child.type_keys('gl')
     eq(child.lua_get(D .. [[.view.layout]]), 'unified')
     child.type_keys('=')
     eq(child.lua_get(D .. [[.preview.all_files]]), false)
@@ -1073,7 +1073,7 @@ end
 local HINT =
     '<Space> stage  d discard  I ignore  <CR> open  r review  = all files  ? help'
 local HINT_WIDE =
-    '<Space> stage  d discard  I ignore  <CR> open  r review  = all files  | split  ? help'
+    '<Space> stage  d discard  I ignore  <CR> open  r review  = all files  gl split  ? help'
 
 ---@param options string Lua table passed to setup(), with the status kept a drawer
 local function setup(options)
@@ -1114,7 +1114,7 @@ T['header']['the hint follows remapped keys'] = function()
 
     eq(
         chrome().hint,
-        'S stage  I ignore  <CR> open  r review  = all files  | split  ? help'
+        'S stage  I ignore  <CR> open  r review  = all files  gl split  ? help'
     )
 end
 
@@ -1276,8 +1276,7 @@ T['help']['? lists the current keys and closes on q, ? and <Esc>'] = function()
             ' I        Add the untracked file to .gitignore',
             ' r        Open the review tab',
             ' =        Toggle one file or all files',
-            ' |        Show the diff side by side',
-            ' -        Show the diff unified',
+            ' gl       Switch between side by side and unified',
             ' gw       Toggle wrapping long lines',
             ' q        Close',
             ' ?        Show the keys',

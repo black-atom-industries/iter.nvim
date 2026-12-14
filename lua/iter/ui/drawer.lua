@@ -65,7 +65,7 @@ local HINTS = {
     { 'open', 'open' },
     { 'review', 'review' },
     { 'mode', 'all files' },
-    { 'split', 'split' },
+    { 'layout', 'split' },
     { 'help', 'help' },
 }
 
@@ -216,11 +216,8 @@ function Drawer.open(opts)
         mode = function()
             self:set_all_files(not self.preview.all_files)
         end,
-        split = function()
-            self.preview:set_layout('split')
-        end,
-        unified = function()
-            self.preview:set_layout('unified')
+        layout = function()
+            self.preview:toggle_layout()
         end,
         wrap = function()
             self.preview:toggle_wrap()
@@ -316,11 +313,8 @@ function Drawer:make_handlers()
         mode = function()
             self:set_all_files(not self.preview.all_files)
         end,
-        split = function()
-            self.preview:set_layout('split')
-        end,
-        unified = function()
-            self.preview:set_layout('unified')
+        layout = function()
+            self.preview:toggle_layout()
         end,
         wrap = function()
             self.preview:toggle_wrap()
@@ -528,8 +522,8 @@ function Drawer:footer()
     local hints = vim.tbl_map(function(hint)
         if hint[1] == 'mode' and self.preview.all_files then
             return { 'mode', 'one file' }
-        elseif hint[1] == 'split' and self.view.layout == 'split' then
-            return { 'unified', 'unified' }
+        elseif hint[1] == 'layout' and self.view.layout == 'split' then
+            return { 'layout', 'unified' }
         end
 
         return hint

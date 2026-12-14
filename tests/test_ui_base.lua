@@ -362,11 +362,11 @@ T['diff']['= shows every file since the base in one scroll'] = function()
     )
 end
 
-T['diff']['| shows the diff side by side, the base on the left'] = function()
+T['diff']['gl shows the diff side by side, the base on the left'] = function()
     child.o.columns = 120
     H.open(child, 'Iter review main')
     H.wait_diff(child, 'base a.txt')
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. '.view.layout == "split"')
 
     local changed = child.lua_get([[vim.tbl_map(function(pane)
@@ -1171,7 +1171,7 @@ local function annotate_deleted(body, split)
 
     if split then
         child.lua([[vim.api.nvim_set_current_win(]] .. R .. [[.diff_win)]])
-        child.type_keys('|')
+        child.type_keys('gl')
         helpers.wait_until(child, R .. '.view.old ~= nil')
         child.lua([[
             local v = require('iter').current_review.view

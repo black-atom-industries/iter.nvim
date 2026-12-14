@@ -217,7 +217,7 @@ middle, the annotations on the right.
 | Key     | Does                                                     |
 | ------- | -------------------------------------------------------- |
 | `=`     | Show every file in one scroll                            |
-| `\|`    | Show old and new side by side                            |
+| `gl`    | Switch between side by side and unified                  |
 | `s` `u` | Stage or unstage the hunk, or the selected lines         |
 | `r`     | Mark the file reviewed and go to the next one            |
 | `R`     | Remove the reviewed mark                                 |
@@ -227,7 +227,7 @@ middle, the annotations on the right.
 - To review a branch or a pull request, check out its branch and press `b`, or
   run `:Iter review main`.
 
-![All files: = shows every file, r collapses each reviewed file to its header and moves to the next, | shows the diff side by side, - and = switch back](docs/assets/layouts.webp)
+![All files: = shows every file, r collapses each reviewed file to its header and moves to the next, gl switches to side by side and back, = switches back to one file](docs/assets/layouts.webp)
 
 [Review tab](#review-tab) has the bases, the layouts and every key.
 
@@ -425,7 +425,7 @@ below `drawer.breakpoint` columns.
   `annotate.review_breakpoint` tab columns, under the tree below that, and
   works like the [annotation sidebar](#annotation-sidebar).
 - `=` shows all files in one buffer, and `]f` and `[f` jump between them.
-- `|` shows the diff side by side. `a` in the left window annotates the old
+- `gl` shows the diff side by side. `a` in the left window annotates the old
   version.
 - In visual mode `s` and `u` stage only the selected lines.
 - `review.tree_width = 'auto'` fits the tree to the longest name, between
@@ -481,8 +481,7 @@ The status, as a sidebar or a drawer (`drawer`):
 | `I`       | `ignore`        | Add the untracked file to .gitignore         |
 | `r`       | `review`        | Open the review tab                          |
 | `=`       | `mode`          | Toggle one file or all files                 |
-| `\|`      | `split`         | Show the diff side by side                   |
-| `-`       | `unified`       | Show the diff unified                        |
+| `gl`      | `layout`        | Switch between side by side and unified      |
 | `gw`      | `wrap`          | Toggle wrapping long lines                   |
 | `gc`      | `counts`        | Toggle the line counts in the tree           |
 | `q`       | `close`         | Close                                        |
@@ -513,8 +512,7 @@ The review's file tree (`tree`):
 | `R`       | `unreviewed`    | Remove the reviewed mark                                    |
 | `b`       | `base`          | Pick what the review compares with                          |
 | `=`       | `mode`          | Toggle one file or all files                                |
-| `\|`      | `split`         | Show the diff side by side                                  |
-| `-`       | `unified`       | Show the diff unified                                       |
+| `gl`      | `layout`        | Switch between side by side and unified                     |
 | `gw`      | `wrap`          | Toggle wrapping long lines                                  |
 | `gc`      | `counts`        | Toggle the line counts in the tree                          |
 | `A`       | `annotate_file` | Annotate the file                                           |
@@ -551,8 +549,7 @@ The diff pane (`diff`), in the review tab and beside the status:
 | `r`       | `reviewed`        | Mark reviewed and go to the next file                                      |
 | `R`       | `unreviewed`      | Remove the reviewed mark                                                   |
 | `=`       | `mode`            | Toggle one file or all files                                               |
-| `\|`      | `split`           | Show the diff side by side                                                 |
-| `-`       | `unified`         | Show the diff unified                                                      |
+| `gl`      | `layout`          | Switch between side by side and unified                                    |
 | `gw`      | `wrap`            | Toggle wrapping long lines                                                 |
 | `y`       | `yank`            | Copy the annotation or file                                                |
 | `Y`       | `yank_all`        | Copy all annotations                                                       |
@@ -592,8 +589,7 @@ The commits tab (`commits`):
 | ------- | ------------- | ----------------------------------------------------------- |
 | `<CR>`  | `open`        | Open the commit's files, the selection's, or go to the diff |
 | `r`     | `review`      | Review from the commit, or the oldest selected one          |
-| `\|`    | `split`       | Show the diff side by side                                  |
-| `-`     | `unified`     | Show the diff unified                                       |
+| `gl`    | `layout`      | Switch between side by side and unified                     |
 | `gw`    | `wrap`        | Toggle wrapping long lines                                  |
 | `gc`    | `counts`      | Toggle the line counts in the tree                          |
 | `h`     | `collapse`    | Close the directory, or the file's directory                |

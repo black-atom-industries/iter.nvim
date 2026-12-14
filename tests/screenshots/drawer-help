@@ -1,17 +1,17 @@
 --|---------|---------|---------|---------|---------|---------|---------|---------|
 01|          D deleted.txt                                                   +0 −1 
 02|          @@ -1 +0,0 @@                                                         
-03|  1     - gon╭─────────────────────── Keys ───────────────────────╮             
-04|~            │ <CR>     Open the file and close the status        │             
-05|~            │ O        Open the file with the system application │             
-06|~            │ S gs     Stage or unstage the file                 │             
-07|~            │ u        Unstage the file                          │             
-08|~            │ <Space>  Stage or unstage the file or directory    │             
-09|~            │ I        Add the untracked file to .gitignore      │             
-10|~            │ r        Open the review tab                       │             
-11|~            │ =        Toggle one file or all files              │             
-12|~            │ |        Show the diff side by side                │             
-13|─────────────│ -        Show the diff unified                     │─────────────
+03|  1     - gone soon                                                             
+04|~            ╭─────────────────────── Keys ───────────────────────╮             
+05|~            │ <CR>     Open the file and close the status        │             
+06|~            │ O        Open the file with the system application │             
+07|~            │ S gs     Stage or unstage the file                 │             
+08|~            │ u        Unstage the file                          │             
+09|~            │ <Space>  Stage or unstage the file or directory    │             
+10|~            │ I        Add the untracked file to .gitignore      │             
+11|~            │ r        Open the review tab                       │             
+12|~            │ =        Toggle one file or all files              │             
+13|─────────────│ gl       Switch between side by side and unified   │─────────────
 14| HEAD main   │ gw       Toggle wrapping long lines                │   6 changes 
 15| Unstaged (5)│ q        Close                                     │             
 16| D deleted.tx│ ?        Show the keys                             │             
@@ -21,14 +21,14 @@
 20|             │ l        Select the column to the right            │             
 21| Recent commi╰────────────────────────────────────────────────────╯             
 22| 021b9c0  initial                                                            2h 
-23| <Space> stage  I ignore  <CR> open  r review  = all files  | split  ? help     
+23| <Space> stage  I ignore  <CR> open  r review  = all files  gl split  ? help    
 24|                                                                                
 
 --|---------|---------|---------|---------|---------|---------|---------|---------|
 01|00000000001100000000000000000000000000000000000000000000000000000000000000222222
 02|33333333334444444444444444444444444444444444444444444444444444444444444444444444
-03|55555555556667777777777777777777777778888887777777777777777777777776666666666666
-04|33333333333337777777777777777777777777777777777777777777777777777773333333333333
+03|55555555556666666666666666666666666666666666666666666666666666666666666666666666
+04|33333333333337777777777777777777777778888887777777777777777777777773333333333333
 05|33333333333337777777777777777777777777777777777777777777777777777773333333333333
 06|33333333333337777777777777777777777777777777777777777777777777777773333333333333
 07|33333333333337777777777777777777777777777777777777777777777777777773333333333333
@@ -47,5 +47,5 @@
 20|99999999999997777777777777777777777777777777777777777777777777777779999999999999
 21|=============7777777777777777777777777777777777777777777777777777779999999999999
 22|9BBBBBBB99999999999999999999999999999999999999999999999999999999999999999999BBBB
-23|9CCCCCCCBBBBBBBBCBBBBBBBBBCCCCBBBBBBBCBBBBBBBBBCBBBBBBBBBBBBCBBBBBBBBCBBBBB99999
+23|9CCCCCCCBBBBBBBBCBBBBBBBBBCCCCBBBBBBBCBBBBBBBBBCBBBBBBBBBBBBCCBBBBBBBBCBBBBB9999
 24|DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD

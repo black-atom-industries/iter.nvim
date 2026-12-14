@@ -64,10 +64,14 @@ local function open_review()
     helpers.wait_until(child, R .. [[.view:is_shown()]])
 end
 
---- Move into the diff pane and press `|`.
+--- Move into the diff pane and press `gl` unless it is side by side already.
 local function split()
     child.lua([[vim.api.nvim_set_current_win(]] .. R .. [[.diff_win)]])
-    child.type_keys('|')
+
+    if child.lua_get(R .. [[.view.layout]]) ~= 'split' then
+        child.type_keys('gl')
+    end
+
     helpers.wait_until(child, R .. [[.view.old ~= nil]])
 end
 
@@ -190,7 +194,7 @@ local T = new_set({
 
 T['split'] = new_set()
 
-T['split']['| shows the old side left, aligned with fillers'] = function()
+T['split']['gl shows the old side left, aligned with fillers'] = function()
     open_review()
 
     local before = child.lua_get([[(function()
@@ -278,7 +282,7 @@ T['split']['screenshot side by side'] = function()
     helpers.expect_screenshot(child, 'review-split')
 end
 
-T['split']['| and - are idempotent and - restores one pane'] = function()
+T['split']['gl switches to two panes and back to one'] = function()
     open_review()
 
     local before = child.lua_get([[(function()
@@ -291,15 +295,13 @@ T['split']['| and - are idempotent and - restores one pane'] = function()
     end)()]])
 
     split()
-    child.type_keys('|')
     eq(
         child.lua_get([[#vim.api.nvim_tabpage_list_wins(]] .. R .. [[.tab)]]),
         before[1] + 1
     )
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
-    child.type_keys('-')
 
     local after = child.lua_get([[(function()
         local r = ]] .. R .. [[
@@ -323,13 +325,31 @@ T['split']['| and - are idempotent and - restores one pane'] = function()
     eq(statusline(), 'review · f.lua · 1/1')
 end
 
-T['split']['- keeps the file header at the top of the window'] = function()
+T['split']['gl toggles unified, split, unified, split'] = function()
+    open_review()
+    child.lua([[vim.api.nvim_set_current_win(]] .. R .. [[.diff_win)]])
+    eq(child.lua_get(R .. [[.view.layout]]), 'unified')
+
+    child.type_keys('gl')
+    helpers.wait_until(child, R .. [[.view.old ~= nil]])
+    eq(child.lua_get(R .. [[.view.layout]]), 'split')
+
+    child.type_keys('gl')
+    helpers.wait_until(child, R .. [[.view.old == nil]])
+    eq(child.lua_get(R .. [[.view.layout]]), 'unified')
+
+    child.type_keys('gl')
+    helpers.wait_until(child, R .. [[.view.old ~= nil]])
+    eq(child.lua_get(R .. [[.view.layout]]), 'split')
+end
+
+T['split']['gl keeps the file header at the top of the window'] = function()
     open_review()
     split()
     cursor_on('right', 'local v = 3 + 0')
     child.lua([[vim.fn.winrestview({ topline = 1 })]])
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
 
     local view = child.lua_get([[(function()
@@ -342,11 +362,11 @@ T['split']['- keeps the file header at the top of the window'] = function()
     eq(view, { 1, 'local v = 3 + 0' })
 end
 
-T['split']['- from the left window moves into the right one'] = function()
+T['split']['gl from the left window moves into the right one'] = function()
     open_review()
     split()
     cursor_on('left', 'local v = 5')
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
 
     eq(
@@ -974,10 +994,10 @@ end
 
 T['drawer'] = new_set()
 
-T['drawer']['| and - in the tree switch the pane and keep the focus'] = function()
+T['drawer']['gl in the tree switches the pane and keeps the focus'] = function()
     open_review()
 
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old ~= nil]])
     eq(
         child.lua_get(
@@ -987,7 +1007,7 @@ T['drawer']['| and - in the tree switch the pane and keep the focus'] = function
     )
     eq(#left_lines(), #right_lines())
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
     eq(
         child.lua_get(
@@ -1035,7 +1055,7 @@ T['drawer']['diff.layout auto follows the width of the diff'] = function()
     eq(child.lua_get(R .. [[.view.old == nil]]), true)
 end
 
-T['drawer']['under diff.layout auto, - holds until a resize crosses'] = function()
+T['drawer']['under diff.layout auto, gl holds until a resize crosses'] = function()
     child.lua([[require('iter').setup({
         status = { style = 'drawer' },
         diff = { layout = 'auto' },
@@ -1046,7 +1066,7 @@ T['drawer']['under diff.layout auto, - holds until a resize crosses'] = function
     helpers.wait_until(child, R .. [[.view.layout == 'split']])
 
     split()
-    child.type_keys('-')
+    child.type_keys('gl')
     eq(child.lua_get(R .. [[.view.layout]]), 'unified')
 
     -- Still past the breakpoint: the pick holds.
@@ -1160,7 +1180,7 @@ T['drawer']['side by side splits only the window it opens in'] = function()
     eq(child.lua_get([[vim.wo.winfixwidth]]), false)
 end
 
-T['drawer']['| in the status drawer carries over to the review'] = function()
+T['drawer']['gl in the status drawer carries over to the review'] = function()
     local D = [[require('iter').drawer]]
     child.cmd('Iter')
     helpers.wait_until(
@@ -1168,7 +1188,7 @@ T['drawer']['| in the status drawer carries over to the review'] = function()
         D .. [[ ~= nil and ]] .. D .. [[.view:is_shown()]]
     )
 
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, D .. [[.view.old ~= nil]])
     open_review()
 
@@ -1177,10 +1197,10 @@ T['drawer']['| in the status drawer carries over to the review'] = function()
     eq(#left_lines(), #right_lines())
 end
 
-T['drawer']['- in the review carries over to the status drawer'] = function()
+T['drawer']['gl in the review carries over to the status drawer'] = function()
     local D = [[require('iter').drawer]]
     open_review()
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old ~= nil]])
     child.type_keys('q')
     child.cmd('Iter')
@@ -1189,7 +1209,7 @@ T['drawer']['- in the review carries over to the status drawer'] = function()
         D .. [[ ~= nil and ]] .. D .. [[.view.old ~= nil]]
     )
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, D .. [[.view.old == nil]])
     child.type_keys('q')
     open_review()
@@ -1208,7 +1228,7 @@ T['drawer']['selecting another file shows it on both sides'] = function()
     )
 
     open_review()
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old ~= nil]])
     child.type_keys('j')
     helpers.wait_until(child, [[(function()
@@ -1366,7 +1386,7 @@ end
 
 T['all files'] = new_set()
 
-T['all files']['m and | show every file on both sides'] = function()
+T['all files']['m and gl show every file on both sides'] = function()
     child.stop()
     helpers.cleanup(repo)
     repo = helpers.create_repo({
@@ -1464,11 +1484,11 @@ T['wrap']['gw wraps the unified layout only'] = function()
     child.type_keys('gw')
     eq(wraps(), { true })
 
-    child.type_keys('|')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old ~= nil]])
     eq(wraps(), { false, false })
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
     eq(wraps(), { true })
 
@@ -1487,7 +1507,7 @@ T['wrap']['gw in the split layout warns and wraps back in unified'] = function()
         '[iter] Wrap shows in the unified layout'
     )
 
-    child.type_keys('-')
+    child.type_keys('gl')
     helpers.wait_until(child, R .. [[.view.old == nil]])
     eq(wraps(), { true })
 end
