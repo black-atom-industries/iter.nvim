@@ -1287,6 +1287,21 @@ function Review:tree_handlers()
                 vim.api.nvim_set_current_win(self.diff_win)
             end
         end,
+        goto_file = function()
+            local file = self.tree:file()
+
+            if file == nil then
+                return
+            end
+
+            self:show_selection(false)
+
+            local _, section, row = self:first_change(file)
+
+            if section ~= nil then
+                self:goto_row(section.file, row or 1)
+            end
+        end,
         open_external = function()
             local node = self.tree:node()
 
@@ -2693,30 +2708,49 @@ function Review:advance_to(path)
     self:show_selection(false)
 
     local view = self.view
-    local index = document.find(view.document, Preview.key(file.items[1]))
+    local index, section, row = self:first_change(file)
 
-    if index == nil then
+    if index == nil or section == nil then
         return
     end
 
-    local section = view.document.sections[index]
-
     view:reveal(section.first, 'top')
+
+    if row ~= nil then
+        local lnum = document.line_of(view.document, index, row)
+
+        if lnum ~= nil then
+            local active = view:active()
+
+            vim.api.nvim_win_set_cursor(active.win, { lnum, 0 })
+            view:sync(active)
+        end
+    end
+end
+
+--- The section the view shows for the tree's `file` and the model row of
+--- its first change; nil without a section, a nil row without a change.
+---@param file IterTreeFile
+---@return integer? index
+---@return IterDocSection? section
+---@return integer? row
+function Review:first_change(file)
+    local doc = self.view.document
+    local index = document.find(doc, Preview.key(file.items[1]))
+
+    if index == nil then
+        return nil
+    end
+
+    local section = doc.sections[index]
 
     for row, file_row in ipairs(section.file.rows) do
         if file_row.kind == 'add' or file_row.kind == 'del' then
-            local lnum = document.line_of(view.document, index, row)
-
-            if lnum ~= nil then
-                local active = view:active()
-
-                vim.api.nvim_win_set_cursor(active.win, { lnum, 0 })
-                view:sync(active)
-            end
-
-            return
+            return index, section, row
         end
     end
+
+    return index, section, nil
 end
 
 --- Open the help float with the keys of the diff window, or of the tree
@@ -3091,8 +3125,14 @@ function Review:goto_file()
         return
     end
 
-    local file = section.file
+    self:goto_row(section.file, row or #section.file.rows)
+end
 
+--- Edit `file` in the tab the review came from, at the worktree line of
+--- model row `row`. A deleted file warns instead.
+---@param file IterFileDiff
+---@param row integer
+function Review:goto_row(file, row)
     local path = vim.fs.joinpath(self.changes.root, file.path)
 
     if vim.uv.fs_stat(path) == nil then
@@ -3100,7 +3140,7 @@ function Review:goto_file()
         return
     end
 
-    self:open_file(path, self.preview:worktree_line(file, row or #file.rows))
+    self:open_file(path, self.preview:worktree_line(file, row))
 end
 
 --- Edit `path`, an absolute file path, at `line` in the tab the review

@@ -37,6 +37,7 @@ local ACTIONS = {
     },
     tree = {
         { 'open', 'Open the diff, or open or close the directory' },
+        { 'goto_file', 'Go to the first change in the file' },
         { 'open_external', 'Open the file with the system application' },
         { 'stage', 'Stage or unstage the file or directory' },
         { 'unstage', 'Unstage the file or directory' },

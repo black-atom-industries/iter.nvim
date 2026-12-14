@@ -502,6 +502,7 @@ The review's file tree (`tree`):
 | Key       | Action          | Does                                                        |
 | --------- | --------------- | ----------------------------------------------------------- |
 | `<CR>`    | `open`          | Open the diff, or open or close the directory               |
+| `gf`      | `goto_file`     | Go to the first change in the file                          |
 | `O`       | `open_external` | Open the file with the system application                   |
 | `s`       | `stage`         | Stage or unstage the file or directory                      |
 | `u`       | `unstage`       | Unstage the file or directory                               |

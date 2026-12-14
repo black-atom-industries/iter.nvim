@@ -90,6 +90,7 @@ M.keys = {
     },
     tree = {
         open = '<CR>',
+        goto_file = 'gf',
         open_external = 'O',
         stage = 's',
         unstage = 'u',

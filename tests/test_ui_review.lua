@@ -838,6 +838,75 @@ T['goto']['gf with nohidden and unsaved changes warns and stays'] = function()
     eq(child.v.errmsg, '')
 end
 
+T['goto']['gf in the tree opens the first change of the file in the previous tab'] = function()
+    local origin = child.api.nvim_get_current_tabpage()
+    H.open(child)
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+    H.focus_list(child)
+    child.type_keys('gf')
+
+    eq(
+        goto_target(),
+        { line = 3, text = 'a3 changed', tab = origin, name = 'a.txt' }
+    )
+    eq(#child.api.nvim_list_tabpages(), 2)
+    eq(child.lua_get(R .. ':is_open()'), true)
+end
+
+T['goto']['gf in the tree on a partly staged file goes to the unstaged change'] = function()
+    local origin = child.api.nvim_get_current_tabpage()
+    H.open(child)
+    H.select(child, 'unstaged', 'b.txt')
+    H.wait_diff(child, 'unstaged b.txt')
+    H.focus_list(child)
+    child.type_keys('gf')
+
+    eq(goto_target(), { line = 1, text = 'top1', tab = origin, name = 'b.txt' })
+end
+
+T['goto']['gf in the tree shows the file of the row, not the one the diff shows'] = function()
+    local origin = child.api.nvim_get_current_tabpage()
+    H.open(child)
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+    H.focus_list(child)
+    child.lua(
+        [[local r = require('iter').current_review; r:select_path('b.txt')]]
+    )
+    child.type_keys('gf')
+
+    eq(goto_target(), { line = 1, text = 'top1', tab = origin, name = 'b.txt' })
+end
+
+T['goto']['gf in the tree on a directory does nothing'] = function()
+    H.open(child)
+    H.select(child, 'unstaged', 'd/x.txt')
+    H.focus_list(child)
+    child.type_keys('h')
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
+    child.type_keys('gf')
+
+    eq(child.lua_get(R .. '.panel.win == vim.api.nvim_get_current_win()'), true)
+    eq(#child.api.nvim_list_tabpages(), 2)
+    eq(child.lua_get('_G.notes'), {})
+end
+
+T['goto']['gf in the tree on a deleted file warns'] = function()
+    vim.fn.delete(vim.fs.joinpath(repo, 'a.txt'))
+    H.open(child)
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+    H.focus_list(child)
+    child.type_keys('gf')
+
+    eq(child.lua_get('_G.notes'), {
+        { '[iter] a.txt is deleted', vim.log.levels.WARN },
+    })
+    eq(child.lua_get(R .. '.panel.win == vim.api.nvim_get_current_win()'), true)
+    eq(#child.api.nvim_list_tabpages(), 2)
+end
+
 T['goto']['the view buffer is hermetic'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')

@@ -68,6 +68,7 @@ T['resolve()']['returns the defaults without options'] = function()
     eq(resolved.keys.drawer.hand_back, nil)
     eq(resolved.keys.tree.collapse, { 'h' })
     eq(resolved.keys.tree.expand, { 'l' })
+    eq(resolved.keys.tree.goto_file, { 'gf' })
     eq(resolved.keys.tree.edit, nil)
     eq(resolved.keys.tree.column_left, nil)
     eq(resolved.keys.annotate, {
@@ -527,6 +528,26 @@ T['keymap']['list() returns handled, bound actions in order'] = function()
             },
         }
     )
+end
+
+T['keymap']['list() offers goto_file in the tree after open'] = function()
+    local keys = config.resolve().keys.tree
+    local noop = function() end
+
+    eq(keymap.list('tree', keys, { goto_file = noop, open = noop }), {
+        {
+            action = 'open',
+            lhs = { '<CR>' },
+            desc = 'Open the diff, or open or close the directory',
+            modes = { 'n' },
+        },
+        {
+            action = 'goto_file',
+            lhs = { 'gf' },
+            desc = 'Go to the first change in the file',
+            modes = { 'n' },
+        },
+    })
 end
 
 T['keymap']['attach() maps a multi-mode action in each mode'] = function()
