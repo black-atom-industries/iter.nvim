@@ -131,12 +131,6 @@ the agent [opens a review](#open-a-review-from-rex).
    ```
 
 5. Restart your agent sessions or make sure otherwise that the skill is loaded.
-6. Optional: let agents ask for a review themselves with the
-   [`review-with-iter`](skills/review-with-iter/SKILL.md) skill:
-
-   ```sh
-   npx skills add black-atom-industries/iter.nvim
-   ```
 
 Notes:
 
@@ -288,6 +282,15 @@ Reviewed marks: 5 of 7 files. The user sets these marks to track their own progr
 ```
 
 [Rex Integration](#rex-integration) sets up sending into an agent's pane.
+
+Agents ask for a review themselves with the
+[`review-with-iter`](skills/review-with-iter/SKILL.md) skill. Outside Rex the
+agent says which folder to review, and you paste the verdict back; in Rex it
+opens the review for you.
+
+```sh
+npx skills add black-atom-industries/iter.nvim
+```
 
 ## Launch from the shell
 
