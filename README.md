@@ -901,6 +901,11 @@ leaves its side out. The other side still shows. Without an image on either
 side, or in every other terminal, the file shows its header alone, marked
 `binary`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/images-dark.webp">
+  <img alt="A changed logo in the review: the unified diff stacks the old and the new image, and gl puts them side by side" src="docs/assets/readme/images-light.webp">
+</picture>
+
 ### Files
 
 Annotations, reviewed marks and the branch's base live in
