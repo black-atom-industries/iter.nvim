@@ -1314,14 +1314,14 @@ function Review:row_file()
     return node --[[@as IterTreeFile?]]
 end
 
---- On a directory, close it or open it; on a file, `collapse` goes to its
---- directory and closes it.
----@param action 'toggle'|'collapse'|'expand'
+--- Fold the tree, and keep the cursor on its row or on the directory that
+--- closed over it.
+---@param action IterTreeFold
 function Review:fold(action)
-    local dir = self.tree:fold(action)
+    local node = self.tree:fold(action)
 
-    if dir ~= nil then
-        self:select_path(dir.path)
+    if node ~= nil then
+        self:select_path(node.path)
     end
 end
 
@@ -1463,6 +1463,15 @@ function Review:tree_handlers()
         end,
         expand = function()
             self:fold('expand')
+        end,
+        toggle_fold = function()
+            self:fold('toggle')
+        end,
+        collapse_all = function()
+            self:fold('collapse_all')
+        end,
+        expand_all = function()
+            self:fold('expand_all')
         end,
         close = function()
             self:close()

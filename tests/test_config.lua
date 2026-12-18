@@ -68,6 +68,13 @@ T['resolve()']['returns the defaults without options'] = function()
     eq(resolved.keys.drawer.hand_back, nil)
     eq(resolved.keys.tree.collapse, { 'h' })
     eq(resolved.keys.tree.expand, { 'l' })
+
+    for _, view in ipairs({ 'drawer', 'tree', 'commits' }) do
+        eq(resolved.keys[view].toggle_fold, { 'zo' })
+        eq(resolved.keys[view].collapse_all, { 'zm' })
+        eq(resolved.keys[view].expand_all, { 'zr' })
+    end
+
     eq(resolved.keys.tree.goto_file, { 'gf' })
     eq(resolved.keys.tree.staged, { 'gs' })
     eq(resolved.keys.drawer.staged, nil)

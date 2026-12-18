@@ -480,6 +480,33 @@ T['tree']['h and l close and open a directory, <CR> toggles it'] = function()
     eq(tree_rows()[1], ' ▸ d/')
 end
 
+T['tree']['zm closes every directory, zr opens them, zo toggles one'] = function()
+    H.open(child)
+    H.select(child, 'unstaged', 'd/x.txt')
+
+    local rows = tree_rows()
+
+    child.type_keys('zm')
+    eq(tree_rows()[1], ' ▸ d/')
+    eq(#tree_rows(), 4)
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
+
+    -- The directories stay closed across a refresh.
+    child.lua(R .. ':refresh()')
+    eq(tree_rows()[1], ' ▸ d/')
+
+    child.type_keys('zr')
+    eq(tree_rows(), rows)
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
+
+    child.type_keys('j', 'zo')
+    eq(tree_rows()[1], ' ▸ d/')
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
+
+    child.type_keys('zo')
+    eq(tree_rows(), rows)
+end
+
 T['tree']['h on a file closes its directory after a poll read the tree again'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'd/x.txt')

@@ -16,6 +16,8 @@ local M = {}
 ---@type boolean?
 local counts_shown = nil
 
+---@alias IterTreeFold 'toggle'|'collapse'|'expand'|'collapse_all'|'expand_all'
+
 ---@class IterReviewTreeOptions
 ---@field view IterView the keys view the page maps
 ---@field keys table<string, string[]> resolved keys of `view`
@@ -344,13 +346,52 @@ function Tree:toggle(dir)
     end
 end
 
+--- Close every directory, the ones inside closed directories included.
+--- Returns the node whose row the cursor belongs on: the top directory that
+--- holds the node under the cursor, or the node itself at the top level.
+---@return (IterTreeDir|IterTreeFile)?
+function Tree:collapse_all()
+    local node = self:node()
+
+    for _, row in ipairs(tree.rows(self.root, {})) do
+        if row.node.kind == 'dir' then
+            self.collapsed[row.node.path] = true
+
+            if
+                node ~= nil
+                and row.depth == 0
+                and vim.startswith(node.path, row.node.path)
+            then
+                node = row.node
+            end
+        end
+    end
+
+    return node
+end
+
+--- Open every directory. Returns the node under the cursor.
+---@return (IterTreeDir|IterTreeFile)?
+function Tree:expand_all()
+    self.collapsed = {}
+
+    return self:node()
+end
+
 --- Fold the directory under the cursor: `toggle` closes or opens it,
---- `collapse` closes it, `expand` opens it. On a file `collapse` closes the
---- file's directory. Returns the directory, whose row the cursor belongs
---- on, or nil when nothing applies.
----@param action 'toggle'|'collapse'|'expand'
----@return IterTreeDir?
+--- `collapse` closes it, `expand` opens it. On a file `toggle` and
+--- `collapse` close the file's directory. `collapse_all` and `expand_all`
+--- fold every directory. Returns the node whose row the cursor belongs on,
+--- or nil when nothing applies or no node is under the cursor.
+---@param action IterTreeFold
+---@return (IterTreeDir|IterTreeFile)?
 function Tree:fold(action)
+    if action == 'collapse_all' then
+        return self:collapse_all()
+    elseif action == 'expand_all' then
+        return self:expand_all()
+    end
+
     local node = self:node()
 
     if node == nil then
@@ -358,7 +399,7 @@ function Tree:fold(action)
     end
 
     if node.kind == 'file' then
-        local parent = action == 'collapse' and self:parent(node)
+        local parent = action ~= 'expand' and self:parent(node)
 
         if not parent then
             return nil

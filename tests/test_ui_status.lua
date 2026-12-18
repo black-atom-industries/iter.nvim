@@ -532,7 +532,38 @@ T['tree']['? lists the keys with collapse and expand'] = function()
         ' <C-u>    Scroll the diff up',
         " h        Close the directory, or the file's directory",
         ' l        Open the directory',
+        " zo       Toggle the directory, or close the file's directory",
+        ' zm       Close every directory',
+        ' zr       Open every directory',
     })
+end
+
+T['tree']['zm closes every directory, zr opens them, zo toggles one'] = function()
+    open_status()
+    move_to('dir/sub/d.txt')
+
+    child.type_keys('zm')
+    eq(vim.list_slice(panel_lines(), 4, 6), {
+        ' ▸ dir/',
+        ' ○ M a.txt                 +1 −1',
+        ' ◐ M b.txt                 +2 −2',
+    })
+    eq(cursor_path(), 'dir/')
+
+    child.type_keys('l')
+    eq(panel_lines()[5], '   ▸ sub/')
+
+    child.type_keys('zr')
+    eq(vim.list_slice(panel_lines(), 1, #ROWS), ROWS)
+    eq(cursor_path(), 'dir/')
+
+    move_to('dir/sub/d.txt')
+    child.type_keys('zo')
+    eq(panel_lines()[5], '   ▸ sub/')
+    eq(cursor_path(), 'dir/sub/')
+
+    child.type_keys('zo')
+    eq(vim.list_slice(panel_lines(), 1, #ROWS), ROWS)
 end
 
 T['diff'] = new_set()
@@ -985,6 +1016,25 @@ T['commits']['q after a summary gives the window back its buffer and options'] =
     eq(child.api.nvim_get_current_buf(), buf)
     eq(pane_opts(), PANE_OPTS)
     eq(#child.api.nvim_list_bufs(), 1)
+end
+
+T['commits']['zm and zr on a commit fold the tree and stay on it'] = function()
+    -- With fewer lines than rows the commits move up as the tree closes.
+    child.o.lines = 14
+    open_status()
+    to_commit()
+
+    local before = child.api.nvim_win_get_cursor(0)[1]
+
+    child.type_keys('zm')
+    eq(panel_lines()[4], ' ▸ dir/')
+    eq(child.lua_get(S .. '.tree:extra().subject'), 'initial')
+    eq(child.api.nvim_win_get_cursor(0)[1] < before, true)
+
+    child.type_keys('zr')
+    eq(vim.list_slice(panel_lines(), 1, #ROWS), ROWS)
+    eq(child.lua_get(S .. '.tree:extra().subject'), 'initial')
+    eq(child.api.nvim_win_get_cursor(0)[1], before)
 end
 
 T['commits']['s, u, d and I on a commit do nothing'] = function()

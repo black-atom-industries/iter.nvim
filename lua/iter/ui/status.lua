@@ -772,14 +772,29 @@ function Status:row_file()
     return node --[[@as IterTreeFile?]]
 end
 
---- On a directory, close it or open it; on a file, `collapse` goes to its
---- directory and closes it.
----@param action 'toggle'|'collapse'|'expand'
+--- Fold the tree, and keep the cursor on its row, on the directory that
+--- closed over it, or on its commit.
+---@param action IterTreeFold
 function Status:fold(action)
-    local dir = self.tree:fold(action)
+    local commit = self.tree:extra()
+    local node = self.tree:fold(action)
 
-    if dir ~= nil then
-        self:select_path(dir.path)
+    if node ~= nil then
+        self:select_path(node.path)
+        return
+    elseif commit == nil then
+        return
+    end
+
+    self:render()
+
+    for lnum, item in pairs(self.tree.extras) do
+        if item == commit then
+            self.quiet = true
+            self.panel:set_cursor(lnum)
+            self.quiet = false
+            return
+        end
     end
 end
 
@@ -973,6 +988,15 @@ function Status:handlers()
         end,
         expand = function()
             self:fold('expand')
+        end,
+        toggle_fold = function()
+            self:fold('toggle')
+        end,
+        collapse_all = function()
+            self:fold('collapse_all')
+        end,
+        expand_all = function()
+            self:fold('expand_all')
         end,
         close = function()
             self:close()

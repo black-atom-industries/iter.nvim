@@ -732,20 +732,20 @@ function Commits:back()
     self:preview()
 end
 
---- On a directory of the files, close it or open it; on a file,
---- `collapse` goes to its directory and closes it.
----@param action 'toggle'|'collapse'|'expand'
+--- Fold the tree of the files, and keep the cursor on its row or on the
+--- directory that closed over it.
+---@param action IterTreeFold
 function Commits:fold(action)
-    local dir = self.files and self.files:fold(action)
+    local node = self.files and self.files:fold(action)
 
-    if dir == nil then
+    if node == nil then
         return
     end
 
     self.quiet = true
     self.panel:render()
 
-    local lnum = self.files:line_of(dir.path)
+    local lnum = self.files:line_of(node.path)
 
     if lnum ~= nil then
         self.panel:set_cursor(lnum)
@@ -819,6 +819,15 @@ function Commits:make_handlers()
         end,
         expand = function()
             self:fold('expand')
+        end,
+        toggle_fold = function()
+            self:fold('toggle')
+        end,
+        collapse_all = function()
+            self:fold('collapse_all')
+        end,
+        expand_all = function()
+            self:fold('expand_all')
         end,
         close = function()
             if self.files ~= nil then

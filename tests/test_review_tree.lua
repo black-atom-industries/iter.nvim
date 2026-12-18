@@ -241,6 +241,68 @@ T['rows']['fold toggles, collapses and expands directories'] = function()
     eq(p:fold('toggle'), nil)
 end
 
+T['rows']['fold toggle on a file closes its directory'] = function()
+    local p = new_page({ change('lua/x.lua'), change('b.txt') })
+
+    p:render(30, 9)
+    p.lnum = 4
+
+    eq(p:fold('toggle').path, 'lua/')
+    eq(p.collapsed['lua/'], true)
+
+    p:render(30, 9)
+    p.lnum = 4
+
+    eq(p:node().path, 'b.txt')
+    eq(p:fold('toggle'), nil)
+end
+
+T['rows']['fold collapse_all and expand_all fold every directory'] = function()
+    local p = new_page({
+        change('docs/a.md'),
+        change('lua/iter/ui/x.lua'),
+        change('lua/iter/y.lua'),
+        change('b.txt'),
+    })
+
+    p:render(30, 12)
+    p.lnum = p:line_of('lua/iter/ui/x.lua') --[[@as integer]]
+
+    eq(p:fold('collapse_all').path, 'lua/iter/')
+
+    p:render(30, 12)
+    eq(
+        vim.list_slice(lines(), 3, 5),
+        { ' ▸ docs/', ' ▸ lua/iter/', ' M b.txt' }
+    )
+
+    -- The directories inside are closed too.
+    p.lnum = 4
+    p:fold('expand')
+    p:render(30, 12)
+    eq(vim.list_slice(lines(), 3, 7), {
+        ' ▸ docs/',
+        ' ▾ lua/iter/',
+        '   ▸ ui/',
+        '   M y.lua',
+        ' M b.txt',
+    })
+
+    p.lnum = 7
+    eq(p:fold('expand_all').path, 'b.txt')
+    p:render(30, 12)
+    eq(p.collapsed, {})
+    eq(#p.rows, 7)
+
+    p.lnum = p:line_of('b.txt') --[[@as integer]]
+    eq(p:fold('collapse_all').path, 'b.txt')
+
+    -- Off the rows, the directories fold all the same.
+    p.lnum = 1
+    eq(p:fold('expand_all'), nil)
+    eq(p.collapsed, {})
+end
+
 T['rows']['a partly staged path is one row'] = function()
     local p = new_page({ change('a.txt'), change('a.txt', 'staged') })
 

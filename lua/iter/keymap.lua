@@ -33,6 +33,12 @@ local ACTIONS = {
         { 'column_right', 'Select the column to the right' },
         { 'collapse', "Close the directory, or the file's directory" },
         { 'expand', 'Open the directory' },
+        {
+            'toggle_fold',
+            "Toggle the directory, or close the file's directory",
+        },
+        { 'collapse_all', 'Close every directory' },
+        { 'expand_all', 'Open every directory' },
     },
     tree = {
         { 'open', 'Open the diff, or open or close the directory' },
@@ -57,6 +63,12 @@ local ACTIONS = {
         { 'hand_back', HAND_BACK },
         { 'collapse', "Close the directory, or the file's directory" },
         { 'expand', 'Open the directory' },
+        {
+            'toggle_fold',
+            "Toggle the directory, or close the file's directory",
+        },
+        { 'collapse_all', 'Close every directory' },
+        { 'expand_all', 'Open every directory' },
         { 'close', 'Close' },
         { 'help', 'Show the keys' },
         { 'scroll_down', 'Scroll the diff down' },
@@ -131,6 +143,12 @@ local ACTIONS = {
         { 'counts', 'Toggle the line counts in the tree' },
         { 'collapse', "Close the directory, or the file's directory" },
         { 'expand', 'Open the directory' },
+        {
+            'toggle_fold',
+            "Toggle the directory, or close the file's directory",
+        },
+        { 'collapse_all', 'Close every directory' },
+        { 'expand_all', 'Open every directory' },
         { 'close', 'Back to the commits, or close' },
         { 'help', 'Show the keys' },
         { 'scroll_down', 'Scroll the summary or the diff down' },

@@ -545,7 +545,7 @@ T['files']['a long subject is cut by display cells'] = function()
     eq(vim.endswith(subject, '…'), true)
 end
 
-T['files']['h and l close and open a directory'] = function()
+T['files']['h, l, zo, zm and zr close and open directories'] = function()
     helpers.write_file(vim.fs.joinpath(repo, 'd', 'e.txt'), { 'e1' })
     helpers.write_file(vim.fs.joinpath(repo, 'd', 'f.txt'), { 'f1', 'f2' })
     helpers.write_file(vim.fs.joinpath(repo, 'a.txt'), { 'a1' })
@@ -579,6 +579,23 @@ T['files']['h and l close and open a directory'] = function()
     child.type_keys('h', '<CR>')
 
     eq(#page(), 8)
+
+    child.type_keys('j', 'zm')
+
+    eq(vim.list_slice(page(), 5), {
+        ' ▸ d/',
+        ' M a.txt                      −2',
+    })
+    eq(child.lua_get(C .. '.files:node().path'), 'd/')
+
+    child.type_keys('zr')
+
+    eq(vim.list_slice(page(), 5), rows)
+
+    child.type_keys('j', 'zo')
+
+    eq(#page(), 6)
+    eq(child.lua_get(C .. '.files:node().path'), 'd/')
 end
 
 T['files']['the panel grows for long names and the list takes it back'] = function()

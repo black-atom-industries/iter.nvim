@@ -489,31 +489,34 @@ require('iter').setup({
 
 The status, as a sidebar or a drawer (`drawer`):
 
-| Key       | Action          | Does                                         |
-| --------- | --------------- | -------------------------------------------- |
-| `<CR>`    | `open`          | Open the file and close the status           |
-| `O`       | `open_external` | Open the file with the system application    |
-| `s`       | `stage`         | Stage or unstage the file                    |
-| `u`       | `unstage`       | Unstage the file                             |
-| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory       |
-| `d`       | `discard`       | Discard changes in the file                  |
-| `I`       | `ignore`        | Add the untracked file to .gitignore         |
-| `r`       | `review`        | Open the review tab                          |
-| `=`       | `mode`          | Toggle one file or all files                 |
-| `gl`      | `layout`        | Switch between side by side and unified      |
-| `gw`      | `wrap`          | Toggle wrapping long lines                   |
-| `gc`      | `counts`        | Toggle the line counts in the tree           |
-| `q`       | `close`         | Close                                        |
-| `?`       | `help`          | Show the keys                                |
-| `<C-d>`   | `scroll_down`   | Scroll the diff down                         |
-| `<C-u>`   | `scroll_up`     | Scroll the diff up                           |
-| `h`       | `column_left`   | Select the column to the left                |
-| `l`       | `column_right`  | Select the column to the right               |
-| `h`       | `collapse`      | Close the directory, or the file's directory |
-| `l`       | `expand`        | Open the directory                           |
+| Key       | Action          | Does                                                |
+| --------- | --------------- | --------------------------------------------------- |
+| `<CR>`    | `open`          | Open the file and close the status                  |
+| `O`       | `open_external` | Open the file with the system application           |
+| `s`       | `stage`         | Stage or unstage the file                           |
+| `u`       | `unstage`       | Unstage the file                                    |
+| `<Space>` | `toggle_stage`  | Stage or unstage the file or directory              |
+| `d`       | `discard`       | Discard changes in the file                         |
+| `I`       | `ignore`        | Add the untracked file to .gitignore                |
+| `r`       | `review`        | Open the review tab                                 |
+| `=`       | `mode`          | Toggle one file or all files                        |
+| `gl`      | `layout`        | Switch between side by side and unified             |
+| `gw`      | `wrap`          | Toggle wrapping long lines                          |
+| `gc`      | `counts`        | Toggle the line counts in the tree                  |
+| `q`       | `close`         | Close                                               |
+| `?`       | `help`          | Show the keys                                       |
+| `<C-d>`   | `scroll_down`   | Scroll the diff down                                |
+| `<C-u>`   | `scroll_up`     | Scroll the diff up                                  |
+| `h`       | `column_left`   | Select the column to the left                       |
+| `l`       | `column_right`  | Select the column to the right                      |
+| `h`       | `collapse`      | Close the directory, or the file's directory        |
+| `l`       | `expand`        | Open the directory                                  |
+| `zo`      | `toggle_fold`   | Toggle the directory, or close the file's directory |
+| `zm`      | `collapse_all`  | Close every directory                               |
+| `zr`      | `expand_all`    | Open every directory                                |
 
-`collapse` and `expand` work in the sidebar, `column_left` and `column_right`
-in the drawer.
+The directory keys, from `collapse` to `expand_all`, work in the sidebar,
+`column_left` and `column_right` in the drawer.
 
 The review's file tree (`tree`):
 
@@ -541,6 +544,9 @@ The review's file tree (`tree`):
 | `H`       | `hand_back`     | Hand back the feedback, or the approval without annotations |
 | `h`       | `collapse`      | Close the directory, or the file's directory                |
 | `l`       | `expand`        | Open the directory                                          |
+| `zo`      | `toggle_fold`   | Toggle the directory, or close the file's directory         |
+| `zm`      | `collapse_all`  | Close every directory                                       |
+| `zr`      | `expand_all`    | Open every directory                                        |
 | `q`       | `close`         | Close                                                       |
 | `?`       | `help`          | Show the keys                                               |
 | `<C-d>`   | `scroll_down`   | Scroll the diff down                                        |
@@ -605,19 +611,22 @@ The help float (`help`) closes on `q`, `?` and `<Esc>`.
 
 The commits tab (`commits`):
 
-| Key     | Action        | Does                                                        |
-| ------- | ------------- | ----------------------------------------------------------- |
-| `<CR>`  | `open`        | Open the commit's files, the selection's, or go to the diff |
-| `r`     | `review`      | Review from the commit, or the oldest selected one          |
-| `gl`    | `layout`      | Switch between side by side and unified                     |
-| `gw`    | `wrap`        | Toggle wrapping long lines                                  |
-| `gc`    | `counts`      | Toggle the line counts in the tree                          |
-| `h`     | `collapse`    | Close the directory, or the file's directory                |
-| `l`     | `expand`      | Open the directory                                          |
-| `q`     | `close`       | Back to the commits, or close                               |
-| `?`     | `help`        | Show the keys                                               |
-| `<C-d>` | `scroll_down` | Scroll the summary or the diff down                         |
-| `<C-u>` | `scroll_up`   | Scroll the summary or the diff up                           |
+| Key     | Action         | Does                                                        |
+| ------- | -------------- | ----------------------------------------------------------- |
+| `<CR>`  | `open`         | Open the commit's files, the selection's, or go to the diff |
+| `r`     | `review`       | Review from the commit, or the oldest selected one          |
+| `gl`    | `layout`       | Switch between side by side and unified                     |
+| `gw`    | `wrap`         | Toggle wrapping long lines                                  |
+| `gc`    | `counts`       | Toggle the line counts in the tree                          |
+| `h`     | `collapse`     | Close the directory, or the file's directory                |
+| `l`     | `expand`       | Open the directory                                          |
+| `zo`    | `toggle_fold`  | Toggle the directory, or close the file's directory         |
+| `zm`    | `collapse_all` | Close every directory                                       |
+| `zr`    | `expand_all`   | Open every directory                                        |
+| `q`     | `close`        | Back to the commits, or close                               |
+| `?`     | `help`         | Show the keys                                               |
+| `<C-d>` | `scroll_down`  | Scroll the summary or the diff down                         |
+| `<C-u>` | `scroll_up`    | Scroll the summary or the diff up                           |
 
 The base picker and the agent picker of [Hand back in Rex](#hand-back-in-rex)
 (`picker`):
