@@ -2,6 +2,154 @@
 
 ## [0.7.0](https://github.com/black-atom-industries/iter.nvim/compare/v0.6.0...v0.7.0) (2026-12-18)
 
+### Highlights
+
+#### A file tree beside the diff
+
+`:Iter review` shows the changed files as a directory tree on the left, the diff in the middle and the annotations on the
+right. The annotations window opens with the first annotation, and in a tab narrower than 160 columns it sits under the
+tree. A row of the tree shows whether the file is staged (`●`), partly staged (`◐`) or unstaged (`○`), its changed lines,
+its annotations and its reviewed mark.
+
+`b` lists the bases in place of the tree and previews each one. `<Space>` stages or unstages a file or a whole directory.
+`zo` opens or closes a directory, `zm` closes all of them and `zr` opens them again. `gf` goes to the first change in the
+file, and `O` opens the file with the system application.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-review-dark.webp">
+  <img alt="The review tab: moving through the file tree shows each diff, a annotates a line and opens the annotations window, r marks the file reviewed and moves on, b lists the bases and previews each one, gs lists only the staged files" src="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-review-light.webp">
+</picture>
+
+#### Hand the review back to an agent
+
+`H` in the file tree or the annotations window hands the review back: the annotations as feedback, or an approval when
+there are none. The button at the bottom of the review says which one it is. Both are copied as Markdown under an
+`iter.nvim review` heading, so the agent reads them as a review. `export.clear` decides whether the annotations are
+cleared afterwards.
+
+In [Rex](https://www.superlogical.com/rex), `H` sends the review straight into the agent's pane, and a key in Rex or the
+agent itself opens a review in a tab, a split or a popup. `:Iter rex install` writes the Rex module, and
+[Rex Integration](https://github.com/black-atom-industries/iter.nvim/blob/v0.7.0/README.md#rex-integration) has the rest of
+the setup.
+
+The `review-with-iter` skill teaches an agent to ask for a review when its work is ready, with or without Rex:
+
+```sh
+npx skills add black-atom-industries/iter.nvim
+```
+
+#### The status as a sidebar
+
+`:Iter` opens the status at the left edge of the tab, with the diff of the file under the cursor in the window beside it.
+The diff takes the review's keys for moving between changes and for staging hunks or selected lines. The recent commits sit
+at the bottom, and `<CR>` on one opens it in the commits tab. `:Iter` again closes the status and gives the window its
+buffer back.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-status-dark.webp">
+  <img alt="The status sidebar: moving through the file tree shows each diff in the window beside it, s stages a file, a recent commit shows its summary, ? lists the keys, and q gives the window back to the file" src="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-status-light.webp">
+</picture>
+
+#### Ribbons between the two sides
+
+Side by side, bands show how a change on the left maps to the right, and the change under the cursor is tinted stronger.
+They need Ghostty or Kitty. Other terminals, tmux included, show filler rows instead. `gl` switches between side by side
+and unified.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-ribbons-dark.webp">
+  <img alt="gl switches the review to side by side, ribbons connect each change on the left with its place on the right, and ]c moves the stronger tint from change to change" src="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-ribbons-light.webp">
+</picture>
+
+#### Review only what is staged
+
+`gs` in the review's file tree lists only the staged files and shows only their staged changes, so you can review what the
+next commit takes. The counts, the reviewed progress and the review you hand back cover the staged changes. `gs` again
+lists all working changes.
+
+#### Commits in a tab of their own
+
+`:Iter commits` opens a tab with the commits on the left and the summary of the one under the cursor beside them. `<CR>`
+shows the commit's files as a tree with the diff beside it, `q` goes back to the list, and `r` reviews from the commit.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-commits-dark.webp">
+  <img alt="The commits tab: moving through the commits shows each summary, Enter opens the files of a commit as a tree with their diffs, q goes back to the list, and r opens the review from the commit" src="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/v0.7.0/docs/assets/changelog/0.7.0-commits-light.webp">
+</picture>
+
+#### Images in the diff
+
+A changed PNG, JPEG, WebP or GIF file shows its old and new image in the diff, in the terminals that draw ribbons. All but
+PNG need `magick` or macOS's `sips` to convert them.
+
+#### Important fixes
+
+- The review of a checked-out pull request compares with the branch the pull request targets, where it could compare the
+  branch with itself.
+- `]c` and `[c` stop at every block of changed lines, also when one hunk holds several.
+- Added and deleted rows stay visible under a colorscheme that hides them.
+- A file with glob characters in its name, such as `[id].tsx`, shows its own diff.
+- A deletion after a last line without a newline can be unstaged.
+- An annotation draft is saved only on the branch it was opened on.
+
+#### Upgrading from 0.6
+
+`:Iter` opens the status as a sidebar. To keep the float at the bottom of the window, set its style:
+
+```diff
++ status = { style = 'drawer' }
+```
+
+`:Iter` and `iter.status()` close the status when it is already open in the tab. A mapping that should only open or focus it
+calls `open_status()`:
+
+```diff
+- require('iter').status()
++ require('iter').open_status()
+```
+
+`<Space>` stages and unstages in iter's windows, as soon as you press it. If it is your leader, your leader mappings don't
+work there until you unmap it:
+
+```diff
++ keys = {
++     drawer = { toggle_stage = false },
++     tree = { toggle_stage = false },
++     diff = { toggle_stage = false },
++ }
+```
+
+One key switches the layout, in every view that had the two old ones:
+
+```diff
+- |   side by side
+- -   unified
++ gl  switch between side by side and unified
+```
+
+In `keys`, the `split` and `unified` actions are now `layout`, and the `review_drawer` view is now `tree`, without its
+`edit`, `column_left` and `column_right` actions:
+
+```diff
+- keys = { review_drawer = { split = '|', unified = '-' } }
++ keys = { tree = { layout = '|' } }
+```
+
+`drawer.wide_breakpoint` is gone together with the review drawer, and setting it raises an error:
+
+```diff
+- drawer = { wide_breakpoint = 160 }
+```
+
+In the review, `iter.sidebar()` and `:Iter annotate` open or focus the annotations window and never close it.
+
+`iter.review()` takes no `side` argument, `require('iter').commits_drawer` is now `current_commits`, and the highlight group
+`IterCommitBody` is gone:
+
+```diff
+- require('iter').commits_drawer
++ require('iter').current_commits
+```
 
 ### ⚠ BREAKING CHANGES
 
