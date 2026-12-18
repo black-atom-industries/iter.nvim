@@ -1,11 +1,8 @@
-# Run from an empty directory: REPO=<iter.nvim> BLACK_ATOM=<black-atom/adapters/nvim> vhs "$REPO/docs/assets/tapes/review.tape"
-# Then overlay frames/frame-text-* with frames/frame-cursor-*, pad 40px with the background, and encode:
-# magick -delay 1x50 -loop 0 'composed/f*.png' -define webp:lossless=true -define webp:method=4 review.webp
+# Records one color scheme per run, with the terminal lane of the nbr-record-clip skill, which sets theme, font and CLIP_SCHEME.
+# It needs REPO=<iter.nvim> and BLACK_ATOM=<black-atom/adapters/nvim>.
 Output frames/
 Set Shell bash
-Set FontFamily "TX-02, FiraCode Nerd Font Mono"
 Set LineHeight 1.15
-Set Theme {"name":"Black Atom Minium Sienna Light","background":"#ece3da","foreground":"#3d393a","selection":"#d2c9c1","cursor":"#ff7b26","black":"#585455","red":"#f14d4c","green":"#819e00","yellow":"#cd7b00","blue":"#00a3e9","magenta":"#a49c9a","cyan":"#c4bcb9","white":"#c4bcb9","brightBlack":"#676261","brightRed":"#f14d4c","brightGreen":"#819e00","brightYellow":"#cd7b00","brightBlue":"#00a3e9","brightMagenta":"#a49c9a","brightCyan":"#c4bcb9","brightWhite":"#c4bcb9"}
 Set FontSize 18
 Set Width 2600
 Set Height 1450
@@ -40,7 +37,13 @@ Sleep 1s
 Enter
 Sleep 1s
 Type "]c"
-Sleep 1s
+Sleep 400ms
+Type "]c"
+Sleep 400ms
+Type "]c"
+Sleep 400ms
+Type "]c"
+Sleep 800ms
 Type "j"
 Sleep 600ms
 Type "a"
@@ -60,4 +63,8 @@ Sleep 1.5s
 Type "j"
 Sleep 1.5s
 Type "q"
+Sleep 1.5s
+Type "gs"
+Sleep 2s
+Type "gs"
 Sleep 1.5s

@@ -14,7 +14,9 @@ vim.o.tabline = "%!v:lua.require'iter'.tabline()"
 
 if vim.env.BLACK_ATOM ~= nil and vim.env.BLACK_ATOM ~= '' then
     vim.opt.runtimepath:append(vim.env.BLACK_ATOM)
-    vim.cmd.colorscheme('black-atom-minium-sienna-light')
+    vim.cmd.colorscheme(
+        'black-atom-default-' .. (vim.env.CLIP_SCHEME or 'dark')
+    )
 end
 
 require('iter').setup()

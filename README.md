@@ -17,7 +17,10 @@ loop:
 
 iter does not commit, push or pull, and it does not talk to a host ([ADR 1](docs/adr/0001-iter-reviews-and-hands-back.md)). Keep a Git plugin such as [mini.git](https://github.com/nvim-mini/mini-git) for that.
 
-![The review tab: moving through the file tree previews each diff, a annotates a line, r marks the file reviewed and moves on, b lists the bases and previews each one](docs/assets/review.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/review-dark.webp">
+  <img alt="The review tab: moving through the file tree shows each diff, a annotates a line and opens the annotations window, r marks the file reviewed and moves on, b lists the bases and previews each one, gs lists only the staged files" src="docs/assets/readme/review-light.webp">
+</picture>
 
 ## Contents
 
@@ -210,7 +213,10 @@ file under the cursor beside it.
 | `I`         | Add an untracked path to `.gitignore`  |
 | `r`         | Open the review                        |
 
-![The status sidebar: moving through the file tree shows each diff in the window beside it, a partly staged file shows its unstaged and staged changes, s stages a file, a recent commit shows its summary, ? lists the keys, and q gives the window back to the file](docs/assets/status.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/status-dark.webp">
+  <img alt="The status sidebar: moving through the file tree shows each diff in the window beside it, s stages a file, a recent commit shows its summary, ? lists the keys, and q gives the window back to the file" src="docs/assets/readme/status-light.webp">
+</picture>
 
 [Status](#status) has the icons, the drawer style and every key.
 
@@ -235,7 +241,10 @@ middle, the annotations on the right.
 - To review a branch or a pull request, check out its branch and press `b`, or
   run `:Iter review main`.
 
-![All files: = shows every file, r collapses each reviewed file to its header and moves to the next, gl switches to side by side and back, = switches back to one file](docs/assets/layouts.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/layouts-dark.webp">
+  <img alt="All files: = shows every file, r collapses each reviewed file to its header and moves to the next, gl switches to side by side and back, = switches back to one file" src="docs/assets/readme/layouts-light.webp">
+</picture>
 
 [Review tab](#review-tab) has the bases, the layouts and every key.
 
@@ -460,6 +469,11 @@ the one under the cursor beside it.
   the cursor. A merge commit diffs against its first parent.
 - `r` opens the review from the commit, or from the oldest selected one.
 - The diff is for reading: it shows no annotations and stages nothing.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/commits-dark.webp">
+  <img alt="The commits tab: moving through the commits shows each summary, Enter opens the files of a commit as a tree with their diffs, q goes back to the list, and r opens the review from the commit" src="docs/assets/readme/commits-light.webp">
+</picture>
 
 ### Annotation sidebar
 
@@ -860,6 +874,11 @@ In the split layout, bands between the two sides show how a change maps from
 one side to the other. They need Ghostty or Kitty; every other terminal, tmux
 included, shows `╱` filler rows instead
 ([ADR 6](docs/adr/0006-split-ribbons-depend-on-a-graphics-probe.md)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/ribbons-dark.webp">
+  <img alt="gl switches the review to side by side, ribbons connect each change on the left with its place on the right, and ]c moves the stronger tint from change to change" src="docs/assets/readme/ribbons-light.webp">
+</picture>
 
 ### Images
 
