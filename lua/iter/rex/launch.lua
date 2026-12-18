@@ -2,7 +2,8 @@
 ---
 ---   nvim --headless --clean -l <iter>/lua/iter/rex/launch.lua --block <id>
 ---     --session <id> [--placement tab|split|popup] [--reuse 0|1] [--base REF]
----     [--module-version N] [--tmpdir DIR] [--user NAME]
+---     [--width N] [--height N] [--module-version N] [--tmpdir DIR]
+---     [--user NAME]
 ---
 --- It reviews the repository of the block's foreground program and aims the
 --- review at that block when an agent runs there; a shell or an editor gets
@@ -24,6 +25,8 @@ local M = {}
 ---@field session string
 ---@field placement 'tab'|'split'|'popup'
 ---@field reuse boolean
+---@field width number the popup's width as a fraction of the window
+---@field height number the popup's height as a fraction of the window
 ---@field base? string
 ---@field module? string
 ---@field tmpdir? string
@@ -35,8 +38,8 @@ local TERMINAL = 'com.superlogical.terminal'
 -- doesn't count.
 local PROBE_MS = 2000
 
--- The popup's `[x, y, w, h]`, as fractions of the window, as in plannotator-tui.
-local POPUP_BOUNDS = { 0.05, 0.075, 0.9, 0.85 }
+-- The popup's size as fractions of the window, as in plannotator-tui.
+local POPUP_SIZE = { width = 0.9, height = 0.85 }
 
 local PLACEMENTS = { tab = true, split = true, popup = true }
 
@@ -45,6 +48,8 @@ local FLAGS = {
     ['--session'] = 'session',
     ['--placement'] = 'placement',
     ['--reuse'] = 'reuse',
+    ['--width'] = 'width',
+    ['--height'] = 'height',
     ['--base'] = 'base',
     ['--module-version'] = 'module',
     ['--tmpdir'] = 'tmpdir',
@@ -106,6 +111,23 @@ local function parse(argv)
         return nil, '--reuse takes 0 or 1'
     end
 
+    local size = {}
+
+    for name, default in pairs(POPUP_SIZE) do
+        local value = values[name] == nil and default or tonumber(values[name])
+
+        if value == nil or not (value > 0 and value <= 1) then
+            return nil,
+                string.format(
+                    '%s takes a number above 0 and up to 1: %s',
+                    name,
+                    values[name]
+                )
+        end
+
+        size[name] = value
+    end
+
     -- The base goes into a new pane's command, which a login shell starts,
     -- so it holds only the characters of a ref.
     if values.base ~= nil and not values.base:match('^[%w%._/@{}%^~:+-]+$') then
@@ -118,6 +140,8 @@ local function parse(argv)
         session = str(values.session) or values.block,
         placement = placement,
         reuse = values.reuse ~= '0' and placement ~= 'popup',
+        width = size.width,
+        height = size.height,
         base = str(values.base),
         module = str(values.module),
         tmpdir = str(values.tmpdir) or str(vim.env.TMPDIR),
@@ -447,7 +471,13 @@ local function open_pane(opts, cwd, root, pid)
 
         local opened, open_err = api(opts, 'session.new_layer', {
             window_id = window,
-            bounds = POPUP_BOUNDS,
+            -- Centred: `[x, y, w, h]`, as fractions of the window.
+            bounds = {
+                (1 - opts.width) / 2,
+                (1 - opts.height) / 2,
+                opts.width,
+                opts.height,
+            },
             focus = true,
             layout = layout,
         })

@@ -211,6 +211,8 @@ T['the module']['defines iter_review with its arguments and binds no key'] = fun
         placement = 'string?',
         reuse = 'boolean?',
         toggle = 'boolean?',
+        width = 'number?',
+        height = 'number?',
         base = 'string?',
     })
     eq(child.lua_get([[_G.rex.bind]]), vim.NIL)
@@ -262,6 +264,16 @@ T['the module']['takes a call over setup over the defaults'] = function()
         '1',
         'main',
     })
+end
+
+T['the module']['passes the popup size of setup, and a call over it'] = function()
+    child.lua([[_G.module.setup({ width = 0.95, height = 1 })]])
+
+    run_action(AGENT)
+    eq({ exec_arg('--width'), exec_arg('--height') }, { '0.95', '1' })
+
+    run_action(AGENT, { width = 0.6 })
+    eq({ exec_arg('--width'), exec_arg('--height') }, { '0.6', '1' })
 end
 
 T['the module']['shows the launcher error'] = function()

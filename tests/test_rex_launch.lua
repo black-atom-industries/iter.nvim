@@ -110,6 +110,13 @@ T['arguments']['are checked before Rex is asked'] = function()
         'iter: --base needs a value\n'
     )
 
+    for _, size in ipairs({ '0', '-0.5', '1.2', '90%', 'nan' }) do
+        eq(
+            L.launch(child, L.argv({ '--width', size })).stderr,
+            'iter: width takes a number above 0 and up to 1: ' .. size .. '\n'
+        )
+    end
+
     for _, base in ipairs({ 'main;rm -rf ~', "it's", 'a b', 'x|!ls', '$(id)' }) do
         eq(L.launch(child, L.argv({ '--base', base })), {
             code = 1,
@@ -260,12 +267,36 @@ T['a new Neovim']['opens in a popup over the agent'] = function()
             method = 'session.new_layer',
             args = {
                 window_id = L.TAB_API,
-                bounds = { 0.05, 0.075, 0.9, 0.85 },
+                bounds = { (1 - 0.9) / 2, (1 - 0.85) / 2, 0.9, 0.85 },
                 focus = true,
                 layout = layout(),
             },
         },
     })
+end
+
+T['a new Neovim']['opens in a centred popup of the given size'] = function()
+    ---@param args string[]
+    ---@return number[]
+    local function bounds(args)
+        local before = #L.api_calls(child)
+
+        eq(
+            L.launch(child, L.argv({ '--placement', 'popup', unpack(args) })),
+            OK
+        )
+
+        return L.api_calls(child)[before + 2].args.bounds
+    end
+
+    eq(bounds({ '--width', '0.5', '--height', '0.75' }), {
+        0.25,
+        0.125,
+        0.5,
+        0.75,
+    })
+    eq(bounds({ '--width', '1', '--height', '1' }), { 0, 0, 1, 1 })
+    eq(bounds({ '--height', '0.5' }), { (1 - 0.9) / 2, 0.25, 0.9, 0.5 })
 end
 
 T['a new Neovim']['reviews against a base'] = function()

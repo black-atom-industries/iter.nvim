@@ -19,6 +19,8 @@
 --                      with popups, like any toggled popup: the key hides the
 --                      tab's review popup when it has focus, else brings it
 --                      back; default false
+--   width, height = 0.9, 0.85
+--                      the size of a new popup, as fractions of the window
 -- For each key or `rex do` call only:
 --   base = 'main'      what the review compares with
 --
@@ -34,7 +36,7 @@ local rex = rex
 local M = {}
 
 -- Goes up whenever this file changes, so iter can tell an outdated module.
-M.version = 4
+M.version = 5
 
 -- Rex runs actions with a bare environment, so `:Iter rex install` fills in
 -- absolute paths, the temp folder and the user name.
@@ -73,9 +75,11 @@ local function launch(ctx, options)
         M.user,
     }
 
-    if options.base ~= nil then
-        argv[#argv + 1] = '--base'
-        argv[#argv + 1] = options.base
+    for _, name in ipairs({ 'width', 'height', 'base' }) do
+        if options[name] ~= nil then
+            argv[#argv + 1] = '--' .. name
+            argv[#argv + 1] = tostring(options[name])
+        end
     end
 
     local r, err =
@@ -175,6 +179,8 @@ function M.run(opts, ctx, args)
         placement = option('placement'),
         reuse = option('reuse'),
         toggle = option('toggle'),
+        width = option('width'),
+        height = option('height'),
         base = args.base,
     }
 
@@ -204,6 +210,8 @@ function M.setup(opts)
             placement = 'string?',
             reuse = 'boolean?',
             toggle = 'boolean?',
+            width = 'number?',
+            height = 'number?',
             base = 'string?',
         },
         run = function(ctx, args)

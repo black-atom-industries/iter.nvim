@@ -187,10 +187,13 @@ The options, in `setup` and for each key or `rex do` call:
 | `placement` | `'tab'`, `'split'`, `'popup'` | `'tab'` | Where a new Neovim opens: a tab of its own, a split beside the pane, a popup over it |
 | `reuse`     | `true`, `false`               | `true`  | For a tab or a split, review in a Neovim already open in the session and repository  |
 | `toggle`    | `true`, `false`               | `false` | With popups, the key hides the tab's review popup and brings it back                 |
+| `width`     | above `0`, up to `1`          | `0.9`   | The width of a new popup, as a fraction of the window                                |
+| `height`    | above `0`, up to `1`          | `0.85`  | The height of a new popup, as a fraction of the window                               |
 | `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`          |
 
 ```lua
 rex.bind('cmd+shift+r', 'iter_review', { placement = 'split', reuse = false })
+rex.bind('cmd+alt+r', 'iter_review', { placement = 'popup', width = 1, height = 1 })
 ```
 
 ## The loop
