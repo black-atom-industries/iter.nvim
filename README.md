@@ -882,8 +882,10 @@ included, shows `╱` filler rows instead
 
 ### Images
 
-A changed image file shows its image in the diff, in the terminals that draw
-ribbons. PNG files show as they are. JPEG, WebP and GIF (its first frame) files
+A changed image file shows its image in the diff. This needs a terminal with the
+[Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/)
+and its Unicode placeholders, such as Ghostty or Kitty, and it doesn't work
+inside tmux. PNG files show as they are. JPEG, WebP and GIF (its first frame) files
 convert to PNG through `magick`, then through macOS's `sips` when `magick` is
 missing or fails on a file; without either, only PNG files show. An SVG file
 keeps its text diff, or shows `binary` where git diffs it as binary, since a

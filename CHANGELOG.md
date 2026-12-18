@@ -79,8 +79,9 @@ shows the commit's files as a tree with the diff beside it, `q` goes back to the
 
 #### Images in the diff
 
-A changed PNG, JPEG, WebP or GIF file shows its old and new image in the diff, in the terminals that draw ribbons. All but
-PNG need `magick` or macOS's `sips` to convert them.
+A changed PNG, JPEG, WebP or GIF file shows its old and new image in the diff. This needs a terminal with the
+[Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/) and its Unicode placeholders, such as
+Ghostty or Kitty, and it doesn't work inside tmux. All but PNG also need `magick` or macOS's `sips` to convert them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/5101ac452d813c380cca3a108ea2677794e69ab5/docs/assets/readme/images-dark.webp">
