@@ -253,8 +253,8 @@ middle, the annotations on the right.
 
 ### Hand back
 
-`H` in the review hands it back: feedback when it has annotations, else an
-approval.
+`H` in the review's file tree or annotations window hands it back: feedback
+when it has annotations, else an approval.
 
 | Where       | With annotations                         | Without annotations |
 | ----------- | ---------------------------------------- | ------------------- |
@@ -570,7 +570,7 @@ The diff pane (`diff`), in the review tab and beside the status:
 | `gw`      | `wrap`            | Toggle wrapping long lines                                                 |
 | `y`       | `yank`            | Copy the annotation or file                                                |
 | `Y`       | `yank_all`        | Copy all annotations                                                       |
-| `H`       | `hand_back`       | Hand back the feedback, or the approval without annotations, in the review |
+| unmapped  | `hand_back`       | Hand back the feedback, or the approval without annotations, in the review |
 | `<C-j>`   | `focus_drawer`    | Focus the drawer or the file tree                                          |
 | `q`       | `close`           | Close                                                                      |
 | `?`       | `help`            | Show the keys                                                              |

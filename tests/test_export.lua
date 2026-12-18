@@ -991,15 +991,32 @@ T['hand back']['H uses the configured approval'] = function()
     )
 end
 
-T['hand back']['H in the diff pane leaves the count out once reviewed'] = function()
-    open_review()
-    child.type_keys('r')
-    helpers.wait_until(child, R .. [[.reviewed['a.lua'] == 'reviewed']])
+local function enter_diff()
     child.type_keys('<CR>')
     helpers.wait_until(
         child,
         [[vim.api.nvim_get_current_win() == ]] .. R .. [[.diff_win]]
     )
+end
+
+T['hand back']["H in the diff pane is Vim's own"] = function()
+    open_review()
+    enter_diff()
+    child.type_keys('H')
+
+    eq(child.fn.maparg('H', 'n'), '')
+    eq(child.lua_get('_G.echoes'), {})
+    eq(child.fn.getreg('"'), '')
+end
+
+T['hand back']['a key set for the diff pane leaves the count out once reviewed'] = function()
+    child.lua(
+        [[require('iter').setup({ keys = { diff = { hand_back = 'H' } } })]]
+    )
+    open_review()
+    child.type_keys('r')
+    helpers.wait_until(child, R .. [[.reviewed['a.lua'] == 'reviewed']])
+    enter_diff()
     child.type_keys('H')
     helpers.wait_until(child, [[#_G.echoes == 1]])
     eq(child.fn.getreg('"'), approval_text('the working changes') .. '\n')

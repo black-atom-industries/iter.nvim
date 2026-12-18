@@ -64,7 +64,7 @@ T['resolve()']['returns the defaults without options'] = function()
     eq(resolved.keys.tree.yank, { 'y' })
     eq(resolved.keys.tree.yank_all, { 'Y' })
     eq(resolved.keys.tree.hand_back, { 'H' })
-    eq(resolved.keys.diff.hand_back, { 'H' })
+    eq(resolved.keys.diff.hand_back, {})
     eq(resolved.keys.drawer.hand_back, nil)
     eq(resolved.keys.tree.collapse, { 'h' })
     eq(resolved.keys.tree.expand, { 'l' })
@@ -592,13 +592,15 @@ T['keymap']['describes every default action'] = function()
     local keys = config.resolve().keys
 
     for view, actions in pairs(keys) do
-        local handlers = {}
+        local handlers, mapped = {}, {}
 
-        for action in pairs(actions) do
+        -- list() leaves out an action without a key.
+        for action, lhs in pairs(actions) do
             handlers[action] = function() end
+            mapped[action] = #lhs > 0 and lhs or { 'x' }
         end
 
-        eq(#keymap.list(view, actions, handlers), vim.tbl_count(actions))
+        eq(#keymap.list(view, mapped, handlers), vim.tbl_count(actions))
     end
 end
 
