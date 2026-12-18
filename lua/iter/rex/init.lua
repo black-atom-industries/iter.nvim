@@ -59,6 +59,20 @@ end
 -- The longest title a name keeps, in characters.
 local NAME_CHARS = 28
 
+-- The keys that empty an agent's input wherever its cursor is: to the end,
+-- then delete backwards, two presses a line. In Claude Code's Vim normal mode
+-- End does nothing, so Delete takes what is left of the last line. Ctrl+K
+-- does nothing through `rex send-key`, and Ctrl+C and Escape would interrupt
+-- a working agent.
+local CLEAR_KEYS = vim.iter({
+    vim.fn['repeat']({ 'down' }, 50),
+    'end',
+    vim.fn['repeat']({ 'ctrl+u' }, 100),
+    vim.fn['repeat']({ 'delete' }, 200),
+})
+    :flatten()
+    :totable()
+
 ---@type { inside?: boolean, env_read: boolean, pending?: IterRexTarget, warned?: boolean, owned?: boolean }
 local state = { env_read = false }
 
@@ -610,11 +624,12 @@ function M.agents(root)
     return result
 end
 
---- Send `text` to the agent in `block` as its next message: paste it, then
---- press Enter. Nothing is sent when `pid` no longer runs in the block's
---- foreground (the reply is then `gone`, as when no `pid` was recorded), or
---- when Rex marks the agent blocked, as at a permission prompt or a
---- question, since Enter would answer it. An agent that reports
+--- Send `text` to the agent in `block` as its next message: empty its input,
+--- paste the text, then press Enter. What stood in the input is lost.
+--- Nothing is sent when `pid` no longer runs in the block's foreground (the
+--- reply is then `gone`, as when no `pid` was recorded), or when Rex marks the
+--- agent blocked, as at a permission prompt or a question, since the keys and
+--- Enter would answer it. An agent that reports
 --- no state gets the text too. A failed Enter after the paste still counts
 --- as sent, and the block takes the focus.
 ---@param block string
@@ -681,6 +696,29 @@ function M.send(block, pid, text)
         }
     end
 
+    ---@param what string
+    ---@param result IterRexResult
+    ---@return IterRexSend
+    local function not_taken(what, result)
+        local err = vim.trim(result.stderr)
+
+        return {
+            sent = false,
+            label = agent.label,
+            reason = 'Rex did not take '
+                .. what
+                .. (err ~= '' and ': ' .. err or ''),
+        }
+    end
+
+    local clear = cli.run(
+        scoped(vim.list_extend({ 'send-key', '-b', block }, CLEAR_KEYS))
+    )
+
+    if clear.code ~= 0 then
+        return not_taken('the keys that empty the input', clear)
+    end
+
     local paste = cli.run(
         scoped({ 'api', 'call', 'block.event', '-' }),
         vim.json.encode({
@@ -690,14 +728,7 @@ function M.send(block, pid, text)
     )
 
     if paste.code ~= 0 then
-        local err = vim.trim(paste.stderr)
-
-        return {
-            sent = false,
-            label = agent.label,
-            reason = 'Rex did not take the paste'
-                .. (err ~= '' and ': ' .. err or ''),
-        }
+        return not_taken('the paste', paste)
     end
 
     if cli.run(scoped({ 'send-key', '-b', block, 'enter' })).code ~= 0 then

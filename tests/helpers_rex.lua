@@ -214,7 +214,7 @@ end
 --- Replace `iter.rex.cli` in `child` with the fake, answering from
 --- `world`, and put Neovim in the Rex pane `M.OWN`. Calls land in
 --- `_G.rex_calls` as `{ args, stdin }`. `world.fail` names calls that fail:
---- `version`, `paste`, `enter`.
+--- `version`, `clear`, `paste`, `enter`.
 ---@param child table MiniTest child Neovim
 ---@param world table
 function M.install(child, world)
@@ -250,7 +250,9 @@ function M.install(child, world)
             elseif args[1] == 'api' then
                 return fail.paste and failed(1, 'Error: paste refused') or reply({})
             elseif args[1] == 'send-key' then
-                return fail.enter and failed(1, 'Error: boom') or reply({})
+                local key = args[4] == 'enter' and 'enter' or 'clear'
+
+                return fail[key] and failed(1, 'Error: boom') or reply({})
             elseif args[1] == 'focus' then
                 return reply({})
             end

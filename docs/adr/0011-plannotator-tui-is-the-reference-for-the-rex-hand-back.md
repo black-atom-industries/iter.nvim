@@ -35,6 +35,8 @@ iter differs from plannotator-tui on purpose in these places, each for its own r
   case Nik doesn't want to support.
 - One key, `H`, sends feedback when there are annotations and an approval when there are none (iter #46), because two
   keys in one button confused more than they helped.
+- iter empties the agent's input before the paste, because text left there would go out with the review. A half written
+  message is lost, which Nik accepts.
 - There is no approve with notes and no annotation marked "fix" or "comment", because they explode the scope; both are
   parked for later.
 - A review for an agent reuses a Neovim already open in the agent's session and repository before it opens a pane

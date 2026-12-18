@@ -274,6 +274,53 @@ T['send()']['pastes the text, then presses Enter'] = function()
     eq(calls[#calls], 'send-key -b ' .. X.CLAUDE .. ' enter -s ' .. X.OWN)
 end
 
+T['send()']['empties the input before the paste'] = function()
+    start_in_rex()
+    child.lua(
+        [[require('iter.rex').send(...)]],
+        { X.CLAUDE, X.CLAUDE_PID, 'Looks good' }
+    )
+
+    local calls = X.calls(child)
+    local clear = calls[#calls - 2]
+    local keys = clear:match(
+        '^send%-key %-b '
+            .. vim.pesc(X.CLAUDE)
+            .. ' (.+) %-s '
+            .. vim.pesc(X.OWN)
+            .. '$'
+    )
+    local order = {}
+
+    for key in keys:gmatch('%S+') do
+        if order[#order] ~= key then
+            table.insert(order, key)
+        end
+    end
+
+    eq(order, { 'down', 'end', 'ctrl+u', 'delete' })
+end
+
+T['send()']['pastes nothing when the input could not be emptied'] = function()
+    local world = X.world('/nowhere')
+
+    world.fail = { clear = true }
+    start_in_rex(world)
+
+    eq(
+        child.lua_get(
+            [[require('iter.rex').send(...)]],
+            { X.CLAUDE, X.CLAUDE_PID, 'text' }
+        ),
+        {
+            sent = false,
+            label = 'claude · Fix login redirect',
+            reason = 'Rex did not take the keys that empty the input: Error: boom',
+        }
+    )
+    eq(X.pastes(child), {})
+end
+
 ---@param block string
 ---@param pid? integer
 ---@return table
@@ -284,6 +331,12 @@ local function refused(block, pid)
     )
 
     eq(X.pastes(child), {})
+    eq(
+        vim.iter(X.calls(child)):any(function(call)
+            return vim.startswith(call, 'send-key')
+        end),
+        false
+    )
     eq(result.sent, false)
 
     return result.reason

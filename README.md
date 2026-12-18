@@ -150,6 +150,8 @@ Notes:
 In a Rex pane, `H` pastes the feedback or the approval into an agent's pane
 and presses Enter.
 
+- It empties the agent's input first, so a message you left half written there
+  is lost.
 - A review opened for an agent sends to that agent only.
 - Without one, or when that agent no longer runs in its pane, `H` opens a
   picker of the session's agents. Its first row copies instead.

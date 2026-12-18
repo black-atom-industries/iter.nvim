@@ -299,6 +299,8 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   into Rex's config.
 - A review takes its target (`iter.rex.take`) when it opens and drops it when it closes; `H` sends to that agent only.
   A review in a Rex popup minimizes it (`iter.rex.hide`) after it sends feedback.
+  `iter.rex.send` empties the agent's input with key presses before it pastes, after the check that the agent isn't
+  blocked. Claude Code drops control bytes that arrive in one write, so the keys go through `rex send-key`.
   Without a target, or when `iter.rex.send` answers `gone` (the target's agent no longer runs in its block, or no process
   was recorded for it), `H` offers the agents of the current Rex session in `iter.ui.agent_picker`; the agent picked
   inherits the target's `owned`. Other refusals copy with the reason.
