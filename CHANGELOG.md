@@ -82,6 +82,11 @@ shows the commit's files as a tree with the diff beside it, `q` goes back to the
 A changed PNG, JPEG, WebP or GIF file shows its old and new image in the diff, in the terminals that draw ribbons. All but
 PNG need `magick` or macOS's `sips` to convert them.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/5101ac452d813c380cca3a108ea2677794e69ab5/docs/assets/readme/images-dark.webp">
+  <img alt="A changed logo in the review: the unified diff stacks the old and the new image, and gl puts them side by side" src="https://raw.githubusercontent.com/black-atom-industries/iter.nvim/5101ac452d813c380cca3a108ea2677794e69ab5/docs/assets/readme/images-light.webp">
+</picture>
+
 #### Important fixes
 
 - The review of a checked-out pull request compares with the branch the pull request targets, where it could compare the
