@@ -416,6 +416,17 @@ T['text']['without a base names the working changes'] = function()
     eq(text({}, nil, nil, nil), joined(opening(0)))
 end
 
+T['text']['names the staged changes when the review listed only those'] = function()
+    eq(
+        export.text({}, {
+            intro = INTRO,
+            lines_of = function() end,
+            only = 'staged',
+        }),
+        joined(opening(0, 'the staged changes'))
+    )
+end
+
 T['text']['counts one annotation in the singular'] = function()
     local out = text({ FIXTURE[1] })
 
@@ -441,6 +452,13 @@ T['approval']['names the working changes without a base'] = function()
     eq(
         export.approval({ approval = APPROVAL }),
         approval_text('the working changes')
+    )
+end
+
+T['approval']['names the staged changes when the review listed only those'] = function()
+    eq(
+        export.approval({ approval = APPROVAL, only = 'staged' }),
+        approval_text('the staged changes')
     )
 end
 
@@ -501,6 +519,25 @@ T['hand_back']['without annotations is the approval with the files left'] = func
         count = 3,
         annotations = {},
     })
+end
+
+T['hand_back']['names the staged changes in the feedback and the approval'] = function()
+    local function staged(annotations)
+        return export.hand_back({
+            annotations = annotations,
+            intro = INTRO,
+            approval = APPROVAL,
+            lines_of = function() end,
+            only = 'staged',
+        })
+    end
+
+    eq(
+        staged(FIXTURE).text:find('reviewed the staged changes in', 1, true)
+            ~= nil,
+        true
+    )
+    eq(staged({}).text, approval_text('the staged changes'))
 end
 
 T['hand_back']['without annotations or reviewed marks counts nothing left'] = function()

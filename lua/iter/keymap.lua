@@ -50,6 +50,7 @@ local ACTIONS = {
         { 'layout', 'Switch between side by side and unified' },
         { 'wrap', 'Toggle wrapping long lines' },
         { 'counts', 'Toggle the line counts in the tree' },
+        { 'staged', 'Toggle all working changes or only the staged ones' },
         { 'annotate_file', 'Annotate the file' },
         { 'yank', "Copy the file's annotations" },
         { 'yank_all', 'Copy all annotations' },

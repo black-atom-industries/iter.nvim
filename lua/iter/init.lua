@@ -325,23 +325,28 @@ end
 
 --- The repository the annotation commands work on, with the files of the open
 --- review in tree order: the review's, else the current directory's. Also
---- what that review compares with, against a base.
+--- what that review compares with, against a base, and the filter it lists
+--- the working changes through.
 ---@return string root
 ---@return string[] order
 ---@return IterChangesBase? since
+---@return 'staged'? only
 local function annotation_scope()
     local review = open_review()
     local root = review and review.changes.root or require('iter.git').root()
     local order = review and review.file_order(review:paths()) or {}
 
-    return root, order, review and review:since(root)
+    return root,
+        order,
+        review and review:since(root),
+        review and review:filtered(root)
 end
 
 --- Copy the annotations of the repository as text for an agent, then ask once
 --- whether to clear them. With `opts.ids`, copy only those annotations.
 ---@param opts? { ids?: string[] }
 function M.yank(opts)
-    local root, order, since = annotation_scope()
+    local root, order, since, only = annotation_scope()
 
     if root == '' then
         util.warn('Not inside a git repository')
@@ -355,6 +360,7 @@ function M.yank(opts)
         ids = opts ~= nil and opts.ids or nil,
         on_clear = refresh_annotations,
         since = since,
+        only = only,
     })
 end
 

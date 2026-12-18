@@ -56,6 +56,7 @@ local watch = require('iter.watch')
 ---@field preview_target? { id: string, file: IterChange|IterFileDiff } the annotation previewed last and the file it showed it in
 ---@field base_spec? IterBaseSpec what the review compares with, nil for working changes; resolved on every status read
 ---@field base_branch? string the branch `base_spec` belongs to, nil on a detached HEAD
+---@field only? 'staged' the side of the working changes the tree lists, nil for all of them; lasts while the review is open and never with a base
 ---@field group integer
 ---@field closed boolean
 ---@field on_annotations? fun()
@@ -506,6 +507,8 @@ function Review:load()
     local base = self:resolve_base(snapshot.root)
 
     if base ~= nil then
+        self.only = nil
+
         local items, err =
             git.base_changes(snapshot.root, base.sha, snapshot.entries)
 
@@ -524,14 +527,36 @@ function Review:load()
     require('iter.statusline').update(result)
 
     local items = result.base
+        or self.only and result[self.only]
         or vim.list_extend(vim.list_extend({}, result.unstaged), result.staged)
 
     self.tree.root = tree.build(items)
 
+    if self.only ~= nil then
+        -- A file the filter leaves a side of stays partly staged.
+        local other = {}
+
+        for _, item in
+            ipairs(result[self.only == 'staged' and 'unstaged' or 'staged'])
+        do
+            other[item.path] = true
+        end
+
+        for _, file in ipairs(tree.files(self.tree.root)) do
+            if other[file.path] then
+                file.stage = 'partly'
+            end
+        end
+    end
+
     local before_stats = self.stats
 
-    self.stats =
-        git.working_stats(snapshot.root, base and base.sha or 'HEAD', items)
+    if self.only == 'staged' then
+        self.stats = git.staged_stats(snapshot.root)
+    else
+        self.stats =
+            git.working_stats(snapshot.root, base and base.sha or 'HEAD', items)
+    end
 
     local stored = self:load_store()
 
@@ -555,7 +580,8 @@ function Review:load_store()
         vim.tbl_map(function(file)
             return file.path
         end, self:paths()),
-        self.records
+        self.records,
+        self.only == 'staged' and reviewed.staged_hashes(root) or nil
     )
 
     local annotations_changed =
@@ -655,12 +681,15 @@ function Review:header(width)
     local count =
         string.format('%d %s', #files, #files == 1 and 'file' or 'files')
     local what = since ~= nil and changes_mod.base_title(since)
+        or self.only == 'staged' and 'Staged changes'
         or 'Working changes'
     local summary = string.format('%s%s · %s', left, what, count)
     local added, deleted = 0, 0
+    -- The filter's name stands nowhere else, so it stays and the numbers go.
+    local named = self.only ~= nil
 
     -- The name of the comparison also stands above.
-    if vim.fn.strdisplaywidth(summary) > room then
+    if not named and vim.fn.strdisplaywidth(summary) > room then
         summary = left .. count
     end
 
@@ -683,17 +712,21 @@ function Review:header(width)
         local lines_deleted = '−' .. deleted
         local tail = ' · ' .. lines_added .. ' ' .. lines_deleted
 
+        local fits = vim.fn.strdisplaywidth(summary .. tail) <= room
+
         -- The numbers stay; the name of the comparison also stands above.
-        if vim.fn.strdisplaywidth(summary .. tail) > room then
+        if not fits and not named then
             summary = left .. count
         end
 
-        summary_chunks = {
-            { summary .. ' · ', 'IterDrawerHint' },
-            { lines_added, 'IterStage' },
-            { ' ' },
-            { lines_deleted, 'IterUnstage' },
-        }
+        if fits or not named then
+            summary_chunks = {
+                { summary .. ' · ', 'IterDrawerHint' },
+                { lines_added, 'IterStage' },
+                { ' ' },
+                { lines_deleted, 'IterUnstage' },
+            }
+        end
     end
 
     local progress = render.line('')
@@ -1067,9 +1100,10 @@ function Review:refresh(reason, target)
     end
 end
 
---- Read the changes afresh after the base changed, with the cursor on the
---- first file.
-function Review:relist()
+--- Read the changes afresh after the base or the filter changed, with the
+--- cursor on `path` when the tree lists it, else on the first file.
+---@param path? string
+function Review:relist(path)
     if not self:is_open() or not self:load() then
         return
     end
@@ -1078,9 +1112,9 @@ function Review:relist()
     self.preview.diff_ids = nil
     self.preview.previewed, self.preview.all_shown = nil, false
 
-    local first = self:paths()[1]
+    local target = path and self:file_at(path) or self:paths()[1]
 
-    if first == nil or not self:select_path(first.path) then
+    if target == nil or not self:select_path(target.path) then
         self:render()
     end
 
@@ -1196,6 +1230,31 @@ function Review:after_action(result)
     end
 end
 
+--- `files` with every change of their paths, also the sides the filter
+--- leaves out, so that staging a row also stages the rest of a partly staged
+--- file.
+---@param files IterTreeFile[]
+---@return IterTreeFile[]
+function Review:in_full(files)
+    if self.only == nil then
+        return files
+    end
+
+    return vim.tbl_map(function(file)
+        local items = {}
+
+        for _, side in ipairs({ 'unstaged', 'staged' }) do
+            for _, item in ipairs(self.changes[side]) do
+                if item.path == file.path then
+                    table.insert(items, item)
+                end
+            end
+        end
+
+        return vim.tbl_extend('force', file, { items = items })
+    end, files)
+end
+
 --- Stage the tree's row, or unstage it when all of it is staged.
 function Review:toggle_row()
     local node = self.tree:node()
@@ -1209,7 +1268,7 @@ function Review:toggle_row()
         return
     end
 
-    self:stage_row(file_actions.toggle_kind(tree.files(node)))
+    self:stage_row(file_actions.toggle_kind(self:in_full(tree.files(node))))
 end
 
 --- Stage (`stage`) or unstage (`unstage`) the tree's row: a file, or every
@@ -1225,11 +1284,13 @@ function Review:stage_row(kind)
     local ctx = self:action_context()
 
     if node.kind == 'file' then
-        self:after_action(file_actions[kind](ctx, node.items))
+        self:after_action(
+            file_actions[kind](ctx, self:in_full({ node })[1].items)
+        )
         return
     end
 
-    local items = file_actions.below(tree.files(node), kind)
+    local items = file_actions.below(self:in_full(tree.files(node)), kind)
 
     if kind == 'stage' and #items == 0 and ctx.changes.base == nil then
         util.warn('Nothing to stage')
@@ -1372,6 +1433,9 @@ function Review:tree_handlers()
             self:fit_tree()
             self:render()
         end,
+        staged = function()
+            self:toggle_only('staged')
+        end,
         annotate_file = function()
             local file = self:row_file()
 
@@ -1424,6 +1488,19 @@ function Review:set_base(spec)
     self.base_spec = spec
     self.expanded = {}
     self:relist()
+end
+
+--- List only the `side` changes of the working changes, or all of them
+--- again when only `side` is listed. Against a base it warns.
+---@param side 'staged'
+function Review:toggle_only(side)
+    if self.changes.base ~= nil then
+        util.warn('Filtering by staging does not apply against a base')
+        return
+    end
+
+    self.only = self.only ~= side and side or nil
+    self:relist(self:current_path())
 end
 
 ---@class IterBaseChoice an item of the base list
@@ -1887,6 +1964,29 @@ local function annotation_files(changes, annotation)
     return found
 end
 
+--- The changes of the review that can place `annotation`: those of
+--- `annotation_files` the tree lists. A file the filter leaves out has none,
+--- and shows as a file outside the changes.
+---@param annotation IterAnnotation
+---@return IterChange[]
+function Review:annotation_files(annotation)
+    local found = annotation_files(self.changes, annotation)
+
+    if self.only == nil then
+        return found
+    end
+
+    local listed = {}
+
+    for _, item in ipairs(self:files()) do
+        listed[Preview.key(item)] = true
+    end
+
+    return vim.tbl_filter(function(item)
+        return listed[Preview.key(item)] == true
+    end, found)
+end
+
 --- The line of `view` `annotation` sits below, in `file` when given, nil
 --- when it isn't placed there; in a collapsed file its header row, with the
 --- file's section index.
@@ -1985,8 +2085,7 @@ function Review:preview_annotation(item, force)
     end
 
     local annotation = item.annotation
-    local files = annotation and annotation_files(self.changes, annotation)
-        or {}
+    local files = annotation and self:annotation_files(annotation) or {}
     local view = self.view
     local again = self.preview.previewed == item.key
 
@@ -2084,7 +2183,7 @@ function Review:jump_to(item, previewed)
 
     local a = annotation.anchor
 
-    if #annotation_files(self.changes, annotation) == 0 then
+    if #self:annotation_files(annotation) == 0 then
         local path = vim.fs.joinpath(self.changes.root, a.path)
 
         if vim.uv.fs_stat(path) == nil then
@@ -2628,11 +2727,13 @@ end
 ---@param path string
 ---@param advance? boolean
 function Review:mark_reviewed(path, advance)
+    local root = self.changes.root
     local _, err = reviewed.set(
-        self.changes.root,
+        root,
         path,
         true,
-        reviewed.base_key(self.base_spec)
+        reviewed.base_key(self.base_spec),
+        self.only == 'staged' and reviewed.staged_hashes(root)[path] or nil
     )
 
     if err ~= nil then
@@ -2981,6 +3082,16 @@ function Review:since(root)
     local result = self:is_open() and self.changes or nil
 
     return result ~= nil and result.root == root and result.since or nil
+end
+
+--- The side of the working changes the open review lists on `root`, nil
+--- for all of them.
+---@param root string
+---@return 'staged'?
+function Review:filtered(root)
+    local result = self:is_open() and self.changes or nil
+
+    return result ~= nil and result.root == root and self.only or nil
 end
 
 --- Switch to the tab, focus the tree and reload.
@@ -3366,6 +3477,7 @@ function Review:hand_back()
         config = self.config,
         order = file_order(self:paths()),
         since = self:since(root),
+        only = self.only,
         reviewed = reviewed.summary(self.reviewed),
         target = self.rex_target,
         on_clear = function()

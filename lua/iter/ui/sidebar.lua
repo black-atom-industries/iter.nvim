@@ -560,6 +560,7 @@ function Sidebar:yank(ids)
             self.on_change()
         end,
         since = review ~= nil and review:since(self.root) or nil,
+        only = review ~= nil and review:filtered(self.root) or nil,
     })
 end
 

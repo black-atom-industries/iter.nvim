@@ -85,12 +85,15 @@ local function heading(item)
 end
 
 --- What the review compared: the changes since a base, else the working
---- changes.
----@param since? IterChangesBase
+--- changes, or only the `only` ones.
+---@param opts { since?: IterChangesBase, only?: 'staged' }
 ---@return string
-local function reviewed_what(since)
-    return since ~= nil and 'the changes ' .. changes.base_text(since)
-        or 'the working changes'
+local function reviewed_what(opts)
+    if opts.since ~= nil then
+        return 'the changes ' .. changes.base_text(opts.since)
+    end
+
+    return 'the ' .. (opts.only or 'working') .. ' changes'
 end
 
 --- `n` and `word`, with an `s` unless `n` is 1.
@@ -106,7 +109,7 @@ end
 --- followed by `intro`, then one numbered item per annotation. Files follow
 --- `order`, then name, with the review annotations last.
 ---@param annotations IterAnnotation[]
----@param opts { intro: string, order?: string[], lines_of: IterLinesOf, since?: IterChangesBase }
+---@param opts { intro: string, order?: string[], lines_of: IterLinesOf, since?: IterChangesBase, only?: 'staged' }
 ---@return string
 function M.text(annotations, opts)
     vim.validate('annotations', annotations, 'table')
@@ -117,7 +120,7 @@ function M.text(annotations, opts)
         '',
         string.format(
             'The user reviewed %s in iter.nvim and left %s. %s',
-            reviewed_what(opts.since),
+            reviewed_what(opts),
             count_of(#annotations, 'annotation'),
             opts.intro
         ),
@@ -161,6 +164,7 @@ end
 ---@class IterApprovalOptions
 ---@field approval string the text after the sentence naming what was approved
 ---@field since? IterChangesBase what the review compared with, against a base
+---@field only? 'staged' the review listed only the staged changes
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 
 --- The approval, Markdown that says it comes from iter: a heading, a
@@ -178,7 +182,7 @@ function M.approval(opts)
         '',
         string.format(
             'The user reviewed %s in iter.nvim and approved them. %s',
-            reviewed_what(opts.since),
+            reviewed_what(opts),
             opts.approval
         ),
     }
@@ -208,6 +212,7 @@ end
 ---@field order? string[]
 ---@field lines_of IterLinesOf
 ---@field since? IterChangesBase
+---@field only? 'staged'
 ---@field reviewed? IterReviewedSummary
 
 ---@alias IterHandBackKind 'feedback'|'approval'|'none'
@@ -257,6 +262,7 @@ function M.hand_back(opts)
                 order = opts.order,
                 lines_of = opts.lines_of,
                 since = opts.since,
+                only = opts.only,
             }),
             count = #opts.annotations,
             annotations = opts.annotations,
@@ -270,6 +276,7 @@ function M.hand_back(opts)
         text = M.approval({
             approval = opts.approval,
             since = opts.since,
+            only = opts.only,
             reviewed = summary,
         }),
         count = summary ~= nil and summary.total - summary.reviewed or 0,
@@ -396,6 +403,7 @@ end
 ---@field ids? string[] copy only these annotations; all when omitted
 ---@field on_clear? fun() after the exported annotations are removed
 ---@field since? IterChangesBase what the review compared with, against a base
+---@field only? 'staged' the review listed only the staged changes
 
 --- Copy the stored annotations of `opts.root`, or those of `opts.ids`, and ask
 --- once whether to remove them. Only the annotations that were copied are
@@ -432,6 +440,7 @@ function M.yank(opts)
             order = opts.order,
             lines_of = list.reader(opts.root),
             since = opts.since,
+            only = opts.only,
         }),
         annotations,
         export.clear,
@@ -444,6 +453,7 @@ end
 ---@field config IterConfig
 ---@field order? string[] file paths in tree order
 ---@field since? IterChangesBase what the review compared with, against a base
+---@field only? 'staged' the review listed only the staged changes
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 ---@field on_clear? fun() after the copied annotations are removed
 
@@ -467,6 +477,7 @@ function M.stored_hand_back(opts)
         order = opts.order,
         lines_of = list.reader(opts.root),
         since = opts.since,
+        only = opts.only,
         reviewed = opts.reviewed,
     })
 end

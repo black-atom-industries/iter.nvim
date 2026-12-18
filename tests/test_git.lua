@@ -1403,6 +1403,45 @@ T['working_stats()']['reads an untracked file again once it changed'] = function
     eq(git.working_stats(repo, 'HEAD', items)['new.txt'].added, 2)
 end
 
+T['staged_stats()'] = new_set()
+
+T['staged_stats()']['counts the index against HEAD, not the worktree'] = function()
+    write('tracked.txt', { 'one', 'two' })
+    git.stage(repo, { 'tracked.txt' })
+    write('tracked.txt', { 'one', 'two', 'three', 'four' })
+    write('new.txt', { 'one' })
+    git.stage(repo, { 'new.txt' })
+
+    eq(git.staged_stats(repo), {
+        ['tracked.txt'] = { path = 'tracked.txt', added = 1, deleted = 0 },
+        ['new.txt'] = { path = 'new.txt', added = 1, deleted = 0 },
+    })
+end
+
+T['staged_stats()']['is empty without staged changes'] = function()
+    write('tracked.txt', { 'one', 'two' })
+
+    eq(git.staged_stats(repo), {})
+end
+
+T['staged_blobs()'] = new_set()
+
+T['staged_blobs()']['gives the index blob of each staged path, zeros for a deletion'] = function()
+    write('tracked.txt', { 'one', 'two' })
+    write('new.txt', { 'one' })
+    git.stage(repo, { 'tracked.txt', 'new.txt' })
+    write('tracked.txt', { 'one', 'two', 'three' })
+
+    local blobs = assert(git.staged_blobs(repo))
+
+    eq(blobs['tracked.txt'], rev({ 'rev-parse', ':tracked.txt' }))
+    eq(blobs['new.txt'], rev({ 'rev-parse', ':new.txt' }))
+
+    helpers.git(repo, { 'rm', '--quiet', '--force', 'tracked.txt' })
+
+    eq(assert(git.staged_blobs(repo))['tracked.txt']:match('^0+$') ~= nil, true)
+end
+
 T['between commits']['stats() without head counts against the worktree'] = function()
     local _, second = create_commits()
 

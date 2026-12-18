@@ -222,8 +222,11 @@ middle, the annotations on the right.
 | `r`     | Mark the file reviewed and go to the next one            |
 | `R`     | Remove the reviewed mark                                 |
 | `b`     | Pick the base: a branch, a commit or the working changes |
+| `gs`    | List only the staged files, or all of them again         |
 
 - A reviewed file that changes again shows `↻`.
+- `gs` in the tree reviews the upcoming commit: only the staged changes are
+  listed and shown.
 - To review a branch or a pull request, check out its branch and press `b`, or
   run `:Iter review main`.
 
@@ -421,6 +424,17 @@ below `drawer.breakpoint` columns.
   is the file on disk
   ([ADR 2](docs/adr/0002-the-review-compares-a-base-with-the-worktree.md)).
 - Reviewed marks belong to their base. Annotations are shared across bases.
+- `gs` in the tree lists only the files with staged changes, and the header
+  reads `Staged changes · 2 files · +48 −6`. The counts, the line counts and
+  the reviewed progress cover what is staged. A partly staged file keeps `◐`
+  and shows only its staged changes, also under `=`. `s` and `<Space>` on it
+  stage the rest, `u` unstages what is shown, and `d` never reaches the
+  unstaged work. The filter lasts while the review is open; `gs` again, a
+  base or a checkout that loads a stored base ends it, and against a base `gs`
+  warns.
+- In the staged view `r` marks the staged version: `✓` there, `↻` in the full
+  view when the worktree differs. A file reviewed whole reads `✓` in both. The
+  feedback and the approval name the staged changes.
 - The annotations window sits right of the diff from
   `annotate.review_breakpoint` tab columns, under the tree below that, and
   works like the [annotation sidebar](#annotation-sidebar).
@@ -515,6 +529,7 @@ The review's file tree (`tree`):
 | `gl`      | `layout`        | Switch between side by side and unified                     |
 | `gw`      | `wrap`          | Toggle wrapping long lines                                  |
 | `gc`      | `counts`        | Toggle the line counts in the tree                          |
+| `gs`      | `staged`        | Toggle all working changes or only the staged ones          |
 | `A`       | `annotate_file` | Annotate the file                                           |
 | `y`       | `yank`          | Copy the file's annotations                                 |
 | `Y`       | `yank_all`      | Copy all annotations                                        |

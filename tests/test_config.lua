@@ -69,6 +69,8 @@ T['resolve()']['returns the defaults without options'] = function()
     eq(resolved.keys.tree.collapse, { 'h' })
     eq(resolved.keys.tree.expand, { 'l' })
     eq(resolved.keys.tree.goto_file, { 'gf' })
+    eq(resolved.keys.tree.staged, { 'gs' })
+    eq(resolved.keys.drawer.staged, nil)
     eq(resolved.keys.tree.edit, nil)
     eq(resolved.keys.tree.column_left, nil)
     eq(resolved.keys.annotate, {
@@ -545,6 +547,26 @@ T['keymap']['list() offers goto_file in the tree after open'] = function()
             action = 'goto_file',
             lhs = { 'gf' },
             desc = 'Go to the first change in the file',
+            modes = { 'n' },
+        },
+    })
+end
+
+T['keymap']['list() offers staged in the tree after counts'] = function()
+    local keys = config.resolve().keys.tree
+    local noop = function() end
+
+    eq(keymap.list('tree', keys, { staged = noop, counts = noop }), {
+        {
+            action = 'counts',
+            lhs = { 'gc' },
+            desc = 'Toggle the line counts in the tree',
+            modes = { 'n' },
+        },
+        {
+            action = 'staged',
+            lhs = { 'gs' },
+            desc = 'Toggle all working changes or only the staged ones',
             modes = { 'n' },
         },
     })

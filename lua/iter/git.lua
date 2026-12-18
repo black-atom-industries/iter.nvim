@@ -1361,26 +1361,16 @@ function git.working_stats(root, base, items)
     return stats
 end
 
---- The lines added and deleted per file from `base` to `head`, or to the
---- worktree's tracked files without `head`, in git's order.
+--- The per-file line counts of `git diff --numstat -z` with `args`.
 ---@param root string
----@param base string commit or tree
----@param head? string commit
+---@param args string[] the arguments after `diff -M --numstat -z --no-color`
 ---@return GitStat[]?
 ---@return string? error
-function git.stats(root, base, head)
-    vim.validate('base', base, 'string')
-    vim.validate('head', head, 'string', true)
-
-    local args = { 'diff', '-M', '--numstat', '-z', '--no-color', base }
-
-    if head ~= nil then
-        table.insert(args, head)
-    end
-
-    table.insert(args, '--')
-
-    local out = git.run(args, { cwd = root, ignore_error = true })
+local function numstat(root, args)
+    local out = git.run(
+        vim.list_extend({ 'diff', '-M', '--numstat', '-z', '--no-color' }, args),
+        { cwd = root, ignore_error = true }
+    )
 
     if out.exit_code ~= 0 then
         return nil, return_result(out)
@@ -1416,6 +1406,78 @@ function git.stats(root, base, head)
     end
 
     return stats
+end
+
+--- The lines added and deleted per file from `base` to `head`, or to the
+--- worktree's tracked files without `head`, in git's order.
+---@param root string
+---@param base string commit or tree
+---@param head? string commit
+---@return GitStat[]?
+---@return string? error
+function git.stats(root, base, head)
+    vim.validate('base', base, 'string')
+    vim.validate('head', head, 'string', true)
+
+    local args = { base }
+
+    if head ~= nil then
+        table.insert(args, head)
+    end
+
+    table.insert(args, '--')
+
+    return numstat(root, args)
+end
+
+--- The line counts of the staged changes, the index against HEAD, by path.
+--- Empty when git can't read them.
+---@param root string
+---@return table<string, GitStat>
+function git.staged_stats(root)
+    local stats = {}
+
+    for _, stat in ipairs(numstat(root, { '--cached', '--' }) or {}) do
+        stats[stat.path] = stat
+    end
+
+    return stats
+end
+
+--- The index's blob id of every staged path, in one read; a staged deletion
+--- has the all-zero id. Nil when git can't read them.
+---@param root string
+---@return table<string, string>?
+function git.staged_blobs(root)
+    local out = git.run({
+        'diff',
+        '--cached',
+        '--no-renames',
+        '--raw',
+        '-z',
+        '--no-abbrev',
+        '--no-color',
+    }, { cwd = root, ignore_error = true })
+
+    if out.exit_code ~= 0 then
+        return nil
+    end
+
+    local blobs = {}
+    local fields = vim.split(out.output, '\0', { plain = true })
+    local index = 1
+
+    while fields[index] ~= nil and fields[index] ~= '' do
+        local blob = fields[index]:match('^:%d+ %d+ %x+ (%x+) ')
+
+        if blob ~= nil and fields[index + 1] ~= nil then
+            blobs[fields[index + 1]] = blob
+        end
+
+        index = index + 2
+    end
+
+    return blobs
 end
 
 --- The empty tree's id in the repository's hash.

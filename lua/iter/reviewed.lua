@@ -117,30 +117,50 @@ function M.hashes(root, paths, fresh)
     return hashes
 end
 
+--- The index's blob id of every staged path, `deleted` for a staged
+--- deletion. Staging changes the index and not the worktree, so these are
+--- read on every call, never cached with the worktree hashes.
+---@param root string
+---@return table<string, string>
+function M.staged_hashes(root)
+    local hashes = {}
+
+    for path, blob in pairs(git.staged_blobs(root) or {}) do
+        hashes[path] = blob:match('^0+$') and DELETED or blob
+    end
+
+    return hashes
+end
+
 ---@param record? IterReviewed
 ---@param hash? string
+---@param staged? string the index's hash, in the staged view
 ---@return IterReviewedState
-local function state_of(record, hash)
+local function state_of(record, hash, staged)
     if record == nil then
         return 'unreviewed'
     end
 
-    return record.hash == hash and 'reviewed' or 'changed'
+    return (record.hash == hash or record.hash == staged) and 'reviewed'
+        or 'changed'
 end
 
 --- The state of every path: reviewed when its record's hash is the worktree
---- hash, changed when it differs, unreviewed without a record. The cache
---- keeps only `paths` afterwards.
+--- hash, changed when it differs, unreviewed without a record. With
+--- `staged`, the staged view's hashes by path, the index's hash counts as
+--- well. The cache keeps only `paths` afterwards.
 ---@param root string
 ---@param paths string[]
 ---@param records table<string, IterReviewed>
+---@param staged? table<string, string>
 ---@return table<string, IterReviewedState>
-function M.states(root, paths, records)
+function M.states(root, paths, records, staged)
     local hashes = M.hashes(root, paths)
     local states, kept = {}, {}
 
     for _, path in ipairs(paths) do
-        states[path] = state_of(records[path], hashes[path])
+        states[path] =
+            state_of(records[path], hashes[path], staged and staged[path])
         kept[path] = cache[root][path]
     end
 
@@ -180,20 +200,23 @@ end
 
 --- Mark `path` reviewed against the base `key` at its current content
 --- (`on`), or remove its mark there. A file reviewed at its current content
---- keeps its record.
+--- keeps its record. With `staged`, its hash in the staged view, the mark
+--- is made at that hash, and a record at the worktree hash is kept as well.
 ---@param root string
 ---@param path string
 ---@param on boolean
 ---@param key string base key, `''` for working changes
+---@param staged? string
 ---@return boolean? ok
 ---@return string? error
-function M.set(root, path, on, key)
+function M.set(root, path, on, key, staged)
     vim.validate('key', key, 'string')
 
-    local hash
+    local hash, worktree
 
     if on then
-        hash = M.hashes(root, { path }, true)[path]
+        worktree = M.hashes(root, { path }, true)[path]
+        hash = staged or worktree
 
         if hash == nil then
             return nil, 'Cannot hash ' .. path
@@ -206,7 +229,10 @@ function M.set(root, path, on, key)
 
         if not on then
             records[path] = nil
-        elseif record == nil or record.hash ~= hash then
+        elseif
+            record == nil
+            or (record.hash ~= hash and record.hash ~= worktree)
+        then
             records[path] = { hash = hash, at = os.time() }
         end
 

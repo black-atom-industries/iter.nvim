@@ -319,6 +319,137 @@ T['bases']['an old store file reads as working changes'] = function()
     eq(states_in({ 'b.txt' }, 'branch:main'), { ['b.txt'] = 'reviewed' })
 end
 
+T['staged'] = new_set()
+
+--- `a.txt` with a staged version and a different worktree version.
+local function stage_partly()
+    write('a.txt', { 'one', 'two', 'staged' })
+    git.stage(repo, { 'a.txt' })
+    write('a.txt', { 'one', 'two', 'staged', 'worktree' })
+end
+
+---@param paths string[]
+---@return table<string, IterReviewedState>
+local function staged_states(paths)
+    local data = assert(store.load(repo))
+
+    return reviewed.states(
+        repo,
+        paths,
+        data.reviewed,
+        reviewed.staged_hashes(repo)
+    )
+end
+
+T['staged']['staged_hashes() gives the index blob, deleted for a staged deletion'] = function()
+    stage_partly()
+    helpers.git(repo, { 'rm', '--quiet', '--force', 'b.txt' })
+
+    local hashes = reviewed.staged_hashes(repo)
+
+    eq(hashes['a.txt'], vim.trim(helpers.git(repo, { 'rev-parse', ':a.txt' })))
+    eq(hashes['b.txt'], 'deleted')
+    eq(hashes['sp ace/ü.txt'], nil)
+end
+
+T['staged']['a mark made in the staged view reads reviewed there, changed in the full view'] = function()
+    stage_partly()
+
+    eq(
+        reviewed.set(
+            repo,
+            'a.txt',
+            true,
+            '',
+            reviewed.staged_hashes(repo)['a.txt']
+        ),
+        true
+    )
+    eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+    eq(states({ 'a.txt' }), { ['a.txt'] = 'changed' })
+end
+
+T['staged']['a mark made on the whole file reads reviewed in both views'] = function()
+    stage_partly()
+
+    eq(reviewed.set(repo, 'a.txt', true, ''), true)
+    eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+    eq(states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+end
+
+T['staged']['marking in the staged view keeps a record made on the whole file'] = function()
+    stage_partly()
+    eq(reviewed.set(repo, 'a.txt', true, ''), true)
+
+    local record = assert(store.load(repo)).reviewed['a.txt']
+
+    eq(
+        reviewed.set(
+            repo,
+            'a.txt',
+            true,
+            '',
+            reviewed.staged_hashes(repo)['a.txt']
+        ),
+        true
+    )
+    eq(assert(store.load(repo)).reviewed['a.txt'], record)
+    eq(states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+end
+
+T['staged']['a fully staged file reads the same in both views'] = function()
+    write('a.txt', { 'one', 'two', 'staged' })
+    git.stage(repo, { 'a.txt' })
+
+    eq(
+        reviewed.set(
+            repo,
+            'a.txt',
+            true,
+            '',
+            reviewed.staged_hashes(repo)['a.txt']
+        ),
+        true
+    )
+    eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+    eq(states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
+end
+
+T['staged']['a file staged again after its mark reads changed'] = function()
+    stage_partly()
+    eq(
+        reviewed.set(
+            repo,
+            'a.txt',
+            true,
+            '',
+            reviewed.staged_hashes(repo)['a.txt']
+        ),
+        true
+    )
+    write('a.txt', { 'one', 'two', 'staged', 'more' })
+    git.stage(repo, { 'a.txt' })
+
+    eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'changed' })
+end
+
+T['staged']['a staged deletion marked reviewed stays reviewed'] = function()
+    helpers.git(repo, { 'rm', '--quiet', '--force', 'b.txt' })
+
+    eq(
+        reviewed.set(
+            repo,
+            'b.txt',
+            true,
+            '',
+            reviewed.staged_hashes(repo)['b.txt']
+        ),
+        true
+    )
+    eq(staged_states({ 'b.txt' }), { ['b.txt'] = 'reviewed' })
+    eq(states({ 'b.txt' }), { ['b.txt'] = 'reviewed' })
+end
+
 T['summary()'] = new_set()
 
 T['summary()']['counts reviewed and changed files'] = function()

@@ -103,6 +103,7 @@ M.keys = {
         layout = 'gl',
         wrap = 'gw',
         counts = 'gc',
+        staged = 'gs',
         annotate_file = 'A',
         yank = 'y',
         yank_all = 'Y',

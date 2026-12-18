@@ -43,6 +43,16 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   resolved sha plus the untracked files of the status read the poll already made), one diff per file, without
   staging icons. Stage, unstage, discard and ignore refuse there, in the tree and in the diff. Working changes lists
   each path once, its staging state as an icon.
+- The staged filter (`Review.only`, `'staged'` or nil, `gs` in the tree) narrows working changes to the files with staged
+  changes. `Review:load` filters only the items it gives `tree.build`; `Review.changes` stays whole, since the preview
+  reads a partly staged path's unstaged side from it (`Preview:new_follows`, `Preview:worktree_line`). The filtered file
+  keeps the icon of the path's whole state, so a partly staged file stays `◐` and lists its staged change alone, also in
+  all-files mode. Stage and unstage act on every change of a row's path, the sides the view hides included, so `<Space>`
+  and `s` on a `◐` row stage the rest; discard and ignore act on what the row lists and refuse a staged change. It lasts
+  while the review is open, is never stored, and ends with a base: picking one, or a checkout that loads a stored one.
+  Against a base `gs` warns. With nothing staged the tree is empty, as with no changes, and `gs` lists all again. An
+  annotation of a file the filter leaves out is a file outside the changes. The header's name stays and the line counts
+  go when the line doesn't fit.
 - The commits tab (`iter.ui.commits`) is a tab of its own (`iter.ui.tab`, shared with the review) with the panel at
   its left edge and a main window beside it; it has no annotations window. The panel shows two pages. The list shows
   the last 100 commits as sha and subject; the main window shows a summary of the commit under the cursor or of a
@@ -157,7 +167,11 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - Reviewed: reviewed when the stored `git hash-object` of the worktree file equals the current one, changed when it
   differs, unreviewed without a record. Staging doesn't change it. A mark belongs to the base it was made against:
   working changes use `reviewed`, a base uses `reviewed_by_base[key]` with the key `branch:<ref>`, `commit:<sha>` or `rev:<sha>`
-  (`reviewed.base_key`). Empty buckets are pruned.
+  (`reviewed.base_key`). Empty buckets are pruned. In the staged view a mark belongs to the staged version: `r` records
+  the index's blob id (`git.staged_blobs`, read on every load and never cached with the worktree hashes, `deleted` for a
+  staged deletion) in the same bucket, and a record at that id or at the worktree hash reads reviewed. `r` keeps a record
+  at the worktree hash. A partly staged file marked in the staged view reads `↻` in the full view; a fully staged file
+  reads `✓` in both.
 - Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
   ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).
 - The ribbons' float sits under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help
@@ -173,7 +187,8 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   whole, closed directories included, a rename's old path left out: at least `review.tree_min_width`, at most `review.tree_max_width` (the minimum wins) or half the
   editor (`panel.bounded` holds both, and the half wins), and under `diff.layout = 'auto'` no more than leaves the diff
   the split layout it has at the least. The commits list has no names to fit and takes the least (`least_columns`).
-- The trees' line counts come from `git.working_stats`, or `git.stats` for a commit's files. An untracked file above
+- The trees' line counts come from `git.working_stats`, `git.staged_stats` (the index against `HEAD`) in the staged
+  filter, or `git.stats` for a commit's files. An untracked file above
   10 MB has no count, since counting reads it whole on the main thread. The review's header sums the tree's counts;
   when the line doesn't fit, the comparison's name leaves it, since the title above names it too.
   `review_tree.counts_shown`
@@ -240,9 +255,10 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   then other files by name, the review last; by line within a file, each resolved with `line_of`.
 - The export and the approval are Markdown under a fixed heading, `## iter.nvim review: changes requested` or
   `## iter.nvim review: approved`, so an agent reads them as iter's and not as a chat message. Their first sentence is
-  fixed too and names what was reviewed: `the working changes`, or against a base `the changes ` and the header's words,
-  as `the changes since main (a1b2c3d)` or `the changes from a1b2c3d`. The base comes from the open review's base
-  (`Review:since`), never from the stored one, and is the same for the tree and the sidebar. `export.intro` and
+  fixed too and names what was reviewed: `the working changes`, `the staged changes` in the staged filter, or against a
+  base `the changes ` and the header's words, as `the changes since main (a1b2c3d)` or `the changes from a1b2c3d`. The
+  base comes from the open review's base (`Review:since`), never from the stored one, and the filter from the open
+  review's (`Review:filtered`); both are the same for the tree and the sidebar. `export.intro` and
   `export.approval` follow that sentence. An approval with files not marked reviewed ends in a note on the marks that
   asks the agent for nothing.
 - The annotation sidebar (`iter.ui.sidebar`) is a vertical split at the tab's edge, one per tabpage. Every sidebar
