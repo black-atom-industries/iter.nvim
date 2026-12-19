@@ -174,6 +174,16 @@ end
 
 T['hashing'] = new_set()
 
+T['hashing']['links and paths that cannot be hashed are tried once'] = function()
+    vim.uv.fs_symlink('sp ace', vim.fs.joinpath(repo, 'link'))
+
+    states({ 'a.txt', 'link', 'sp ace' })
+    spawns = 0
+    states({ 'a.txt', 'link', 'sp ace' })
+
+    eq(spawns, 0)
+end
+
 T['hashing']['one batch for all files, none while stat is unchanged'] = function()
     reviewed.set(repo, 'a.txt', true, '')
     spawns = 0

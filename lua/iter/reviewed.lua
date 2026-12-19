@@ -80,9 +80,25 @@ local function hash_batch(root, paths)
     return hashes
 end
 
+--- The blob id git stores for a symlink: the hash of its target's path.
+--- `hash-object` with the link's own path follows it instead, and fails on a
+--- link to a directory.
+---@param root string
+---@param target string
+---@return string?
+local function hash_link(root, target)
+    local out = git.run(
+        { 'hash-object', '--stdin' },
+        { cwd = root, ignore_error = true, stdin = target }
+    )
+
+    return out.exit_code == 0 and vim.trim(out.output) or nil
+end
+
 --- The content hash of every path in the worktree of `root`: git's
 --- `hash-object`, or `deleted` for a missing file. A path whose hash can't
---- be taken is left out.
+--- be taken, such as a submodule, is left out, and not tried again while its
+--- stat stays.
 ---@param root string
 ---@param paths string[]
 ---@param fresh? boolean hash again whatever the cache holds
@@ -93,7 +109,9 @@ function M.hashes(root, paths, fresh)
     local hashes, stale, stats = {}, {}, {}
 
     for _, path in ipairs(paths) do
-        local stat = util.stat_key(vim.fs.joinpath(root, path))
+        local full = vim.fs.joinpath(root, path)
+        local target = vim.uv.fs_readlink(full)
+        local stat = target and 'link:' .. target or util.stat_key(full)
         local entry = entries[path]
 
         if stat == nil then
@@ -101,6 +119,9 @@ function M.hashes(root, paths, fresh)
             entries[path] = { stat = '', hash = DELETED }
         elseif not fresh and entry ~= nil and entry.stat == stat then
             hashes[path] = entry.hash
+        elseif target ~= nil then
+            hashes[path] = hash_link(root, target)
+            entries[path] = { stat = stat, hash = hashes[path] }
         else
             table.insert(stale, path)
             stats[path] = stat
@@ -108,9 +129,11 @@ function M.hashes(root, paths, fresh)
     end
 
     if #stale > 0 then
-        for path, hash in pairs(hash_batch(root, stale)) do
-            hashes[path] = hash
-            entries[path] = { stat = stats[path], hash = hash }
+        local found = hash_batch(root, stale)
+
+        for _, path in ipairs(stale) do
+            hashes[path] = found[path]
+            entries[path] = { stat = stats[path], hash = found[path] }
         end
     end
 
