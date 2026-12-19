@@ -411,7 +411,7 @@ T['tree']['rows are directories first, then files, with staging icons'] = functi
     H.open(child)
 
     eq(tree_rows(), {
-        '   ▾ d/',
+        '   ▾ A d/',
         '     ○ ? x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
@@ -460,24 +460,24 @@ T['tree']['h and l close and open a directory, <CR> toggles it'] = function()
 
     -- h on a file closes its directory and moves onto it.
     child.type_keys('h')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
     eq(#tree_rows(), 4)
     eq(H.selected(child), vim.NIL)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 
     child.type_keys('l')
-    eq(tree_rows()[1], '   ▾ d/')
+    eq(tree_rows()[1], '   ▾ A d/')
     eq(#tree_rows(), 5)
 
     child.type_keys('<CR>')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
     child.type_keys('<CR>')
     eq(tree_rows()[2], '     ○ ? x.txt')
 
     -- A closed directory stays closed across a refresh.
     child.type_keys('h')
     child.lua(R .. ':refresh()')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
 end
 
 T['tree']['zm closes every directory, zr opens them, zo toggles one'] = function()
@@ -487,20 +487,20 @@ T['tree']['zm closes every directory, zr opens them, zo toggles one'] = function
     local rows = tree_rows()
 
     child.type_keys('zm')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
     eq(#tree_rows(), 4)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 
     -- The directories stay closed across a refresh.
     child.lua(R .. ':refresh()')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
 
     child.type_keys('zr')
     eq(tree_rows(), rows)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 
     child.type_keys('j', 'zo')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 
     child.type_keys('zo')
@@ -515,7 +515,7 @@ T['tree']['h on a file closes its directory after a poll read the tree again'] =
 
     child.type_keys('h')
 
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 end
 
@@ -690,13 +690,13 @@ T['diff']['[f into a closed directory opens it'] = function()
     child.type_keys('h')
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(tree_rows()[1], '   ▸ d/')
+    eq(tree_rows()[1], '   ▸ A d/')
 
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
     child.type_keys('[f')
 
     eq(H.selected(child), 'd/x.txt')
-    eq(tree_rows()[1], '   ▾ d/')
+    eq(tree_rows()[1], '   ▾ A d/')
     H.wait_diff(child, 'unstaged d/x.txt')
 end
 
@@ -1962,7 +1962,7 @@ T['reviewed']['rows start unreviewed, the header counts files and shows progress
     H.wait_diff(child, 'unstaged a.txt')
 
     eq(tree_rows(), {
-        '   ▾ d/',
+        '   ▾ A d/',
         '     ○ ? x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
@@ -2117,7 +2117,7 @@ T['reviewed']['panel.padding_left and padding_right move the rows and the header
     )
     eq(lines[7]:sub(1, 2), '  ')
     eq(vim.fn.strdisplaywidth(vim.trim(lines[7])) + 2, width - 3)
-    eq(lines[9], '    ▾ d/')
+    eq(lines[9], '    ▾ A d/')
     eq(lines[10], '      ○ ? x.txt')
     eq(lines[11], '    ○ M a.txt')
     eq(lines[#lines - 4], '  <Space> stage  r reviewed')
@@ -2368,7 +2368,7 @@ T['reviewed']['r on a directory names a file it cannot mark and marks the others
     wait_state('d/x.txt', 'reviewed')
 
     eq(child.lua_get(R .. [[.reviewed['d/sub'] ]]), 'unreviewed')
-    eq(row_of('d/'), '▾ d/')
+    eq(row_of('d/'), '▾ A d/')
     eq(row_of('d/x.txt'), '✓ ? x.txt')
     eq(child.lua_get('_G.notes'), {
         {
@@ -2651,14 +2651,31 @@ T['reviewed']['r on the last unreviewed file of a directory collapses it and mov
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged d/y.txt')
-    eq(row_of('d/'), '▾ d/')
+    eq(row_of('d/'), '▾ A d/')
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged a.txt')
     eq(H.selected(child), 'a.txt')
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
     eq(row_of('d/x.txt'), vim.NIL)
     eq(row_of('d/y.txt'), vim.NIL)
+end
+
+T['reviewed']['a deleted folder keeps its letter when reviewed and collapsed'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'src', 'keep'), { 'keep' })
+    helpers.write_file(vim.fs.joinpath(repo, 'src', 'old', 'x'), { 'x' })
+    helpers.git(repo, { 'add', 'src' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'add src' })
+    vim.fn.delete(vim.fs.joinpath(repo, 'src', 'old', 'x'))
+    helpers.write_file(vim.fs.joinpath(repo, 'src', 'new'), { 'new' })
+    H.open(child)
+
+    eq(tree_rows()[3], '   ▾   src/')
+    eq(row_of('src/old/'), '▾ D old/')
+    child.lua(R .. [[:select_path('src/old/')]])
+    child.type_keys('r')
+    wait_state('src/old/x', 'reviewed')
+    eq(row_of('src/old/'), '✓ ▸ D old/')
 end
 
 T['reviewed']['nested directories collapse as each level finishes'] = function()
@@ -2671,18 +2688,18 @@ T['reviewed']['nested directories collapse as each level finishes'] = function()
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged bkt/rules/b.md')
-    eq(row_of('bkt/rules/'), '▾ rules/')
-    eq(row_of('bkt/'), '▾ bkt/')
+    eq(row_of('bkt/rules/'), '▾ A rules/')
+    eq(row_of('bkt/'), '▾ A bkt/')
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged bkt/SKILL.md')
-    eq(row_of('bkt/rules/'), '✓ ▸ rules/')
-    eq(row_of('bkt/'), '▾ bkt/')
+    eq(row_of('bkt/rules/'), '✓ ▸ A rules/')
+    eq(row_of('bkt/'), '▾ A bkt/')
     eq(row_of('bkt/rules/a.md'), vim.NIL)
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged d/x.txt')
-    eq(row_of('bkt/'), '✓ ▸ bkt/')
+    eq(row_of('bkt/'), '✓ ▸ A bkt/')
     eq(row_of('bkt/rules/'), vim.NIL)
     eq(row_of('bkt/SKILL.md'), vim.NIL)
 end
@@ -2695,7 +2712,7 @@ T['reviewed']['r on an expanded directory collapses it'] = function()
     child.type_keys('r')
     H.wait_diff(child, 'unstaged a.txt')
     eq(H.selected(child), 'a.txt')
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
     eq(row_of('d/x.txt'), vim.NIL)
 end
 
@@ -2708,7 +2725,7 @@ T['reviewed']['r on the last unreviewed file collapses its directory and lands o
     child.type_keys('r')
     wait_state('d/x.txt', 'reviewed')
 
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
     eq(row_of('d/x.txt'), vim.NIL)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 end
@@ -2720,18 +2737,18 @@ T['reviewed']['marking another file keeps a manually opened reviewed directory o
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
 
     child.lua(R .. [[:select_path('d/')]])
     child.type_keys('l')
-    eq(row_of('d/'), '✓ ▾ d/')
+    eq(row_of('d/'), '✓ ▾ A d/')
 
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
     child.type_keys('r')
     H.wait_diff(child, 'unstaged b.txt')
 
-    eq(row_of('d/'), '✓ ▾ d/')
+    eq(row_of('d/'), '✓ ▾ A d/')
     eq(row_of('d/x.txt'), '✓ ? x.txt')
 end
 
@@ -2742,11 +2759,11 @@ T['reviewed']['an external edit on a collapsed reviewed directory drops its mark
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
 
     helpers.write_file(vim.fs.joinpath(repo, 'd', 'x.txt'), { 'edited' })
     wait_state('d/x.txt', 'changed')
-    eq(row_of('d/'), '▸ d/')
+    eq(row_of('d/'), '▸ A d/')
 end
 
 T['reviewed']['collapsed directories show summed line and annotation counts on the right'] = function()
@@ -2780,7 +2797,7 @@ T['reviewed']['collapsed directories show summed line and annotation counts on t
 
     -- Expanded directories keep the right side clear.
     eq(row_of('bkt/'), '▾ bkt/')
-    eq(row_of('bkt/rules/'), '▾ rules/')
+    eq(row_of('bkt/rules/'), '▾ A rules/')
 
     -- Collapsing bkt/ rolls up +2 from a.md, +3 −2 from SKILL.md, and ✎1.
     child.lua(R .. [[:select_path('bkt/')]])
@@ -2813,7 +2830,7 @@ T['reviewed']['in all files, collapsing the last folder from the diff keeps it c
     )
     child.lua('vim.wait(100)')
 
-    eq(row_of('d/'), '✓ ▸ d/')
+    eq(row_of('d/'), '✓ ▸ A d/')
     eq(row_of('d/x.txt'), vim.NIL)
     eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 end

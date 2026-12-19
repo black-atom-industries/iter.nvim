@@ -229,6 +229,20 @@ T['open'][':Iter review main lists the changes since main without staging icons'
     )
 end
 
+T['open']['a compacted folder added on the branch shows A against main'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'src', 'lib', 'x'), { 'new' })
+    helpers.git(repo, { 'add', 'src/lib/x' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'add lib' })
+    H.open(child, 'Iter review main')
+
+    eq(
+        child.lua_get(
+            'vim.api.nvim_buf_get_lines(' .. R .. '.tree.buf, 8, 9, false)[1]'
+        ),
+        '   ▾ A src/lib/'
+    )
+end
+
 T['open']['below the breakpoint at 180 columns the annotations sit below the tree'] = function()
     setup([[{ annotate = { review_breakpoint = 1000 } }]])
     child.o.columns = 180

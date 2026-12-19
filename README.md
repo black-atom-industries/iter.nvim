@@ -429,6 +429,8 @@ below `drawer.breakpoint` columns.
 
 - A file row shows its staging state, the git letter, `✎n` annotations, and
   `✓` reviewed or `↻` changed since reviewed.
+- A folder shows `A` or `D` after the arrow when the whole folder appears or
+  disappears. The reviewed mark stays before the arrow, as in `✓ ▸ D lib/`.
 - The row under `Review` names the base: `since main (a1b2c3d)`,
   `since v1.0 (a1b2c3d)` or `from a1b2c3d`.
 - `b` picks the base, with a preview. It offers the parent branch's merge base,

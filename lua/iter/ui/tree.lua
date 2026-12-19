@@ -26,6 +26,7 @@ local render = require('iter.ui.render')
 ---@class IterTreeDecor
 ---@field mark? [string, string] glyph and group before the icon
 ---@field icon? [string, string] glyph and group before the letter
+---@field code? string directory status after the chevron, a space to align names
 ---@field right? [string, string][] chunks at the right edge, `padding.right` cells in
 
 local M = {}
@@ -371,6 +372,7 @@ local function dir_line(row, width, collapsed, decor, padding)
         - full_lead
         - chunks_width(chunks)
         - vim.fn.strdisplaywidth(glyph)
+        - (decor.code and 2 or 0)
         - (right_width > 0 and right_width + 1 or 0)
         - padding.right
 
@@ -384,11 +386,26 @@ local function dir_line(row, width, collapsed, decor, padding)
 
     local name = head(dir.name, room)
 
-    if name == dir.name then
+    if name == dir.name and not decor.code then
         table.insert(chunks, { glyph .. name, 'IterDrawerHint' })
     else
         table.insert(chunks, { glyph, 'IterDrawerHint' })
-        vim.list_extend(chunks, faded(name, 'IterDrawerHint'))
+
+        if decor.code == ' ' then
+            table.insert(chunks, { '  ' })
+        elseif decor.code then
+            table.insert(
+                chunks,
+                { decor.code, highlight.code_group(decor.code) }
+            )
+            table.insert(chunks, { ' ' })
+        end
+
+        if name == dir.name then
+            table.insert(chunks, { name, 'IterDrawerHint' })
+        else
+            vim.list_extend(chunks, faded(name, 'IterDrawerHint'))
+        end
     end
 
     if right_width > 0 then
@@ -539,7 +556,9 @@ function M.width(root, decorate, padding)
             + (right > 0 and right + 1 or 0)
 
         if node.kind == 'dir' then
-            used = used + vim.fn.strdisplaywidth('▾ ')
+            used = used
+                + vim.fn.strdisplaywidth('▾ ')
+                + (decor.code and 2 or 0)
         else
             ---@cast node IterTreeFile
             used = used
@@ -555,7 +574,7 @@ end
 
 --- The render lines of `rows`, each ending `padding.right` cells before
 --- `width`: `padding.left` cells, 2 cells per depth, then a directory as
---- `[mark ]▾ name` (`▸` when collapsed) or a file as
+--- `[mark ]▾ [letter ]name` (`▸` when collapsed) or a file as
 --- `[mark ][icon ]letter name`. A rename adds `← orig_path`, dropped before
 --- the name stops short; the decor's right chunks end at the right padding.
 --- A name is never shortened: what doesn't fit stops at the right chunks or

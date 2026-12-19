@@ -793,6 +793,53 @@ T['run()']['logs the command, not its output'] = function()
     eq(text:find('SECRET CONTENT', 1, true), nil)
 end
 
+T['dir_statuses()'] = new_set()
+
+T['dir_statuses()']['counts unchanged siblings, untracked files and empty directories'] = function()
+    write('src/keep', { 'keep' })
+    write('src/old/x', { 'gone' })
+    write('other/keep', { 'keep' })
+    write('other/drop', { 'gone' })
+    helpers.git(repo, { 'add', 'src', 'other' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'add folders' })
+    vim.fn.delete(vim.fs.joinpath(repo, 'src/old/x'))
+    vim.fn.delete(vim.fs.joinpath(repo, 'other/drop'))
+    write('src/new [ü]/x', { 'new' })
+    write('src/old/ignored', { 'ignored' })
+    write('.gitignore', { 'ignored' })
+
+    local dirs = { 'src/', 'src/old/', 'src/new [ü]/', 'other/' }
+    local snapshot = git.status_snapshot(repo)
+    eq(git.dir_statuses(snapshot, dirs, nil, false), {
+        ['src/old/'] = 'D',
+        ['src/new [ü]/'] = 'A',
+    })
+    eq(git.dir_statuses(snapshot, dirs, nil, true), {})
+    eq(git.dir_statuses(snapshot, dirs, 'bad-ref', false), {})
+end
+
+T['dir_statuses()']['compares the worktree with the chosen base'] = function()
+    write('added/x', { 'new' })
+    helpers.git(repo, { 'add', 'added' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'add folder' })
+    local base = vim.trim(helpers.git(repo, { 'rev-parse', 'HEAD~' }))
+    local snapshot = git.status_snapshot(repo)
+    eq(git.dir_statuses(snapshot, { 'added/' }, nil, false), {})
+    eq(git.dir_statuses(snapshot, { 'added/' }, base, false), {
+        ['added/'] = 'A',
+    })
+end
+
+T['dir_statuses()']['a staged addition removed from disk exists only in the index'] = function()
+    helpers.git(repo, { 'switch', '--orphan', 'unborn' })
+    write('new/file', { 'new' })
+    helpers.git(repo, { 'add', 'new/file' })
+    vim.fn.delete(vim.fs.joinpath(repo, 'new/file'))
+    local snapshot = git.status_snapshot(repo)
+    eq(git.dir_statuses(snapshot, { 'new/' }, nil, false), {})
+    eq(git.dir_statuses(snapshot, { 'new/' }, nil, true), { ['new/'] = 'A' })
+end
+
 T['against a base'] = new_set()
 
 ---@param args string[]

@@ -1126,6 +1126,86 @@ function git.base_changes(root, base, entries)
     return changes.since(diff.output, base, entries)
 end
 
+--- Directories present on just one side of the review. The changed files
+--- alone miss unchanged siblings that keep a directory on both sides.
+---@param snapshot GitStatusSnapshot
+---@param dirs string[] directory paths ending in '/', parents before children
+---@param base? string resolved base sha, HEAD by default
+---@param staged boolean compare with the index instead of the worktree
+---@return table<string, 'A'|'D'>
+function git.dir_statuses(snapshot, dirs, base, staged)
+    if #dirs == 0 then
+        return {}
+    end
+
+    local opts = { cwd = snapshot.root, ignore_error = true, bytes = true }
+    local trees = { 'ls-tree', '-drz', '--name-only', base or 'HEAD', '--' }
+    local files = { 'ls-files', '--cached', '-z', '--' }
+    local parent
+
+    for _, dir in ipairs(dirs) do
+        if not parent or not vim.startswith(dir, parent) then
+            parent = dir
+            table.insert(trees, ':(literal)' .. dir:sub(1, -2))
+            table.insert(files, ':(literal)' .. dir)
+        end
+    end
+
+    local before = git.run(trees, opts)
+
+    if before.exit_code ~= 0 then
+        local verify = { 'rev-parse', '--verify', '--quiet', 'HEAD' }
+
+        if base or git.run(verify, opts).exit_code ~= 1 then
+            return {}
+        end
+    end
+
+    local index = git.run(files, opts)
+
+    if index.exit_code ~= 0 then
+        return {}
+    end
+
+    local old, new, deleted = {}, {}, {}
+
+    for path in before.output:gmatch('[^%z]+') do
+        old[path .. '/'] = true
+    end
+
+    local function include(path)
+        for i in path:gmatch('()/') do
+            new[path:sub(1, i)] = true
+        end
+    end
+
+    if not staged then
+        for _, entry in ipairs(snapshot.entries) do
+            if entry.unstaged == 'D' and entry.staged ~= 'U' then
+                deleted[entry.path] = true
+            elseif entry.staged == '?' then
+                include(entry.path)
+            end
+        end
+    end
+
+    for path in index.output:gmatch('[^%z]+') do
+        if not deleted[path] then
+            include(path)
+        end
+    end
+
+    local statuses = {}
+
+    for _, dir in ipairs(dirs) do
+        if old[dir] ~= new[dir] then
+            statuses[dir] = new[dir] and 'A' or 'D'
+        end
+    end
+
+    return statuses
+end
+
 --- The files changed from `base` to `head`: changes of side `commit`,
 --- sorted by path.
 ---@param root string

@@ -575,6 +575,37 @@ T['lines']['fades a long directory name before its right chunks'] = function()
     })
 end
 
+T['lines']['fits a directory letter between the chevron and the faded name'] = function()
+    local root = tree.build({ change('long_folder_name/x') })
+    local closed = { ['long_folder_name/'] = true }
+    local function decorate(node)
+        if node.kind == 'dir' then
+            return { mark = { '✓', 'IterReviewed' }, code = 'D' }
+        end
+
+        return {}
+    end
+
+    local lines = tree.lines(tree.rows(root, closed), 16, closed, decorate)
+    eq(texts(lines), { ' ✓ ▸ D long_fo' })
+    eq(lines[1].highlights[3].group, 'IterCodeRemoved')
+    for _, span in ipairs(lines[1].highlights) do
+        eq(span.start_col < span.end_col, true)
+    end
+    eq(tree.width(root, decorate), 1 + 2 + 2 + 2 + #'long_folder_name/' + 2)
+end
+
+T['lines']['the empty directory status slot has no highlight'] = function()
+    local root = tree.build({ change('src/x') })
+    local closed = { ['src/'] = true }
+    local lines = tree.lines(tree.rows(root, closed), 20, closed, function()
+        return { code = ' ' }
+    end)
+
+    eq(texts(lines), { ' ▸   src/' })
+    eq(#lines[1].highlights, 2)
+end
+
 T['width']['counts a directory mark and collapsed right chunks'] = function()
     local root = tree.build({ change('long_folder_name/x.lua') })
     local function decorate(node, is_closed)

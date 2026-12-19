@@ -176,7 +176,9 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   the ones git can't hash, such as a submodule. A directory whose rows the selection goes on into counts only the rows
   selected there. Marking files reviewed closes every directory above them whose files are all reviewed
   (`Tree:collapse_done`); a directory whose files are all reviewed shows `✓` before its chevron, and a collapsed
-  directory shows the rolled-up annotation and line counts on the right. A mark reads the store again and nothing else
+  directory shows the rolled-up annotation and line counts on the right. In the review, `git.dir_statuses` checks
+  both sides for unchanged files too. A directory present only on the new side shows `A` after the chevron.
+  One present only on the old side shows `D`. A mark reads the store again and nothing else
   (`Review:refresh_marks`).
 - Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
   ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).

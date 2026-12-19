@@ -212,7 +212,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
     open_review()
 
     eq(tree_rows(), {
-        '   ▾ d/',
+        '   ▾ A d/',
         '     ● A x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
@@ -223,7 +223,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
     toggle(true)
 
     eq(tree_rows(), {
-        '   ▾ d/',
+        '   ▾ A d/',
         '     ● A x.txt',
         '   ◐ M b.txt',
         '   ● M c.txt',
@@ -233,6 +233,19 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
 
     eq(#tree_rows(), 6)
     eq(child.lua_get(R .. '.only'), vim.NIL)
+end
+
+T['list']['gs shows a staged folder deletion despite an untracked file'] = function()
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'add d', '--', 'd' })
+    helpers.git(repo, { 'rm', '--quiet', 'd/x.txt' })
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'other'), { 'new' })
+    open_review()
+    eq(row_of('d/'), '   ▾ d/')
+
+    toggle(true)
+    eq(row_of('d/'), '   ▾ D d/')
+    toggle(false)
+    eq(row_of('d/'), '   ▾ d/')
 end
 
 T['list']['a partly staged file keeps its icon and shows only its staged section'] = function()

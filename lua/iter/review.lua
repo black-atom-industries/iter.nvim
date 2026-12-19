@@ -47,6 +47,7 @@ local watch = require('iter.watch')
 ---@field annotations IterAnnotation[] stored annotations
 ---@field records table<string, IterReviewed> stored reviewed records against the current base
 ---@field reviewed table<string, IterReviewedState> state per file path of the tree
+---@field dir_status table<string, 'A'|'D'> added and deleted directories by path
 ---@field expanded table<string, true> per path, reviewed files shown whole in all-files mode
 ---@field fresh? boolean read the store on the next load whatever its stat says
 ---@field quiet? boolean the tree's cursor moves come from the review, which previews itself
@@ -137,6 +138,7 @@ function Review.open(opts)
         annotations = {},
         records = {},
         reviewed = {},
+        dir_status = {},
         expanded = {},
         annotations_closed = false,
         base_spec = base_spec,
@@ -549,6 +551,29 @@ function Review:load()
         end
     end
 
+    local candidates, dirs = {}, {}
+
+    for _, item in ipairs(items) do
+        if item.code:find('[AD?RC]') then
+            for _, dir in ipairs(tree.ancestors(item.path)) do
+                candidates[dir] = true
+            end
+        end
+    end
+
+    for _, row in ipairs(tree.rows(self.tree.root, {})) do
+        if row.node.kind == 'dir' and candidates[row.node.path] then
+            table.insert(dirs, row.node.path)
+        end
+    end
+
+    local before_dirs = self.dir_status
+    self.dir_status = git.dir_statuses(
+        snapshot,
+        dirs,
+        base and base.sha,
+        self.only == 'staged'
+    )
     local before_stats = self.stats
 
     if self.only == 'staged' then
@@ -560,7 +585,10 @@ function Review:load()
 
     local stored = self:load_store()
 
-    return true, stored or not vim.deep_equal(before_stats, self.stats)
+    return true,
+        stored
+            or not vim.deep_equal(before_stats, self.stats)
+            or not vim.deep_equal(before_dirs, self.dir_status)
 end
 
 --- Read the stored annotations and reviewed records through the store cache,
@@ -697,6 +725,8 @@ function Review:decorator()
             return {
                 mark = counted > 0 and all_reviewed and REVIEWED_MARKS.reviewed
                     or { ' ' },
+                code = self.dir_status[node.path]
+                    or (next(self.dir_status) and ' '),
                 right = collapsed and dir_right(self, node, counts) or {},
             }
         end
