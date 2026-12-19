@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.8.0](https://github.com/black-atom-industries/iter.nvim/compare/v0.7.0...v0.8.0) (2026-12-19)
+
+
+### Features
+
+* **review:** auto-collapse reviewed folders with marks and counts ([f6a612b](https://github.com/black-atom-industries/iter.nvim/commit/f6a612b2cd0db6d0defbdcb40b41de5d9772033b))
+* **review:** mark added and deleted folders in the tree ([509e388](https://github.com/black-atom-industries/iter.nvim/commit/509e388e4a8de81161f12b23559213ab568da7f8))
+* **review:** mark directories and selections reviewed ([9582fcb](https://github.com/black-atom-industries/iter.nvim/commit/9582fcb4fb8eef180cbaa02cccf5a1ceba676f89))
+* **review:** show annotation count before line counts ([94b1f35](https://github.com/black-atom-industries/iter.nvim/commit/94b1f35c808487f5083b3a17955abc455f5f4bc8))
+
+
+### Bug Fixes
+
+* **review:** hash symlinks by their target path ([300a3cb](https://github.com/black-atom-industries/iter.nvim/commit/300a3cb266d4179d1fd7cf5bd268a7f542beb64c))
+* **review:** toggle reviewed marks for a whole folder with r ([cfc8d21](https://github.com/black-atom-industries/iter.nvim/commit/cfc8d210bcc08319c3e70b9b09acd995ea0ace79))
+* **rex:** quit an owned Neovim after an approval to a picked agent ([e590f8e](https://github.com/black-atom-industries/iter.nvim/commit/e590f8e31e8612e886373ec81d1e16d28c8a926a))
+
+
+### Documentation
+
+* add the image clip to the 0.7.0 notes ([752717a](https://github.com/black-atom-industries/iter.nvim/commit/752717a026097f93c66eafd4aced4d06ef396784))
+* name the terminals that show images in the diff ([393055c](https://github.com/black-atom-industries/iter.nvim/commit/393055ccace6b99a6b2f1191e8833d0b0170b1d5))
+* show the image preview in a clip ([5101ac4](https://github.com/black-atom-industries/iter.nvim/commit/5101ac452d813c380cca3a108ea2677794e69ab5))
+
 ## [0.7.0](https://github.com/black-atom-industries/iter.nvim/compare/v0.6.0...v0.7.0) (2026-12-18)
 
 ### Highlights
