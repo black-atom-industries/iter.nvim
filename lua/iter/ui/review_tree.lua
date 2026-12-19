@@ -24,7 +24,7 @@ local counts_shown = nil
 ---@field padding IterPanelPadding the empty cells at the left and right of the rows
 ---@field handlers table<string, fun()> tree actions by name
 ---@field header fun(width: integer): IterRenderLine[] the lines above the rows
----@field decorate fun(file: IterTreeFile): IterTreeDecor
+---@field decorate fun(node: IterTreeDir|IterTreeFile, collapsed?: boolean): IterTreeDecor
 ---@field hints fun(): [string, string][][] action and label, one list per hint line
 ---@field footer? fun(width: integer): IterRenderLine[], table<integer, any> lines above the hints and the item of each of its lines that has one
 ---@field top? fun(width: integer): IterRenderLine[] lines above the header
@@ -376,6 +376,88 @@ function Tree:expand_all()
     self.collapsed = {}
 
     return self:node()
+end
+
+--- Close every directory that holds one of `paths` and whose files all
+--- pass `done` (files for which `done` returns nil don't count, and a
+--- directory with none stays as it is). Returns the outermost directory
+--- that closed over the node under the cursor, or nil.
+---@param paths string[]
+---@param done fun(file: IterTreeFile): boolean?
+---@return IterTreeDir?
+function Tree:collapse_done(paths, done)
+    vim.validate('paths', paths, 'table')
+    vim.validate('done', done, 'function')
+
+    ---@type table<string, true>
+    local touched = {}
+
+    for _, path in ipairs(paths) do
+        touched[path] = true
+    end
+
+    ---@type table<string, IterTreeDir>
+    local closed = {}
+
+    ---@param dir IterTreeDir
+    ---@return boolean has_touched
+    ---@return integer counted
+    ---@return boolean all_done
+    local function walk(dir)
+        local has_touched, counted, all_done = false, 0, true
+
+        for _, child in ipairs(dir.children) do
+            if child.kind == 'dir' then
+                ---@cast child IterTreeDir
+                local sub_touched, sub_counted, sub_done = walk(child)
+
+                has_touched = has_touched or sub_touched
+                counted = counted + sub_counted
+                all_done = all_done and sub_done
+            else
+                ---@cast child IterTreeFile
+                has_touched = has_touched or touched[child.path] == true
+
+                local ok = done(child)
+
+                if ok ~= nil then
+                    counted = counted + 1
+                    all_done = all_done and ok
+                end
+            end
+        end
+
+        if dir ~= self.root and has_touched and counted > 0 and all_done then
+            self.collapsed[dir.path] = true
+            closed[dir.path] = dir
+        end
+
+        return has_touched, counted, all_done
+    end
+
+    walk(self.root)
+
+    local node = self:node()
+
+    if node == nil then
+        return nil
+    end
+
+    for _, row in ipairs(tree.rows(self.root, {})) do
+        local dir = row.node
+
+        if
+            dir.kind == 'dir'
+            and closed[dir.path] ~= nil
+            and node.path ~= dir.path
+            and vim.startswith(node.path, dir.path)
+        then
+            ---@cast dir IterTreeDir
+            return dir
+        end
+    end
+
+    return nil
 end
 
 --- Fold the directory under the cursor: `toggle` closes or opens it,

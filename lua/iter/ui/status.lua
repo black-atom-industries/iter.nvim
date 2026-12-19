@@ -130,11 +130,15 @@ function Status.open(opts)
         header = function(width)
             return self:header(width)
         end,
-        decorate = function(file)
-            local stat = self.stats[file.path]
+        decorate = function(node)
+            if node.kind == 'dir' then
+                return {}
+            end
+
+            local stat = self.stats[node.path]
 
             return {
-                icon = tree.stage_icon(file.stage),
+                icon = tree.stage_icon(node.stage),
                 right = stat
                         and review_tree.counts_shown(self.config.options)
                         and layout.line_counts(stat)

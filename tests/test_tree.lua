@@ -499,6 +499,98 @@ T['lines']['stops a long directory name at the edge'] = function()
     )
 end
 
+T['lines']['draws a directory mark before the chevron and right chunks on the edge'] = function()
+    local root = tree.build({
+        change('docs/a.md'),
+        change('src/b.lua'),
+        change('README.md'),
+    })
+    local collapsed = { ['docs/'] = true }
+    local lines = tree.lines(
+        tree.rows(root, collapsed),
+        24,
+        collapsed,
+        function(node, is_closed)
+            if node.kind == 'dir' then
+                return {
+                    mark = node.path == 'docs/' and { '✓', 'IterReviewed' }
+                        or { ' ' },
+                    right = is_closed and { { '+12', 'IterStage' } } or {},
+                }
+            end
+
+            return {
+                mark = { ' ' },
+                icon = { '○', 'IterDrawerHint' },
+            }
+        end
+    )
+
+    eq(texts(lines), {
+        ' ✓ ▸ docs/         +12',
+        '   ▾ src/',
+        '     ○ M b.lua',
+        '   ○ M README.md',
+    })
+    eq(lines[1].highlights[1].group, 'IterReviewed')
+    eq(lines[1].highlights[2].group, 'IterDrawerHint')
+    eq(lines[1].highlights[3].group, 'IterStage')
+end
+
+T['lines']['fades a long directory name before its right chunks'] = function()
+    local root = tree.build({ change('a_very_long_directory/x.txt') })
+    local collapsed = { ['a_very_long_directory/'] = true }
+    local lines = tree.lines(
+        tree.rows(root, collapsed),
+        20,
+        collapsed,
+        function(node)
+            if node.kind == 'dir' then
+                return {
+                    mark = { '✓', 'IterReviewed' },
+                    right = { { '+5', 'IterStage' } },
+                }
+            end
+
+            return {}
+        end
+    )
+    local spans = vim.tbl_map(function(span)
+        return {
+            lines[1].text:sub(span.start_col + 1, span.end_col),
+            span.group,
+        }
+    end, lines[1].highlights)
+
+    eq(texts(lines), { ' ✓ ▸ a_very_lon +5' })
+    eq(spans, {
+        { '✓', 'IterReviewed' },
+        { '▸ ', 'IterDrawerHint' },
+        { 'a_very', 'IterDrawerHint' },
+        { '_', 'IterTreeFade1' },
+        { 'l', 'IterTreeFade2' },
+        { 'o', 'IterTreeFade3' },
+        { 'n', 'IterTreeFade4' },
+        { '+5', 'IterStage' },
+    })
+end
+
+T['width']['counts a directory mark and collapsed right chunks'] = function()
+    local root = tree.build({ change('long_folder_name/x.lua') })
+    local function decorate(node, is_closed)
+        if node.kind == 'dir' then
+            return {
+                mark = { '✓', 'IterReviewed' },
+                right = is_closed and { { '+10 −2', 'IterStage' } } or {},
+            }
+        end
+
+        return { mark = { ' ' } }
+    end
+
+    eq(tree.width(root, decorate), 1 + 2 + 2 + #'long_folder_name/' + 1 + 6 + 2)
+end
+
 T['fade()'] = new_set()
 
 T['fade()']['leaves chunks that fit as they are'] = function()

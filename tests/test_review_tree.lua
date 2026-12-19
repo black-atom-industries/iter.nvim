@@ -591,4 +591,153 @@ T['least_columns']['is the minimum under auto and the number otherwise'] = funct
     vim.o.columns = columns
 end
 
+T['collapse_done'] = new_set()
+
+T['collapse_done']['closes a touched directory once all its files pass and returns it for a cursor inside'] = function()
+    local p = new_page({
+        change('a/one.txt'),
+        change('a/two.txt'),
+        change('b/keep.txt'),
+    })
+    local done = { ['a/one.txt'] = true }
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('a/one.txt'))
+
+    -- Still one undone file in a/.
+    eq(
+        p:collapse_done({ 'a/one.txt' }, function(file)
+            return done[file.path] == true
+        end),
+        nil
+    )
+    eq(p.collapsed, {})
+
+    -- Marking the last file closes a/ and returns it as cursor fallback.
+    done['a/two.txt'] = true
+    p.lnum = assert(p:line_of('a/two.txt'))
+
+    local fallback = p:collapse_done({ 'a/two.txt' }, function(file)
+        return done[file.path] == true
+    end)
+
+    eq(fallback and fallback.path, 'a/')
+    eq(p.collapsed, { ['a/'] = true })
+end
+
+T['collapse_done']['closes nested directories bottom up and returns the outermost closed over the cursor'] = function()
+    local p = new_page({
+        change('bkt/rules/a.md'),
+        change('bkt/rules/b.md'),
+        change('bkt/SKILL.md'),
+    })
+    local done = { ['bkt/rules/a.md'] = true, ['bkt/rules/b.md'] = true }
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('bkt/rules/b.md'))
+
+    local inner = p:collapse_done({ 'bkt/rules/b.md' }, function(file)
+        return done[file.path] == true
+    end)
+
+    eq(inner and inner.path, 'bkt/rules/')
+    eq(p.collapsed, { ['bkt/rules/'] = true })
+
+    p:render(30, 10)
+    done['bkt/SKILL.md'] = true
+    p.lnum = assert(p:line_of('bkt/SKILL.md'))
+
+    local outer = p:collapse_done({ 'bkt/SKILL.md' }, function(file)
+        return done[file.path] == true
+    end)
+
+    eq(outer and outer.path, 'bkt/')
+    eq(p.collapsed, { ['bkt/rules/'] = true, ['bkt/'] = true })
+end
+
+T['collapse_done']['closes both nested and outer when marking the outer directory, and leaves cursor on outer'] = function()
+    local p = new_page({
+        change('bkt/rules/a.md'),
+        change('bkt/SKILL.md'),
+    })
+    local paths = { 'bkt/rules/a.md', 'bkt/SKILL.md' }
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('bkt/'))
+
+    eq(
+        p:collapse_done(paths, function()
+            return true
+        end),
+        nil
+    )
+    eq(p.collapsed, { ['bkt/rules/'] = true, ['bkt/'] = true })
+
+    -- With the cursor on the inner directory, fallback walks up to bkt/.
+    p.collapsed = {}
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('bkt/rules/'))
+
+    local fallback = p:collapse_done(paths, function()
+        return true
+    end)
+
+    eq(fallback and fallback.path, 'bkt/')
+end
+
+T['collapse_done']['handles compacted directory chains'] = function()
+    local p = new_page({ change('a/b/x.txt') })
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('a/b/x.txt'))
+
+    local fallback = p:collapse_done({ 'a/b/x.txt' }, function()
+        return true
+    end)
+
+    eq(fallback and fallback.path, 'a/b/')
+    eq(p.collapsed, { ['a/b/'] = true })
+end
+
+T['collapse_done']['skips files where done returns nil and keeps directories with none open'] = function()
+    local p = new_page({
+        { path = 'only/sub/', side = 'unstaged', code = '?', dir = true },
+        { path = 'mixed/sub/', side = 'unstaged', code = '?', dir = true },
+        change('mixed/x.txt'),
+    })
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('mixed/x.txt'))
+
+    local fallback = p:collapse_done(
+        { 'only/sub/', 'mixed/x.txt' },
+        function(file)
+            if file.items[1].dir then
+                return nil
+            end
+
+            return true
+        end
+    )
+
+    eq(fallback and fallback.path, 'mixed/')
+    eq(p.collapsed, { ['mixed/'] = true })
+end
+
+T['collapse_done']['leaves unrelated already-done directories open'] = function()
+    local p = new_page({
+        change('already/a.txt'),
+        change('other/b.txt'),
+    })
+
+    p:render(30, 10)
+    p.lnum = assert(p:line_of('other/b.txt'))
+
+    p:collapse_done({ 'other/b.txt' }, function()
+        return true
+    end)
+
+    eq(p.collapsed, { ['other/'] = true })
+end
+
 return T

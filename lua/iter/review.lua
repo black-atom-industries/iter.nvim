@@ -615,24 +615,97 @@ function Review:load_store()
     return annotations_changed or reviewed_changed
 end
 
---- A file row starts with its reviewed mark and, in working changes, its
---- staging state, and shows at the right its annotation count and line counts,
---- the line counts at the edge, so they line up from row to row.
----@return fun(file: IterTreeFile): IterTreeDecor
+--- Right chunks for a collapsed directory: its summed annotation count and
+--- line counts, matching file rows.
+---@param self IterReview
+---@param dir IterTreeDir
+---@param counts table<string, integer>
+---@return [string, string][]
+local function dir_right(self, dir, counts)
+    local count, added, deleted = 0, 0, 0
+    local has_lines, has_binary = false, false
+
+    for _, file in ipairs(tree.files(dir)) do
+        count = count + file_count(counts, file)
+
+        local stat = self.stats[file.path]
+
+        if stat ~= nil then
+            if stat.added == nil then
+                has_binary = true
+            else
+                added = added + stat.added
+                deleted = deleted + stat.deleted
+                has_lines = true
+            end
+        end
+    end
+
+    local right = {}
+
+    if count > 0 then
+        table.insert(right, { '✎' .. count, 'IterDrawerCount' })
+    end
+
+    if
+        review_tree.counts_shown(self.config.options)
+        and (has_lines or has_binary)
+    then
+        if count > 0 then
+            table.insert(right, { ' ' })
+        end
+
+        vim.list_extend(
+            right,
+            layout.line_counts(
+                has_lines and { added = added, deleted = deleted } or {}
+            )
+        )
+    end
+
+    return right
+end
+
+--- A row starts with its reviewed mark (`✓` on a directory once every
+--- reviewable file below it is reviewed); a file then shows its staging state
+--- in working changes, and at the right its annotation count and line counts.
+--- A collapsed directory shows the rolled-up counts on the right too.
+---@return fun(node: IterTreeDir|IterTreeFile, collapsed?: boolean): IterTreeDecor
 function Review:decorator()
     local counts, annotations
 
-    return function(file)
+    return function(node, collapsed)
         if annotations ~= self.annotations then
             annotations = self.annotations
             counts = annotation_counts(annotations)
         end
 
+        if node.kind == 'dir' then
+            local counted, all_reviewed = 0, true
+
+            for _, file in ipairs(tree.files(node)) do
+                if not file.items[1].dir then
+                    counted = counted + 1
+
+                    if self.reviewed[file.path] ~= 'reviewed' then
+                        all_reviewed = false
+                        break
+                    end
+                end
+            end
+
+            return {
+                mark = counted > 0 and all_reviewed and REVIEWED_MARKS.reviewed
+                    or { ' ' },
+                right = collapsed and dir_right(self, node, counts) or {},
+            }
+        end
+
         local right = {}
-        local count = file_count(counts, file)
-        local mark = not file.items[1].dir
-            and REVIEWED_MARKS[self.reviewed[file.path]]
-        local stat = self.stats[file.path]
+        local count = file_count(counts, node)
+        local mark = not node.items[1].dir
+            and REVIEWED_MARKS[self.reviewed[node.path]]
+        local stat = self.stats[node.path]
 
         if count > 0 then
             table.insert(right, { '✎' .. count, 'IterDrawerCount' })
@@ -648,7 +721,7 @@ function Review:decorator()
 
         return {
             mark = mark or { ' ' },
-            icon = tree.stage_icon(file.stage),
+            icon = tree.stage_icon(node.stage),
             right = right,
         }
     end
@@ -1199,10 +1272,18 @@ function Review:follow_view()
 
     local target = self:file_at(shown.path)
 
-    if target ~= nil then
-        self.preview.previewed = Preview.keys(target.items)
-        self:select_path(target.path)
+    if target == nil then
+        return
     end
+
+    local key = Preview.keys(target.items)
+
+    if self.preview.previewed == key then
+        return
+    end
+
+    self.preview.previewed = key
+    self:select_path(target.path)
 end
 
 --- Focus the tree, the review's tab first.
@@ -2789,15 +2870,39 @@ function Review:refresh_annotations()
 end
 
 --- Show the reviewed marks again after one changed, without reading git's
---- status or the shown file's diff, which a mark leaves as they are.
-function Review:refresh_marks()
+--- status or the shown file's diff, which a mark leaves as they are. With
+--- `paths`, every directory above them whose files are all reviewed closes.
+---@param paths? string[]
+function Review:refresh_marks(paths)
     if not self:is_open() then
         return
     end
 
     self.fresh = true
     self:load_store()
+
+    local fallback = paths ~= nil
+            and self.tree:collapse_done(paths, function(file)
+                if file.items[1].dir then
+                    return nil
+                end
+
+                return self.reviewed[file.path] == 'reviewed'
+            end)
+        or nil
+    local target = fallback or (paths ~= nil and self.tree:node() or nil)
+
     self:render()
+
+    if target ~= nil and self.panel.page == self.tree then
+        local lnum = self.tree:line_of(target.path)
+
+        if lnum ~= nil then
+            self.quiet = true
+            self.panel:set_cursor(lnum)
+            self.quiet = false
+        end
+    end
 
     if not self.preview.all_files then
         self:shown()
@@ -2833,7 +2938,7 @@ function Review:mark_reviewed(paths, advance)
         self.expanded[path] = nil
     end
 
-    self:refresh_marks()
+    self:refresh_marks(paths)
 
     if not advance then
         return

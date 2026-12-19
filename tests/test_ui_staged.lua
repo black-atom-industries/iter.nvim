@@ -212,7 +212,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
     open_review()
 
     eq(tree_rows(), {
-        ' ▾ d/',
+        '   ▾ d/',
         '     ● A x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
@@ -223,7 +223,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
     toggle(true)
 
     eq(tree_rows(), {
-        ' ▾ d/',
+        '   ▾ d/',
         '     ● A x.txt',
         '   ◐ M b.txt',
         '   ● M c.txt',

@@ -459,8 +459,12 @@ function Commits:files_page()
         header = function(width)
             return self:files_header(width)
         end,
-        decorate = function(file)
-            local stat = opened.stats[file.path]
+        decorate = function(node)
+            if node.kind == 'dir' then
+                return {}
+            end
+
+            local stat = opened.stats[node.path]
 
             return {
                 right = stat

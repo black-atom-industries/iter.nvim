@@ -174,7 +174,10 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   reads `✓` in both. A symlink's hash is the one of its target's path, as git stores it. `r` on a directory row marks
   every file below it that the view lists, on a visual selection the files of its rows, in one store write, and names
   the ones git can't hash, such as a submodule. A directory whose rows the selection goes on into counts only the rows
-  selected there. A mark reads the store again and nothing else (`Review:refresh_marks`).
+  selected there. Marking files reviewed closes every directory above them whose files are all reviewed
+  (`Tree:collapse_done`); a directory whose files are all reviewed shows `✓` before its chevron, and a collapsed
+  directory shows the rolled-up annotation and line counts on the right. A mark reads the store again and nothing else
+  (`Review:refresh_marks`).
 - Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
   ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).
 - The ribbons' float sits under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help
