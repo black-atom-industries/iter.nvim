@@ -583,6 +583,17 @@ T['hand back']['quits a Neovim opened for the review after the approval'] = func
     eq(vim.fn.jobwait({ child.job.id }, 5000)[1], 0)
 end
 
+T['hand back']['quits a Neovim opened for a review without a target after the approval'] = function()
+    start_in_rex()
+    child.lua([[vim.env.ITER_REX_OWNED = '1']])
+    open_review()
+    child.type_keys('H')
+    helpers.wait_until(child, [[vim.bo.filetype == 'iterpicker']])
+    child.api_notify.nvim_input('<CR>')
+
+    eq(vim.fn.jobwait({ child.job.id }, 5000)[1], 0)
+end
+
 T['hand back']['keeps an owned Neovim with unsaved changes open'] = function()
     start_in_rex()
     child.cmd('enew')

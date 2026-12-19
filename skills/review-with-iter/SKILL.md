@@ -42,9 +42,11 @@ rex api call -s "$REX_BLOCK" session.new_layer - <<'EOF'
 {"bounds": [0.05, 0.075, 0.9, 0.85], "focus": true,
  "layout": {"block": {"flavor": "com.superlogical.terminal.shell",
    "label": "review · settings",
-   "options": {"command": ["nvim", "iter://review"], "cwd": "/Users/me/repos/shop-web.worktrees/settings"}}}}
+   "options": {"command": ["/usr/bin/env", "ITER_REX_OWNED=1", "nvim", "iter://review"], "cwd": "/Users/me/repos/shop-web.worktrees/settings"}}}}
 EOF
 ```
+
+`ITER_REX_OWNED=1` tells iter that this Neovim exists for the review, so the popup closes after an approval.
 
 This review has no target, so `H` asks the user which agent gets the verdict, and the user picks your pane.
 

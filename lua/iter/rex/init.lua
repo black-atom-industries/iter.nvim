@@ -548,6 +548,15 @@ function M.take()
     return target
 end
 
+--- Whether this Neovim was started for a review, so it quits after an
+--- approval.
+---@return boolean
+function M.owned()
+    read_env()
+
+    return state.owned == true
+end
+
 --- The agents in the current Rex session, in the picker's order: those in
 --- this Neovim's tab first, then those working in `root`, then by label and
 --- Rex's order. This Neovim's own block and shells never show. Empty when

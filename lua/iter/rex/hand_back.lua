@@ -174,8 +174,8 @@ end
 --- no agent, this copies. With a target it sends there and nowhere else,
 --- unless its agent no longer runs in its pane: then, as without a target,
 --- a picker asks where to, and the agent picked inherits the target's
---- ownership of this Neovim. A review without files or annotations hands
---- back nothing.
+--- ownership of this Neovim, or without a target what Neovim was started
+--- with. A review without files or annotations hands back nothing.
 ---@param opts IterRexHandBackOptions
 function M.run(opts)
     vim.validate('opts', opts, 'table')
@@ -215,7 +215,7 @@ function M.run(opts)
         return
     end
 
-    pick(result, opts, false)
+    pick(result, opts, rex.owned())
 end
 
 return M
