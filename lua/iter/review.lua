@@ -616,7 +616,8 @@ function Review:load_store()
 end
 
 --- A file row starts with its reviewed mark and, in working changes, its
---- staging state, and shows at the right its line counts and annotation count.
+--- staging state, and shows at the right its annotation count and line counts,
+--- the line counts at the edge, so they line up from row to row.
 ---@return fun(file: IterTreeFile): IterTreeDecor
 function Review:decorator()
     local counts, annotations
@@ -633,12 +634,16 @@ function Review:decorator()
             and REVIEWED_MARKS[self.reviewed[file.path]]
         local stat = self.stats[file.path]
 
-        if stat ~= nil and review_tree.counts_shown(self.config.options) then
-            vim.list_extend(right, layout.line_counts(stat))
+        if count > 0 then
+            table.insert(right, { '✎' .. count, 'IterDrawerCount' })
         end
 
-        if count > 0 then
-            table.insert(right, { ' ✎' .. count, 'IterDrawerCount' })
+        if stat ~= nil and review_tree.counts_shown(self.config.options) then
+            if count > 0 then
+                table.insert(right, { ' ' })
+            end
+
+            vim.list_extend(right, layout.line_counts(stat))
         end
 
         return {
