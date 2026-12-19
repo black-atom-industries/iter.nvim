@@ -392,6 +392,20 @@ T['reviewed']['r in the staged view marks the staged version'] = function()
     eq(row_of('b.txt'), ' ↻ ◐ M b.txt')
 end
 
+T['reviewed']['r on a directory in the staged view marks the staged versions'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd/x.txt'), { 'x1', 'x2' })
+    open_review()
+    toggle(true)
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('r')
+
+    helpers.wait_until(child, R .. [[.reviewed['d/x.txt'] == 'reviewed']])
+
+    toggle(false)
+
+    eq(child.lua_get(R .. [[.reviewed['d/x.txt'] ]]), 'changed')
+end
+
 T['reviewed']['a file marked in the full view reads reviewed in the staged view, and r keeps the record'] = function()
     open_review()
     select('b.txt')

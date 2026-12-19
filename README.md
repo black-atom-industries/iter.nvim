@@ -544,7 +544,7 @@ The review's file tree (`tree`):
 | `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                      |
 | `d`       | `discard`       | Discard changes in the file                                 |
 | `I`       | `ignore`        | Add the untracked file to .gitignore                        |
-| `r`       | `reviewed`      | Mark reviewed and go to the next file                       |
+| `r`       | `reviewed`      | Mark the row or selection reviewed, go to the next file     |
 | `R`       | `unreviewed`    | Remove the reviewed mark                                    |
 | `b`       | `base`          | Pick what the review compares with                          |
 | `=`       | `mode`          | Toggle one file or all files                                |

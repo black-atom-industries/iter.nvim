@@ -402,7 +402,7 @@ T['tree']['j moves and the diff follows; r is the mark'] = function()
     eq(H.selected(child), 'b.txt')
     eq(
         child.lua_get([[vim.fn.maparg('r', 'n', false, true).desc]]),
-        'Mark reviewed and go to the next file'
+        'Mark the file, directory or selected rows reviewed, go to the next file'
     )
     eq(child.lua_get([[vim.fn.maparg('q', 'n', false, true).desc]]), 'Close')
 end
@@ -2318,6 +2318,111 @@ T['reviewed']['each file of an untracked directory takes its own mark'] = functi
     )
 end
 
+T['reviewed']['r on a directory marks every file below it and moves on'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'sub', 'y.txt'), { 'y' })
+    -- A nested repository inside is left out.
+    local nested = vim.fs.joinpath(repo, 'd', 'nested')
+    helpers.write_file(vim.fs.joinpath(nested, 'n.txt'), { 'n' })
+    helpers.git(nested, { 'init', '--quiet' })
+    helpers.git(nested, { 'add', '--all' })
+    helpers.git(nested, { 'commit', '--quiet', '-m', 'nested' })
+
+    H.open(child)
+    H.select(child, 'unstaged', 'd/x.txt')
+    H.wait_diff(child, 'unstaged d/x.txt')
+
+    eq(row_of('d/nested/'), '? nested/')
+
+    -- Closed, so the files below are marked without being visible.
+    child.type_keys('h', 'r')
+    H.wait_diff(child, 'unstaged a.txt')
+
+    eq(H.selected(child), 'a.txt')
+    eq(child.lua_get(R .. '.reviewed'), {
+        ['a.txt'] = 'unreviewed',
+        ['b.txt'] = 'unreviewed',
+        ['c.txt'] = 'unreviewed',
+        ['d/sub/y.txt'] = 'reviewed',
+        ['d/x.txt'] = 'reviewed',
+    })
+    eq(
+        progress(),
+        'reviewed ▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱ 2 of 5'
+    )
+    eq(child.lua_get('_G.notes'), {})
+end
+
+T['reviewed']['r on a directory names a file it cannot mark and marks the others'] = function()
+    local sub = vim.fs.joinpath(repo, 'd', 'sub')
+    helpers.write_file(vim.fs.joinpath(sub, 's.txt'), { 's' })
+    helpers.git(sub, { 'init', '--quiet' })
+    helpers.git(sub, { 'add', '--all' })
+    helpers.git(sub, { 'commit', '--quiet', '-m', 'sub' })
+    helpers.git(repo, { 'add', 'd/sub' })
+
+    H.open(child)
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('r')
+    wait_state('d/x.txt', 'reviewed')
+
+    eq(child.lua_get(R .. [[.reviewed['d/sub'] ]]), 'unreviewed')
+    eq(child.lua_get('_G.notes'), {
+        {
+            '[iter] Cannot mark reviewed: Cannot hash d/sub',
+            vim.log.levels.ERROR,
+        },
+    })
+end
+
+--- The paths marked reviewed, sorted.
+---@return string[]
+local function reviewed_paths()
+    return child.lua_get([[(function()
+        local paths = {}
+        for path, state in pairs(require('iter').current_review.reviewed) do
+            if state == 'reviewed' then
+                table.insert(paths, path)
+            end
+        end
+        table.sort(paths)
+        return paths
+    end)()]])
+end
+
+T['reviewed']['r on a visual selection marks its files and moves on'] = function()
+    H.open(child)
+    H.select(child, 'unstaged', 'b.txt')
+    H.wait_diff(child, 'unstaged b.txt')
+
+    -- Upwards, so the cursor is on the selection's first row.
+    child.type_keys('V', 'k', 'r')
+    H.wait_diff(child, 'unstaged c.txt')
+
+    eq(reviewed_paths(), { 'a.txt', 'b.txt' })
+    eq(H.selected(child), 'c.txt')
+    eq(child.fn.mode(), 'n')
+end
+
+T['reviewed']['a selection that goes on into a directory marks only the rows selected there'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'y.txt'), { 'y' })
+    H.open(child)
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('V', 'j', 'r')
+    wait_state('d/x.txt', 'reviewed')
+
+    eq(reviewed_paths(), { 'd/x.txt' })
+end
+
+T['reviewed']['a closed directory in a selection marks every file below it'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'y.txt'), { 'y' })
+    H.open(child)
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('h', 'V', 'j', 'r')
+    wait_state('a.txt', 'reviewed')
+
+    eq(reviewed_paths(), { 'a.txt', 'd/x.txt', 'd/y.txt' })
+end
+
 T['reviewed']['reviewed marks survive a restart'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')
@@ -2466,7 +2571,7 @@ T['reviewed']['r skips files already reviewed'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    child.lua(R .. ":mark_reviewed('b.txt')")
+    child.lua(R .. ":mark_reviewed({ 'b.txt' })")
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged c.txt')
@@ -2479,7 +2584,7 @@ T['reviewed']['r on a reviewed file keeps the mark and moves on'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    child.lua(R .. ":mark_reviewed('a.txt')")
+    child.lua(R .. ":mark_reviewed({ 'a.txt' })")
 
     child.type_keys('r')
     H.wait_diff(child, 'unstaged b.txt')
@@ -2950,7 +3055,7 @@ T['uri']['a line in a collapsed file shows the file whole'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    child.lua(R .. ":mark_reviewed('a.txt')")
+    child.lua(R .. ":mark_reviewed({ 'a.txt' })")
     child.lua(R .. ':toggle_mode()')
     -- d/x.txt, then a.txt.
     helpers.wait_until(

@@ -876,6 +876,21 @@ T['collapse']['<CR> on a collapsed header expands it and keeps it reviewed'] = f
     eq(cursor_row(), 'del c')
 end
 
+T['collapse']['r on a directory collapses the files below it'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'x.txt'), { 'x' })
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'y.txt'), { 'y' })
+    open_all()
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('r')
+    helpers.wait_until(child, collapsed(1) .. ' and ' .. collapsed(2))
+
+    eq(
+        vim.list_slice(pane_lines(), 1, 5),
+        { 'd/x.txt', '', 'd/y.txt', '', 'a.txt' }
+    )
+    eq(H.selected(child), 'a.txt')
+end
+
 T['collapse']['<CR> expands a file on both sides at once'] = function()
     local b = numbered('b', 1, 20)
     b[1] = 'b1x'

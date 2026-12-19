@@ -172,6 +172,45 @@ T['states()']['records survive a new module instance'] = function()
     eq(states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
 end
 
+T['states()']['set takes several paths, and names the ones it cannot hash'] = function()
+    eq(reviewed.set(repo, { 'a.txt', 'b.txt' }, true, ''), true)
+    eq(spawns, 1)
+    eq(states({ 'a.txt', 'b.txt' }), {
+        ['a.txt'] = 'reviewed',
+        ['b.txt'] = 'reviewed',
+    })
+
+    eq(reviewed.set(repo, { 'a.txt', 'b.txt' }, false, ''), true)
+
+    -- A directory, as a submodule's path is.
+    local ok, err = reviewed.set(repo, { 'a.txt', 'sp ace' }, true, '')
+
+    eq({ ok, err }, { nil, 'Cannot hash sp ace' })
+    eq(states({ 'a.txt', 'b.txt' }), {
+        ['a.txt'] = 'reviewed',
+        ['b.txt'] = 'unreviewed',
+    })
+end
+
+T['states()']['a link to a directory is marked by its target'] = function()
+    local link = vim.fs.joinpath(repo, 'link')
+
+    vim.uv.fs_symlink('sp ace', link)
+    eq(reviewed.set(repo, 'link', true, ''), true)
+    eq(states({ 'link' }), { link = 'reviewed' })
+
+    -- The hash is the one git gives the link in the index.
+    helpers.git(repo, { 'add', 'link' })
+    eq(
+        assert(store.load(repo)).reviewed.link.hash,
+        reviewed.staged_hashes(repo).link
+    )
+
+    vim.fn.delete(link)
+    vim.uv.fs_symlink('elsewhere', link)
+    eq(states({ 'link' }), { link = 'changed' })
+end
+
 T['hashing'] = new_set()
 
 T['hashing']['links and paths that cannot be hashed are tried once'] = function()
@@ -366,13 +405,7 @@ T['staged']['a mark made in the staged view reads reviewed there, changed in the
     stage_partly()
 
     eq(
-        reviewed.set(
-            repo,
-            'a.txt',
-            true,
-            '',
-            reviewed.staged_hashes(repo)['a.txt']
-        ),
+        reviewed.set(repo, 'a.txt', true, '', reviewed.staged_hashes(repo)),
         true
     )
     eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
@@ -394,13 +427,7 @@ T['staged']['marking in the staged view keeps a record made on the whole file'] 
     local record = assert(store.load(repo)).reviewed['a.txt']
 
     eq(
-        reviewed.set(
-            repo,
-            'a.txt',
-            true,
-            '',
-            reviewed.staged_hashes(repo)['a.txt']
-        ),
+        reviewed.set(repo, 'a.txt', true, '', reviewed.staged_hashes(repo)),
         true
     )
     eq(assert(store.load(repo)).reviewed['a.txt'], record)
@@ -412,13 +439,7 @@ T['staged']['a fully staged file reads the same in both views'] = function()
     git.stage(repo, { 'a.txt' })
 
     eq(
-        reviewed.set(
-            repo,
-            'a.txt',
-            true,
-            '',
-            reviewed.staged_hashes(repo)['a.txt']
-        ),
+        reviewed.set(repo, 'a.txt', true, '', reviewed.staged_hashes(repo)),
         true
     )
     eq(staged_states({ 'a.txt' }), { ['a.txt'] = 'reviewed' })
@@ -428,13 +449,7 @@ end
 T['staged']['a file staged again after its mark reads changed'] = function()
     stage_partly()
     eq(
-        reviewed.set(
-            repo,
-            'a.txt',
-            true,
-            '',
-            reviewed.staged_hashes(repo)['a.txt']
-        ),
+        reviewed.set(repo, 'a.txt', true, '', reviewed.staged_hashes(repo)),
         true
     )
     write('a.txt', { 'one', 'two', 'staged', 'more' })
@@ -447,13 +462,7 @@ T['staged']['a staged deletion marked reviewed stays reviewed'] = function()
     helpers.git(repo, { 'rm', '--quiet', '--force', 'b.txt' })
 
     eq(
-        reviewed.set(
-            repo,
-            'b.txt',
-            true,
-            '',
-            reviewed.staged_hashes(repo)['b.txt']
-        ),
+        reviewed.set(repo, 'b.txt', true, '', reviewed.staged_hashes(repo)),
         true
     )
     eq(staged_states({ 'b.txt' }), { ['b.txt'] = 'reviewed' })

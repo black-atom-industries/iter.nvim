@@ -221,42 +221,59 @@ function M.records(data, key)
     return data.reviewed_by_base and data.reviewed_by_base[key] or {}
 end
 
---- Mark `path` reviewed against the base `key` at its current content
---- (`on`), or remove its mark there. A file reviewed at its current content
---- keeps its record. With `staged`, its hash in the staged view, the mark
---- is made at that hash, and a record at the worktree hash is kept as well.
+--- Mark `paths`, one or a list, reviewed against the base `key` at their
+--- current content (`on`), or remove their marks there, in one write. A file
+--- reviewed at its current content keeps its record. With `staged`, the
+--- staged view's hashes by path, a mark is made at that hash, and a record at
+--- the worktree hash is kept as well. The error names the paths that can't be
+--- hashed, such as a submodule; the others are marked.
 ---@param root string
----@param path string
+---@param paths string|string[]
 ---@param on boolean
 ---@param key string base key, `''` for working changes
----@param staged? string
+---@param staged? table<string, string>
 ---@return boolean? ok
 ---@return string? error
-function M.set(root, path, on, key, staged)
+function M.set(root, paths, on, key, staged)
+    vim.validate('paths', paths, { 'string', 'table' })
     vim.validate('key', key, 'string')
+    vim.validate('staged', staged, 'table', true)
 
-    local hash, worktree
+    if type(paths) == 'string' then
+        paths = { paths }
+    end
+
+    local worktree = on and M.hashes(root, paths, true) or {}
+    local hashes = vim.tbl_extend('force', worktree, staged or {})
+    local failed = {}
 
     if on then
-        worktree = M.hashes(root, { path }, true)[path]
-        hash = staged or worktree
+        failed = vim.tbl_filter(function(path)
+            return hashes[path] == nil
+        end, paths)
 
-        if hash == nil then
-            return nil, 'Cannot hash ' .. path
+        if #failed == #paths then
+            return nil, 'Cannot hash ' .. table.concat(failed, ', ')
         end
     end
 
     local _, err = store.update(root, function(data)
         local records = M.records(data, key)
-        local record = records[path]
 
-        if not on then
-            records[path] = nil
-        elseif
-            record == nil
-            or (record.hash ~= hash and record.hash ~= worktree)
-        then
-            records[path] = { hash = hash, at = os.time() }
+        for _, path in ipairs(paths) do
+            local record, hash = records[path], hashes[path]
+
+            if not on then
+                records[path] = nil
+            elseif
+                hash ~= nil
+                and (
+                    record == nil
+                    or (record.hash ~= hash and record.hash ~= worktree[path])
+                )
+            then
+                records[path] = { hash = hash, at = os.time() }
+            end
         end
 
         if key == '' then
@@ -270,6 +287,8 @@ function M.set(root, path, on, key, staged)
 
     if err ~= nil then
         return nil, err
+    elseif #failed > 0 then
+        return nil, 'Cannot hash ' .. table.concat(failed, ', ')
     end
 
     return true

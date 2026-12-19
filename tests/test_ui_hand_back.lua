@@ -512,7 +512,7 @@ T['button in Rex']['offers to approve, counting the files left'] = function()
         logo_and_button(count, 'Approve (1 unreviewed)', 'IterHandBackApprove')
     )
 
-    child.lua(R .. [[:mark_reviewed('a.txt')]])
+    child.lua(R .. [[:mark_reviewed({ 'a.txt' })]])
     tree, count = bands(R .. '.tree.buf')
 
     eq(tree, logo_and_button(count, 'Approve', 'IterHandBackApprove'))
@@ -559,7 +559,7 @@ T['button in Rex']['follows reviewed marks in the annotations window'] = functio
         logo_and_button(count, 'Approve (2 unreviewed)', 'IterHandBackApprove')
     )
 
-    child.lua(R .. [[:mark_reviewed('a.txt')]])
+    child.lua(R .. [[:mark_reviewed({ 'a.txt' })]])
     side, count = bands(S .. '.buf')
 
     eq(

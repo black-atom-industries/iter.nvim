@@ -171,7 +171,10 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   the index's blob id (`git.staged_blobs`, read on every load and never cached with the worktree hashes, `deleted` for a
   staged deletion) in the same bucket, and a record at that id or at the worktree hash reads reviewed. `r` keeps a record
   at the worktree hash. A partly staged file marked in the staged view reads `↻` in the full view; a fully staged file
-  reads `✓` in both.
+  reads `✓` in both. A symlink's hash is the one of its target's path, as git stores it. `r` on a directory row marks
+  every file below it that the view lists, on a visual selection the files of its rows, in one store write, and names
+  the ones git can't hash, such as a submodule. A directory whose rows the selection goes on into counts only the rows
+  selected there. A mark reads the store again and nothing else (`Review:refresh_marks`).
 - Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
   ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).
 - The ribbons' float sits under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help

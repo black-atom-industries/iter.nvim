@@ -49,7 +49,11 @@ local ACTIONS = {
         { 'toggle_stage', 'Stage or unstage the file or directory' },
         { 'discard', 'Discard changes in the file' },
         { 'ignore', 'Add the untracked file to .gitignore' },
-        { 'reviewed', 'Mark reviewed and go to the next file' },
+        {
+            'reviewed',
+            'Mark the file, directory or selected rows reviewed, go to the next file',
+            { 'n', 'x' },
+        },
         { 'unreviewed', 'Remove the reviewed mark' },
         { 'base', 'Pick what the review compares with' },
         { 'mode', 'Toggle one file or all files' },

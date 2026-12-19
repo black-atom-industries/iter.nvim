@@ -348,7 +348,7 @@ function Review:view_handlers()
             local file = self:shown_file()
 
             if file ~= nil and not read_only(file) then
-                self:mark_reviewed(file.path, true)
+                self:mark_reviewed({ file.path }, true)
             end
         end,
         unreviewed = function()
@@ -1314,6 +1314,52 @@ function Review:row_file()
     return node --[[@as IterTreeFile?]]
 end
 
+--- The paths of the tree's row, or of the visual selection's rows, in tree
+--- order, nested repositories left out. A directory stands for every file
+--- below it, unless the selection goes on into it: then the rows selected
+--- there count on their own.
+---@return string[]
+function Review:row_paths()
+    local first, last = self.tree.lnum, self.tree.lnum
+
+    if vim.fn.mode():match('^[vV\22]') then
+        first, last = vim.fn.line('v'), vim.fn.line('.')
+
+        if first > last then
+            first, last = last, first
+        end
+    end
+
+    local wanted = {}
+
+    for lnum = first, last do
+        local row = self.tree.items[lnum]
+        local below = lnum < last and self.tree.items[lnum + 1] or nil
+
+        if row == nil then
+            -- A line above or below the rows.
+        elseif row.node.kind == 'file' then
+            wanted[row.node.path] = true
+        elseif below == nil or below.depth <= row.depth then
+            for _, file in
+                ipairs(tree.files(row.node --[[@as IterTreeDir]]))
+            do
+                wanted[file.path] = true
+            end
+        end
+    end
+
+    local paths = {}
+
+    for _, file in ipairs(self:paths()) do
+        if wanted[file.path] then
+            table.insert(paths, file.path)
+        end
+    end
+
+    return paths
+end
+
 --- Fold the tree, and keep the cursor on its row or on the directory that
 --- closed over it.
 ---@param action IterTreeFold
@@ -1402,11 +1448,18 @@ function Review:tree_handlers()
             end
         end,
         reviewed = function()
-            local file = self:row_file()
+            local paths = self:row_paths()
 
-            if file ~= nil then
-                self:mark_reviewed(file.path, true)
+            if vim.fn.mode():match('^[vV\22]') then
+                vim.cmd.normal({ vim.keycode('<Esc>'), bang = true })
             end
+
+            if #paths == 0 then
+                util.warn('Nothing to mark reviewed')
+                return
+            end
+
+            self:mark_reviewed(paths, true)
         end,
         unreviewed = function()
             local file = self:row_file()
@@ -2730,53 +2783,71 @@ function Review:refresh_annotations()
     self:refresh()
 end
 
---- Mark `path` reviewed and refresh. In all-files mode the file collapses.
---- With `advance` the tree moves on to the next file in tree order that is
---- not reviewed.
----@param path string
+--- Show the reviewed marks again after one changed, without reading git's
+--- status or the shown file's diff, which a mark leaves as they are.
+function Review:refresh_marks()
+    if not self:is_open() then
+        return
+    end
+
+    self.fresh = true
+    self:load_store()
+    self:render()
+
+    if not self.preview.all_files then
+        self:shown()
+    elseif self.tree:file() ~= nil then
+        self:show_selection(true, true)
+    else
+        self.preview:load_all()
+        self:shown()
+    end
+end
+
+--- Mark `paths`, in tree order, reviewed and show it. In all-files mode the
+--- files collapse. With `advance` the tree moves on to the next file after
+--- them that is not reviewed, unless one of them couldn't be marked.
+---@param paths string[]
 ---@param advance? boolean
-function Review:mark_reviewed(path, advance)
+function Review:mark_reviewed(paths, advance)
     local root = self.changes.root
     local _, err = reviewed.set(
         root,
-        path,
+        paths,
         true,
         reviewed.base_key(self.base_spec),
-        self.only == 'staged' and reviewed.staged_hashes(root)[path] or nil
+        self.only == 'staged' and reviewed.staged_hashes(root) or nil
     )
 
     if err ~= nil then
         util.error('Cannot mark reviewed: ' .. err)
-        return
+        advance = false
     end
 
-    self.expanded[path] = nil
+    for _, path in ipairs(paths) do
+        self.expanded[path] = nil
+    end
 
-    local order = self:paths()
-
-    self:refresh_annotations()
+    self:refresh_marks()
 
     if not advance then
         return
     end
 
+    local last = paths[#paths]
     local after = false
 
-    for _, file in ipairs(order) do
-        if
-            after
-            and file.path ~= path
-            and self.reviewed[file.path] ~= 'reviewed'
-        then
+    for _, file in ipairs(self:paths()) do
+        if after and self.reviewed[file.path] ~= 'reviewed' then
             self:advance_to(file.path)
             return
         end
 
-        after = after or file.path == path
+        after = after or file.path == last
     end
 end
 
---- Remove the reviewed mark of `path` and refresh. The selection stays.
+--- Remove the reviewed mark of `path` and show it. The selection stays.
 ---@param path string
 function Review:unmark_reviewed(path)
     local _, err = reviewed.set(
@@ -2792,7 +2863,7 @@ function Review:unmark_reviewed(path)
     end
 
     self.expanded[path] = nil
-    self:refresh_annotations()
+    self:refresh_marks()
 end
 
 --- Select the file at `path` and show it with its header at the top of
