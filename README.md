@@ -431,6 +431,8 @@ below `drawer.breakpoint` columns.
   `✓` reviewed or `↻` changed since reviewed.
 - A folder shows `A` or `D` after the arrow when the whole folder appears or
   disappears. The reviewed mark stays before the arrow, as in `✓ ▸ D lib/`.
+- Press `r` on a folder to mark every file under it reviewed. On a folder
+  with `✓`, `r` clears those marks and leaves the cursor on the folder.
 - The row under `Review` names the base: `since main (a1b2c3d)`,
   `since v1.0 (a1b2c3d)` or `from a1b2c3d`.
 - `b` picks the base, with a preview. It offers the parent branch's merge base,
@@ -546,7 +548,7 @@ The review's file tree (`tree`):
 | `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                      |
 | `d`       | `discard`       | Discard changes in the file                                 |
 | `I`       | `ignore`        | Add the untracked file to .gitignore                        |
-| `r`       | `reviewed`      | Mark the row or selection reviewed, go to the next file     |
+| `r`       | `reviewed`      | Mark a file or selection reviewed, toggle a folder          |
 | `R`       | `unreviewed`    | Remove the reviewed mark                                    |
 | `b`       | `base`          | Pick what the review compares with                          |
 | `=`       | `mode`          | Toggle one file or all files                                |

@@ -357,7 +357,7 @@ function Review:view_handlers()
             local file = self:shown_file()
 
             if file ~= nil and not read_only(file) then
-                self:unmark_reviewed(file.path)
+                self:unmark_reviewed({ file.path })
             end
         end,
         mode = function()
@@ -694,6 +694,25 @@ local function dir_right(self, dir, counts)
     return right
 end
 
+---@param self IterReview
+---@param dir IterTreeDir
+---@return boolean
+local function dir_reviewed(self, dir)
+    local any = false
+
+    for _, file in ipairs(tree.files(dir)) do
+        if not file.items[1].dir then
+            if self.reviewed[file.path] ~= 'reviewed' then
+                return false
+            end
+
+            any = true
+        end
+    end
+
+    return any
+end
+
 --- A row starts with its reviewed mark (`✓` on a directory once every
 --- reviewable file below it is reviewed); a file then shows its staging state
 --- in working changes, and at the right its annotation count and line counts.
@@ -709,21 +728,8 @@ function Review:decorator()
         end
 
         if node.kind == 'dir' then
-            local counted, all_reviewed = 0, true
-
-            for _, file in ipairs(tree.files(node)) do
-                if not file.items[1].dir then
-                    counted = counted + 1
-
-                    if self.reviewed[file.path] ~= 'reviewed' then
-                        all_reviewed = false
-                        break
-                    end
-                end
-            end
-
             return {
-                mark = counted > 0 and all_reviewed and REVIEWED_MARKS.reviewed
+                mark = dir_reviewed(self, node) and REVIEWED_MARKS.reviewed
                     or { ' ' },
                 code = self.dir_status[node.path]
                     or (next(self.dir_status) and ' '),
@@ -1565,9 +1571,13 @@ function Review:tree_handlers()
         end,
         reviewed = function()
             local paths = self:row_paths()
+            local node = self.tree:node()
 
             if vim.fn.mode():match('^[vV\22]') then
                 vim.cmd.normal({ vim.keycode('<Esc>'), bang = true })
+            elseif node and node.kind == 'dir' and dir_reviewed(self, node) then
+                self:unmark_reviewed(paths)
+                return
             end
 
             if #paths == 0 then
@@ -1581,7 +1591,7 @@ function Review:tree_handlers()
             local file = self:row_file()
 
             if file ~= nil then
-                self:unmark_reviewed(file.path)
+                self:unmark_reviewed({ file.path })
             end
         end,
         base = function()
@@ -2987,12 +2997,12 @@ function Review:mark_reviewed(paths, advance)
     end
 end
 
---- Remove the reviewed mark of `path` and show it. The selection stays.
----@param path string
-function Review:unmark_reviewed(path)
+--- Remove the reviewed marks of `paths` and keep the selection.
+---@param paths string[]
+function Review:unmark_reviewed(paths)
     local _, err = reviewed.set(
         self.changes.root,
-        path,
+        paths,
         false,
         reviewed.base_key(self.base_spec)
     )
@@ -3002,7 +3012,10 @@ function Review:unmark_reviewed(path)
         return
     end
 
-    self.expanded[path] = nil
+    for _, path in ipairs(paths) do
+        self.expanded[path] = nil
+    end
+
     self:refresh_marks()
 end
 

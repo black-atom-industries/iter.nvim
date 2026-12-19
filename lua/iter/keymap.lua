@@ -51,7 +51,7 @@ local ACTIONS = {
         { 'ignore', 'Add the untracked file to .gitignore' },
         {
             'reviewed',
-            'Mark the file, directory or selected rows reviewed, go to the next file',
+            'Mark the file or selection reviewed, toggle a directory',
             { 'n', 'x' },
         },
         { 'unreviewed', 'Remove the reviewed mark' },

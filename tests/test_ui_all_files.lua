@@ -889,6 +889,15 @@ T['collapse']['r on a directory collapses the files below it'] = function()
         { 'd/x.txt', '', 'd/y.txt', '', 'a.txt' }
     )
     eq(H.selected(child), 'a.txt')
+
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('l', 'r')
+    helpers.wait_until(
+        child,
+        'not ' .. collapsed(1) .. ' and not ' .. collapsed(2)
+    )
+    eq(H.selected(child), vim.NIL)
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
 end
 
 T['collapse']['<CR> expands a file on both sides at once'] = function()

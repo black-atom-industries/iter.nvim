@@ -402,7 +402,7 @@ T['tree']['j moves and the diff follows; r is the mark'] = function()
     eq(H.selected(child), 'b.txt')
     eq(
         child.lua_get([[vim.fn.maparg('r', 'n', false, true).desc]]),
-        'Mark the file, directory or selected rows reviewed, go to the next file'
+        'Mark the file or selection reviewed, toggle a directory'
     )
     eq(child.lua_get([[vim.fn.maparg('q', 'n', false, true).desc]]), 'Close')
 end
@@ -2352,6 +2352,28 @@ T['reviewed']['r on a directory marks every file below it and moves on'] = funct
         'reviewed ▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱ 2 of 5'
     )
     eq(child.lua_get('_G.notes'), {})
+end
+
+T['reviewed']['r finishes a partial folder, then clears its whole subtree'] = function()
+    helpers.write_file(vim.fs.joinpath(repo, 'd', 'sub', 'y.txt'), { 'y' })
+    H.open(child)
+    child.lua(R .. ":mark_reviewed({ 'd/sub/y.txt', 'c.txt' })")
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('r')
+    H.wait_diff(child, 'unstaged a.txt')
+    eq(row_of('d/'), '✓ ▸ A d/')
+
+    child.lua(R .. [[:select_path('d/')]])
+    child.type_keys('r')
+    eq(child.lua_get(R .. '.tree:node().path'), 'd/')
+    eq(row_of('d/'), '▸ A d/')
+    eq(child.lua_get(R .. [[.reviewed['d/x.txt'] ]]), 'unreviewed')
+    eq(child.lua_get(R .. [[.reviewed['d/sub/y.txt'] ]]), 'unreviewed')
+    eq(row_of('c.txt'), '✓ ? c.txt')
+
+    child.type_keys('r')
+    H.wait_diff(child, 'unstaged a.txt')
+    eq(row_of('d/'), '✓ ▸ A d/')
 end
 
 T['reviewed']['r on a directory names a file it cannot mark and marks the others'] = function()

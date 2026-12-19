@@ -79,6 +79,23 @@ T['states()']['set marks reviewed and set off removes the mark'] = function()
     eq(assert(store.load(repo)).reviewed, {})
 end
 
+T['states()']['clearing a subtree keeps marks outside it and on other bases'] = function()
+    write('src/a', { 'a' })
+    write('src/sub/b', { 'b' })
+    local paths = { 'src/a', 'src/sub/b' }
+    reviewed.set(repo, paths, true, '')
+    reviewed.set(repo, paths, true, 'branch:main')
+    reviewed.set(repo, 'a.txt', true, '')
+
+    eq(reviewed.set(repo, paths, false, ''), true)
+    local data = assert(store.load(repo))
+    eq(vim.tbl_keys(data.reviewed), { 'a.txt' })
+    eq(reviewed.states(repo, paths, reviewed.records(data, 'branch:main')), {
+        ['src/a'] = 'reviewed',
+        ['src/sub/b'] = 'reviewed',
+    })
+end
+
 T['states()']['setting a reviewed file again keeps its record'] = function()
     reviewed.set(repo, 'a.txt', true, '')
     store.update(repo, function(data)
