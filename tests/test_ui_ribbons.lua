@@ -708,6 +708,86 @@ T['packed']['the active change follows the side of the cursor'] = function()
     eq({ tinted('old'), tinted('new') }, { {}, { 10, 11 } })
 end
 
+--- Open the split wide enough for the header's counter beside its other
+--- stats.
+local function open_wide_split()
+    child.o.columns = 200
+    open_split()
+end
+
+--- The counter in the right part of the file's header, which only the new
+--- pane shows.
+---@return string
+local function counter()
+    return child.lua_get([[(function()
+        local v = ]] .. V .. [[
+        local ns = vim.api.nvim_create_namespace('iter.diff')
+        for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(v.buf, ns, 0, 0, { details = true })) do
+            if mark[4].virt_text_pos == 'right_align' then
+                local text = ''
+                for _, chunk in ipairs(mark[4].virt_text) do
+                    text = text .. chunk[1]
+                end
+                return text:match('(%S+) · %+')
+            end
+        end
+    end)()]])
+end
+
+T['packed']['the header counts the change of either pane, origin rows included'] = function()
+    open_wide_split()
+
+    eq(counter(), '4')
+
+    cursor_in('new', 6)
+    eq(counter(), '2/4')
+    cursor_in('new', 7)
+    eq(counter(), '4')
+    cursor_in('old', 6)
+    eq(counter(), '4')
+    cursor_in('old', 7)
+    eq(counter(), '2/4')
+    cursor_in('old', 10)
+    eq(counter(), '3/4')
+    cursor_in('new', 11)
+    eq(counter(), '3/4')
+    cursor_in('new', 20)
+    eq(counter(), '4/4')
+end
+
+T['packed']['the header counts again when the cursor switches panes'] = function()
+    open_wide_split()
+
+    -- New line 6 is the origin of the deleted line, old line 6 context.
+    cursor_in('new', 6)
+    eq(counter(), '2/4')
+    child.type_keys('<C-w>h')
+    eq(
+        child.lua_get('vim.api.nvim_get_current_win() == ' .. V .. '.old.win'),
+        true
+    )
+    eq(counter(), '4')
+    child.type_keys('<C-w>l')
+    eq(counter(), '2/4')
+end
+
+T['packed']['sync from the old pane counts from the line it gives the view'] = function()
+    open_wide_split()
+
+    -- With the tree focused, the old pane's line 10 goes to the new pane,
+    -- where it is the first added line.
+    child.lua([[
+        local v = ]] .. V .. [[
+        vim.api.nvim_set_current_win(]] .. H.LIST_WIN .. [[)
+        vim.api.nvim_win_set_cursor(v.win, { 3, 0 })
+        vim.api.nvim_win_set_cursor(v.old.win, { 10, 0 })
+        v:sync(v.old)
+    ]])
+
+    eq(child.lua_get('vim.api.nvim_win_get_cursor(' .. V .. '.win)[1]'), 10)
+    eq(counter(), '3/4')
+end
+
 --- The highlight groups of the new side's rail on `lnum`, each as the cell
 --- it starts at, from 0, and its name.
 ---@param lnum integer

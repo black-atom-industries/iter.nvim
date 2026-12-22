@@ -1006,6 +1006,29 @@ T['collapse']['the annotations window shows a collapsed file, <CR> expands it'] 
     eq(child.lua_get(R .. ".reviewed['c.txt']"), 'reviewed')
 end
 
+T['collapse']['a collapsed file counts no changes, the others count their own'] = function()
+    ---@return (string|vim.NIL)[]
+    local function counters()
+        return vim.tbl_map(function(index)
+            return header_right(index):match('(%S+) · %+') or vim.NIL
+        end, { 1, 2, 3 })
+    end
+
+    mark_reviewed('b.txt')
+    open_all()
+    eq(child.lua_get(collapsed(2)), true)
+    eq(counters(), { '1', vim.NIL, '1' })
+
+    cursor_on('cx')
+    eq(counters(), { '1', vim.NIL, '1/1' })
+
+    cursor_on('b.txt', 'header')
+    child.type_keys('<CR>')
+    helpers.wait_until(child, 'not ' .. collapsed(2))
+    cursor_on('b20x')
+    eq(counters(), { '1', '2/2', '1' })
+end
+
 T['collapse']['works side by side'] = function()
     mark_reviewed('b.txt')
     open_all()

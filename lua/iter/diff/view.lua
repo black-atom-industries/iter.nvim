@@ -74,6 +74,7 @@ local words = require('iter.diff.words')
 ---@field focus? string id of the annotation drawn as focused
 ---@field new_follows boolean a staged file's index equals its worktree, for a section that doesn't say
 ---@field reviewed? table<string, IterReviewedState> state per path the header rows show; nil shows no state and no annotation count
+---@field counted? IterDocChange the change under the cursor its file's header counts
 ---@field on_cursor? fun()
 ---@field on_layout? fun()
 ---@field on_pane_replaced? fun(buf: integer, line: integer)
@@ -498,6 +499,7 @@ function View:watch_cursor(buf)
             local win = vim.api.nvim_get_current_win()
 
             self:draw_gutter(true)
+            self:count_cursor()
 
             if
                 self.on_cursor ~= nil
@@ -830,6 +832,44 @@ function View:mark_active()
     end
 end
 
+--- Count the change under the cursor of the active pane, as `document.span`
+--- sees it from that pane's side, in its file's header. The headers of the
+--- file the cursor left and the one it entered are drawn again, only when
+--- that change is another one.
+function View:count_cursor()
+    local change
+
+    if self:is_shown() then
+        local active = self:active()
+
+        if util.is_valid_win(active.win) then
+            change = document.change_at(
+                self.document,
+                vim.api.nvim_win_get_cursor(active.win)[1],
+                active.side
+            )
+        end
+    end
+
+    local before = self.counted
+
+    if change == before then
+        return
+    end
+
+    self.counted = change
+
+    if before ~= nil then
+        self:decorate_header(before.section)
+    end
+
+    if
+        change ~= nil and (before == nil or change.section ~= before.section)
+    then
+        self:decorate_header(change.section)
+    end
+end
+
 --- Give both panes of the split layout half of their width together, the
 --- gutter's cells aside, so their text is equally wide.
 function View:even_widths()
@@ -880,16 +920,19 @@ function View:give_widths(set_widths)
 end
 
 --- Give the other panes the cursor line and the top line of `from`, the
---- pane in the current window by default.
+--- pane in the current window by default, and count the change under the
+--- cursor in its header.
 ---@param from? IterDiffPane
 function View:sync(from)
     if self.old == nil or not self:is_shown() then
+        self:count_cursor()
         return
     end
 
     from = from or self:active()
 
     if not util.is_valid_win(from.win) then
+        self:count_cursor()
         return
     end
 
@@ -907,6 +950,7 @@ function View:sync(from)
     vim.api.nvim_win_call(from.win, function()
         vim.cmd('syncbind')
     end)
+    self:count_cursor()
     self:draw_gutter()
 end
 
@@ -1072,16 +1116,18 @@ local function path_fade(path, room)
 end
 
 --- Draw the header row of section `index`: the code letter, and at the
---- right the reviewed state, a mode change, the stat (`untracked · +n` for
---- an untracked file) and, where the reviewed state shows, the count of
---- annotations placed in the file, for an untracked file only when it has
---- any. In the split layout each side names its version after the path;
---- in the unified layout a path the document shows twice names its side
---- (`unstaged`, `staged`) there. Only the new side shows the right part,
---- with the reviewed state as its glyph. Where the right part would cover the
---- path it shrinks to the line counts alone, which stay, and a path too long
---- for what's left fades out before them. Drawn again in place, so the
---- reviewed state and the count can change alone.
+--- right the reviewed state, a mode change, the count of the file's changes
+--- (`n/N` with the cursor on its nth change, else `N`, none without
+--- changes), the stat (`untracked · +n` for an untracked file) and, where
+--- the reviewed state shows, the count of annotations placed in the file,
+--- for an untracked file only when it has any. In the split layout each side
+--- names its version after the path; in the unified layout a path the
+--- document shows twice names its side (`unstaged`, `staged`) there. Only
+--- the new side shows the right part, with the reviewed state as its glyph.
+--- Where the right part would cover the path the count of changes goes
+--- first, then it shrinks to the line counts alone, which stay, and a path
+--- too long for what's left fades out before them. Drawn again in place, so
+--- the reviewed state and the counts can change alone.
 ---@param index integer
 function View:decorate_header(index)
     local section = self.document.sections[index]
@@ -1115,6 +1161,23 @@ function View:decorate_header(index)
     end
 
     local virt_text = { { stat .. ' ', 'IterDiffHunk' } }
+    local counter, counter_extra
+
+    if section.change_count > 0 then
+        local change = self.counted
+        local total = section.change_count
+        local text = change ~= nil
+                and change.section == index
+                and string.format('%d/%d · ', change.nth, total)
+            or string.format('%d · ', total)
+
+        counter = { text, 'IterDiffHunk' }
+        -- Fitted at its widest, so moving the cursor never drops it.
+        counter_extra = vim.fn.strdisplaywidth(
+            string.format('%d/%d · ', total, total)
+        ) - vim.fn.strdisplaywidth(text)
+        table.insert(virt_text, 1, counter)
+    end
 
     if file.mode ~= nil then
         table.insert(virt_text, 1, {
@@ -1155,7 +1218,15 @@ function View:decorate_header(index)
             local left = vim.fn.strdisplaywidth(file.code .. ' ' .. text)
                 + vim.fn.strdisplaywidth(label or '')
 
-            right = fit_chunks(right, self:text_width(pane) - left - 1)
+            local room = self:text_width(pane) - left - 1
+
+            if counter ~= nil and virt_width(right) + counter_extra > room then
+                right = vim.tbl_filter(function(chunk)
+                    return chunk ~= counter
+                end, right)
+            end
+
+            right = fit_chunks(right, room)
             right = #right > 0 and right
                 or { { '  ' .. counts .. ' ', 'IterDiffHunk' } }
         end
@@ -1631,6 +1702,7 @@ function View:render()
     self.generation = self.generation + 1
     self.pending = 0
     self.paired = {}
+    self.counted = nil
 
     local expand_lhs = (self.keys.expand or {})[1]
 

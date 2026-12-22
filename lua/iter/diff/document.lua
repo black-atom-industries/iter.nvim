@@ -16,7 +16,8 @@
 --- then sits on a different line on each side.
 ---
 --- A change is a run of deleted and added rows. The document lists them in
---- line order, for the jumps between changes and the ribbons.
+--- line order, for the jumps between changes, the ribbons and the count in
+--- each file's header.
 
 local model = require('iter.diff.model')
 

@@ -83,7 +83,12 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   window.
 - A document lists its changes (`doc.changes`): each run of deleted and added rows, with its section, the lines of
   each side and the line above it on each side. `]c`, `[c` and the ribbons read that list, and `document.span` decides
-  where a change is and where a jump stops: its first line of either side. `document.build` can pack a split: each side
+  where a change is and where a jump stops: its first line of either side. A file's header counts the changes of its
+  section (`section.change_count`, each change's `nth`): `3/4 · ` before the line counts with the cursor on the third
+  of four, as `span` sees it from the cursor's pane, `4 · ` elsewhere, nothing in a file without changes or a
+  collapsed one. Where the header's stats don't fit with the count at its widest, `4/4 · `, the count goes first, so
+  it shows on and off a change alike. Its header is drawn again only when the change under the cursor is another one
+  (`View:count_cursor`, on `CursorMoved` and at the end of `View:sync()`). `document.build` can pack a split: each side
   of a hunk's body moves up on its own and the fillers collect at the hunk's end. Then a change spans the lines of one
   side, or that side's line above it where it has none, and `line_of()` takes a side, since a context row sits on a
   different line per side. The view builds its documents packed where the split shows ribbons, and unpacked

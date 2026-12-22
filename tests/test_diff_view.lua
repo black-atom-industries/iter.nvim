@@ -230,7 +230,7 @@ T['the header shows a mode change'] = function()
     eq(header_text(), 'mode 100644 → 100755  +0 −0 ')
 
     open_view()
-    eq(header_text(), '+2 −2 ')
+    eq(header_text(), '2 · +2 −2 ')
 end
 
 T['statuscolumn is blank on virtual lines'] = function()
@@ -811,6 +811,184 @@ T['side labels']['one section of a path takes no label'] = function()
     child.lua([[_G.view:show(_G.file_of('staged'))]])
 
     eq(side_labels(), {})
+end
+
+T['counter'] = new_set()
+
+--- The right-aligned text of every header row, by buffer line.
+---@return table<string, string>
+local function headers()
+    return child.lua_get([[(function()
+        local ns = vim.api.nvim_create_namespace('iter.diff')
+        local result = {}
+        for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(_G.view.buf, ns, 0, -1, { details = true })) do
+            if mark[4].virt_text_pos == 'right_align' then
+                local text = ''
+                for _, chunk in ipairs(mark[4].virt_text) do
+                    text = text .. chunk[1]
+                end
+                result[tostring(mark[2] + 1)] = text
+            end
+        end
+        return result
+    end)()]])
+end
+
+--- The current line after `step`: typed keys, or the direction of a jump
+--- between changes, as `]c` and `[c` run it.
+---@param step string|1|-1
+---@return string
+local function after(step)
+    if type(step) == 'number' then
+        child.lua('_G.view:jump_change(...)', { step })
+    else
+        child.type_keys(step)
+    end
+
+    return child.api.nvim_get_current_line()
+end
+
+T['counter']['counts the changes, n/N with the cursor on one'] = function()
+    open_view('code.lua')
+
+    eq(header_text(), '4 · +5 −4 ')
+    eq(after(1), 'five')
+    eq(header_text(), '1/4 · +5 −4 ')
+    eq(after(1), '  local count = 0')
+    eq(header_text(), '2/4 · +5 −4 ')
+    eq(after('j'), "  local count = 'one'")
+    eq(header_text(), '2/4 · +5 −4 ')
+    eq(after('j'), '  for _, item in ipairs(items) do')
+    eq(header_text(), '4 · +5 −4 ')
+    after('G')
+    eq(after(-1), '')
+    eq(header_text(), '4/4 · +5 −4 ')
+end
+
+T['counter']['counts the same stops in the split layout from either pane'] = function()
+    open_view('code.lua', "{ layout = 'split' }")
+
+    eq(header_text(), '4 · +5 −4 ')
+    after(1)
+    after(1)
+    eq(header_text(), '2/4 · +5 −4 ')
+
+    child.lua('vim.api.nvim_set_current_win(_G.view.old.win)')
+    eq(header_text(), '2/4 · +5 −4 ')
+    after(1)
+    eq(header_text(), '3/4 · +5 −4 ')
+    after('gg')
+    eq(header_text(), '4 · +5 −4 ')
+end
+
+T['counter']['counts per file'] = function()
+    partly_staged()
+    child.lua([[_G.view:show_all({
+        { file = _G.file_of('unstaged') },
+        { file = _G.file_of('staged') },
+    })]])
+
+    local second = child.lua_get('_G.view.document.sections[2].first')
+
+    eq(headers(), {
+        ['1'] = '1 · +1 −1 ',
+        [tostring(second)] = '3 · +3 −3 ',
+    })
+
+    after('gg')
+    after(1)
+    eq(headers(), {
+        ['1'] = '1/1 · +1 −1 ',
+        [tostring(second)] = '3 · +3 −3 ',
+    })
+
+    after('G')
+    after(-1)
+    eq(headers(), {
+        ['1'] = '1 · +1 −1 ',
+        [tostring(second)] = '3/3 · +3 −3 ',
+    })
+end
+
+T['counter']['goes first on a narrow header, before the reviewed state'] = function()
+    open_view('code.lua')
+    child.lua([[_G.view:set_reviewed({ ['code.lua'] = 'reviewed' })]])
+
+    local full = header_text()
+    local stats = full:gsub('4 · ', '', 1)
+
+    eq(full ~= stats, true)
+
+    -- The rail takes 2 × 3 digits + 4 cells, the path `M code.lua` 10 and
+    -- one cell stays free: the stats without the counter just fit.
+    child.o.columns = 10 + 10 + 1 + vim.fn.strdisplaywidth(stats)
+    child.lua([[_G.view:set_reviewed({ ['code.lua'] = 'reviewed' })]])
+
+    eq(header_text(), stats)
+    eq(stats:find('reviewed', 1, true) ~= nil, true)
+end
+
+T['counter']['shows on and off a change alike, or in neither'] = function()
+    open_view('code.lua')
+
+    local full = header_text()
+
+    ---@param columns integer
+    ---@return string[] the header with the cursor off a change, then on one
+    local function states(columns)
+        child.o.columns = columns
+        after('gg')
+        child.lua('_G.view:set_reviewed(nil)')
+
+        local off = header_text()
+
+        after(1)
+
+        return { off, header_text() }
+    end
+
+    eq(full, '4 · +5 −4 ')
+
+    -- The rail takes 2 × 3 digits + 4 cells, the path `M code.lua` 10 and
+    -- one cell stays free: room for `4 · `, not for `4/4 · `.
+    local fits = 10 + 10 + 1 + vim.fn.strdisplaywidth(full)
+
+    eq(states(fits + 1), { '+5 −4 ', '+5 −4 ' })
+    eq(states(fits + 2), { '4 · +5 −4 ', '1/4 · +5 −4 ' })
+end
+
+T['counter']['draws a header again only when the change under the cursor changes'] = function()
+    open_view('code.lua')
+    child.lua([[
+        _G.drawn = {}
+        local decorate = _G.view.decorate_header
+        _G.view.decorate_header = function(view, index)
+            table.insert(_G.drawn, index)
+            return decorate(view, index)
+        end
+    ]])
+
+    local first = child.lua_get('_G.view.document.changes[1]')
+    local second = child.lua_get('_G.view.document.changes[2]')
+
+    -- The headers drawn when the cursor moves to `lnum`.
+    ---@param lnum integer
+    ---@return integer[]
+    local function drawn(lnum)
+        child.lua('_G.drawn = {}')
+        child.api.nvim_win_set_cursor(0, { lnum, 0 })
+
+        return child.lua_get('_G.drawn')
+    end
+
+    eq(first.last < second.first - 2, true)
+    eq(drawn(2), {})
+    eq(drawn(first.first), { 1 })
+    eq(drawn(first.last), {})
+    eq(drawn(first.last + 1), { 1 })
+    eq(drawn(second.first - 1), {})
+    eq(drawn(second.first), { 1 })
+    eq(drawn(first.first), { 1 })
 end
 
 T['side labels']['the split layout keeps its version labels'] = function()

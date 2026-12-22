@@ -1973,14 +1973,14 @@ T['reviewed']['rows start unreviewed, the header counts files and shows progress
         progress(),
         'reviewed ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ 0 of 4'
     )
-    eq(diff_header(), '○ not reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '○ not reviewed  2 · +2 −2 · 0 annotations ')
 end
 
 T['reviewed']['in a narrow pane the diff header keeps the path readable'] = function()
     H.open(child)
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(diff_header(), '○ not reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '○ not reviewed  2 · +2 −2 · 0 annotations ')
 
     -- The new window takes the width given; the diff pane keeps the rest.
     child.type_keys('<CR>')
@@ -2141,7 +2141,7 @@ T['reviewed']['r in the tree marks the selected file, R unmarks it'] = function(
         progress(),
         'reviewed ▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱ 1 of 4'
     )
-    eq(diff_header(), '✓ reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '✓ reviewed  2 · +2 −2 · 0 annotations ')
     eq(child.lua_get('_G.notes'), {})
 
     child.type_keys('R')
@@ -2153,7 +2153,7 @@ T['reviewed']['r in the tree marks the selected file, R unmarks it'] = function(
         progress(),
         'reviewed ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ 0 of 4'
     )
-    eq(diff_header(), '○ not reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '○ not reviewed  2 · +2 −2 · 0 annotations ')
 end
 
 T['reviewed']['r in the diff pane marks the shown file, R unmarks it'] = function()
@@ -2170,14 +2170,14 @@ T['reviewed']['r in the diff pane marks the shown file, R unmarks it'] = functio
     )
     H.select(child, 'unstaged', 'a.txt')
     H.wait_diff(child, 'unstaged a.txt')
-    eq(diff_header(), '✓ reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '✓ reviewed  2 · +2 −2 · 0 annotations ')
     eq(row_of('a.txt'), '✓ M a.txt')
     eq(row_of('b.txt'), 'M b.txt')
 
     child.lua('vim.api.nvim_set_current_win(' .. R .. '.diff_win)')
     child.type_keys('R')
     wait_state('a.txt', 'unreviewed')
-    eq(diff_header(), '○ not reviewed  +2 −2 · 0 annotations ')
+    eq(diff_header(), '○ not reviewed  2 · +2 −2 · 0 annotations ')
     eq(H.selected(child), 'a.txt')
 end
 
@@ -2503,7 +2503,9 @@ T['reviewed']['the status drawer shows no reviewed marks and maps no reviewed ke
         local header = ''
         for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(d.view.buf, ns, 0, -1, { details = true })) do
             if mark[4].virt_text_pos == 'right_align' then
-                header = mark[4].virt_text[1][1]
+                for _, chunk in ipairs(mark[4].virt_text) do
+                    header = header .. chunk[1]
+                end
             end
         end
         return {
@@ -2517,7 +2519,7 @@ T['reviewed']['the status drawer shows no reviewed marks and maps no reviewed ke
     eq((state.title:gsub('%s+', ' ')), 'HEAD main 4 changes ')
     eq(state.reviewed_map, '')
     eq(state.marked, false)
-    eq(state.header, '+2 −2 ')
+    eq(state.header, '2 · +2 −2 ')
 end
 
 T['reviewed']['polls without a change hash nothing'] = function()
