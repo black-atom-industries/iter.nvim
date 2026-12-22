@@ -1,6 +1,6 @@
 # 6. Split ribbons depend on a graphics probe
 
-- Status: Accepted
+- Status: Accepted; its line on the same rows superseded by [ADR 15](0015-with-ribbons-each-side-keeps-its-own-height.md)
 - Date: 2026-12-08
 
 ## Context

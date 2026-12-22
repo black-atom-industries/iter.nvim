@@ -416,8 +416,9 @@ end
 
 --- The section of the diff pane between buffer lines `first` and `last`,
 --- with the model rows on those lines, in the split layout of `side` or of
---- both sides; nil and a warning when they span two files or the file has
---- no changes in the review.
+--- both sides, in a packed split of the side in the current window by
+--- default; nil and a warning when they span two files or the file has no
+--- changes in the review.
 ---@param first integer
 ---@param last integer
 ---@param side? 'old'|'new'
@@ -2864,7 +2865,8 @@ function Review:reveal(path, line)
         row = row_of_line(file, line)
     end
 
-    local lnum = row and document.line_of(view.document, index, row)
+    -- The diff window shows the new side.
+    local lnum = row and document.line_of(view.document, index, row, 'new')
 
     if lnum ~= nil then
         vim.api.nvim_set_current_win(self.diff_win)
@@ -3042,15 +3044,24 @@ function Review:advance_to(path)
 
     view:reveal(section.first, 'top')
 
-    if row ~= nil then
-        local lnum = document.line_of(view.document, index, row)
+    local doc, active = view.document, view:active()
+    local lnum
 
-        if lnum ~= nil then
-            local active = view:active()
-
-            vim.api.nvim_win_set_cursor(active.win, { lnum, 0 })
-            view:sync(active)
+    if doc.packed then
+        -- The stop of `]c`, since a pane can lack the first changed row.
+        for _, change in ipairs(doc.changes) do
+            if change.section == index then
+                lnum = document.span(doc, change, active.side)
+                break
+            end
         end
+    else
+        lnum = row and document.line_of(doc, index, row)
+    end
+
+    if lnum ~= nil then
+        vim.api.nvim_win_set_cursor(active.win, { lnum, 0 })
+        view:sync(active)
     end
 end
 

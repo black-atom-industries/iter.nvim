@@ -8,7 +8,9 @@
 --- followed by a device attributes request, never a terminal's name. A
 --- graphics OK before the attributes answer means yes. `subscribe` hears every
 --- change of the answer, the late one included: a terminal rejecting an image
---- after that turns images off for the session.
+--- after that turns images off for the session. A placement with a parent
+--- that doesn't exist, refused with ENOPARENT before the attributes answer,
+--- tells whether it places an image relative to another.
 
 local protocol = require('iter.graphics.protocol')
 local util = require('iter.util')
@@ -16,6 +18,9 @@ local util = require('iter.util')
 local M = {}
 
 local QUERY_ID = 0x1A0000
+
+-- Below the ids of images, so its error turns nothing off.
+local RELATIVE_ID = QUERY_ID - 1
 
 --- Image ids start here, so a reply can be told as iter's.
 M.FIRST_ID = QUERY_ID + 1
@@ -58,6 +63,7 @@ local FALLBACK_CELL = { w = 20, h = 40 }
 ---@type 'unknown'|'probing'|'on'|'off'
 local status = 'unknown'
 local rejected = false
+local relative = false
 local listeners = {}
 local group
 local probe_timer
@@ -117,6 +123,12 @@ local function on_response(sequence)
     if reply ~= nil then
         if reply.id == QUERY_ID then
             answered = answered or reply.ok
+        elseif reply.id == RELATIVE_ID then
+            relative = relative
+                or (
+                    status == 'probing'
+                    and vim.startswith(reply.message, 'ENOPARENT')
+                )
         elseif reply.id ~= nil and reply.id >= M.FIRST_ID and not reply.ok then
             vim.schedule(function()
                 reject(reply.message)
@@ -181,6 +193,7 @@ function M.probe()
 
     status = 'probing'
     answered = false
+    relative = false
     probe_timer = vim.uv.new_timer()
     probe_timer:start(
         TIMEOUT_MS,
@@ -191,13 +204,23 @@ function M.probe()
             end
         end)
     )
-    M.send(protocol.query(QUERY_ID) .. protocol.DA1)
+    M.send(
+        protocol.query(QUERY_ID)
+            .. protocol.query_relative(RELATIVE_ID, QUERY_ID)
+            .. protocol.DA1
+    )
 end
 
 --- Whether images show.
 ---@return boolean
 function M.on()
     return status == 'on'
+end
+
+--- Whether images show and can be placed relative to another image.
+---@return boolean
+function M.relative()
+    return status == 'on' and relative
 end
 
 --- Call `listener` whenever `on()` changes.

@@ -861,6 +861,8 @@ to define them. A group the colorscheme defines wins.
 | `IterDiffAddNr`              | Line number of added lines                                                          | fg of `diffAdded`, `Added`, `DiffAdd`; bg as `IterDiffAdd`                  |
 | `IterDiffDeleteNr`           | Line number of deleted lines                                                        | fg of `diffRemoved`, `Removed`, `DiffDelete`; bg as `IterDiffDelete`        |
 | `IterDiffNr`                 | Line number of context lines                                                        | link to `LineNr`                                                            |
+| `IterDiffAddLine`            | Thin line under the old side's row above added lines, with ribbons                  | sp of the bg of `IterDiffAddText`, else `IterDiffAdd`                       |
+| `IterDiffDeleteLine`         | Thin line under the new side's row above deleted lines, with ribbons                | sp of the bg of `IterDiffDeleteText`, else `IterDiffDelete`                 |
 | `IterDiffHeader`             | File header rows in the diff                                                        | fg of `Normal`; bg of `Title` fg, blended with `Normal`; bold               |
 | `IterDiffHeaderRule`         | Rule above a file header and the drawer                                             | fg of `Title`                                                               |
 | `IterDiffHunk`               | Hunk headers and stats                                                              | link to `Comment`                                                           |
@@ -878,6 +880,14 @@ In the split layout, bands between the two sides show how a change maps from
 one side to the other. They need Ghostty or Kitty; every other terminal, tmux
 included, shows `╱` filler rows instead
 ([ADR 6](docs/adr/0006-split-ribbons-depend-on-a-graphics-probe.md)).
+
+Where a change has lines on one side only, the other side shows a thin line
+along the bottom of the row above the spot, under the text, and the ribbon
+picks it up there
+([ADR 16](docs/adr/0016-a-thin-line-drawn-in-pixels-marks-where-one-side-has-no-lines.md)).
+iter draws the line in pixels, as it draws the ribbon, so the two meet in every
+font and font size. A terminal that can't place one image relative to another
+shows the ribbon's thin end alone.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/ribbons-dark.webp">
@@ -967,5 +977,9 @@ follow [annotator.nvim](https://github.com/chpeters/annotator.nvim).
 [CoreyKaylor](https://github.com/CoreyKaylor) is our reference for diff
 rendering: bezier connector ribbons between the two sides, drawn with the Kitty
 graphics protocol, and change blocks from a Lua port of IntelliJ's diff engine.
-`lua/iter/graphics/` and `lua/iter/diff/ribbons.lua` adapt its code under the
-Apache License 2.0, in `LICENSES/Apache-2.0-diffbandit.txt`.
+Where the ribbons show, iter follows diffbandit in three things. Each side of a
+hunk keeps its own height. Both sides' line numbers and signs sit beside the
+ribbon. A thin line marks where one side has no lines; iter draws it in pixels
+along the row's bottom edge. `lua/iter/graphics/` and
+`lua/iter/diff/ribbons.lua` adapt diffbandit's code under the Apache License
+2.0, in `LICENSES/Apache-2.0-diffbandit.txt`.

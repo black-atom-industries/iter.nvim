@@ -4,6 +4,7 @@
 local document = require('iter.diff.document')
 local editor = require('iter.annotations.editor')
 local git = require('iter.git')
+local model = require('iter.diff.model')
 local patch = require('iter.diff.patch')
 local util = require('iter.util')
 
@@ -18,7 +19,8 @@ local M = {}
 
 --- The section of `view` between buffer lines `first` and `last`, with the
 --- model rows on those lines, in the split layout of `side` or of both
---- sides; nil and a warning when they span two files.
+--- sides, in a packed split of the side in the current window by default;
+--- nil and a warning when they span two files.
 ---@param view IterDiffView
 ---@param first integer
 ---@param last integer
@@ -36,6 +38,10 @@ function M.section(view, first, last, side)
     if index ~= last_index then
         util.warn('The selection spans two files')
         return nil, {}
+    end
+
+    if side == nil and view.document.packed then
+        side = view:active_side()
     end
 
     return section, document.rows_in(view.document, first, last, side)
@@ -91,6 +97,28 @@ local function line_selection(file, rows)
     return any and selection or nil
 end
 
+--- `rows` of `file` with the deleted and added rows they pair with.
+---@param file IterFileDiff
+---@param rows integer[]
+---@return integer[]
+local function with_partners(file, rows)
+    local result, selected = vim.list_extend({}, rows), {}
+
+    for _, index in ipairs(rows) do
+        selected[index] = true
+    end
+
+    for _, pair in ipairs(model.pairs(file.rows)) do
+        if selected[pair.del] then
+            table.insert(result, pair.add)
+        elseif selected[pair.add] then
+            table.insert(result, pair.del)
+        end
+    end
+
+    return result
+end
+
 --- Whether the file header of `raw` names a symlink or submodule mode, whose
 --- one line is a link target or commit, not text.
 ---@param raw string[]
@@ -117,12 +145,14 @@ end
 
 --- Stage (`stage`), unstage (`unstage`) or, by its section's side, either
 --- (`toggle`) the hunk under the cursor of the
---- view, or in visual mode the selected del and add rows, in the split
---- layout those on both sides of the selected lines. The patch comes from
---- git's diff text of this moment, byte for byte, and only when that text
---- is still the one on screen; `git apply --check` runs before the apply.
---- After a hunk the cursor goes to the hunk that took its place, else the
---- last one. Fires `User IterStage` when it applied.
+--- view, or in visual mode the selected del and add rows: in the split
+--- layout those on both sides of the selected lines, in a packed split
+--- those of the selected lines' side and the rows they pair with. On a
+--- filler row the hunk is the one of the row facing it. The patch
+--- comes from git's diff text of this moment, byte for byte, and only when
+--- that text is still the one on screen; `git apply --check` runs before
+--- the apply. After a hunk the cursor goes to the hunk that took its place,
+--- else the last one. Fires `User IterStage` when it applied.
 ---@param kind 'stage'|'unstage'|'toggle'
 ---@param opts IterHunkActionOptions
 function M.apply(kind, opts)
@@ -168,13 +198,18 @@ function M.apply(kind, opts)
         return
     end
 
-    local row = file.rows[rows[1]]
+    local _, at = view:at(first)
+    local row = at and file.rows[at]
     local selection
 
     if visual and is_link(file.raw) then
         util.warn('Lines of a symlink or submodule cannot be staged one by one')
         return
     elseif visual then
+        if view.document.packed then
+            rows = with_partners(file, rows)
+        end
+
         selection = line_selection(file, rows)
 
         if selection == nil then

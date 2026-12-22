@@ -39,7 +39,7 @@ T['protocol']['transmit() places a virtual image in one command'] = function()
 
     eq(
         out,
-        '\27_Ga=T,U=1,f=32,i=7,s=2,v=1,c=5,r=9,q=1,m=0;'
+        '\27_Ga=T,U=1,f=32,i=7,p=1,s=2,v=1,c=5,r=9,q=1,m=0;'
             .. vim.base64.encode('abcd')
             .. '\27\\'
     )
@@ -61,6 +61,38 @@ T['protocol']['transmit() splits a long payload into chunks'] = function()
     eq(out:find('o=z', 1, true) ~= nil, true)
     eq(out:find('m=1;', 1, true) ~= nil, true)
     eq(out:find('\27_Gm=0;', 1, true) ~= nil, true)
+end
+
+T['protocol']['store() sends an image without a placement'] = function()
+    eq(
+        protocol.store({ id = 7, width = 1, height = 3, data = 'abcd' }),
+        '\27_Ga=t,f=32,i=7,s=1,v=3,q=2,m=0;'
+            .. vim.base64.encode('abcd')
+            .. '\27\\'
+    )
+end
+
+T['protocol']['place_relative() places a row under the text of a parent'] = function()
+    eq(
+        protocol.place_relative({
+            id = 7,
+            placement = 2,
+            parent = 9,
+            x = -12,
+            y = 4,
+            cols = 30,
+        }),
+        '\27_Ga=p,i=7,p=2,P=9,Q=1,H=-12,V=4,c=30,r=1,z=-1,q=2;\27\\'
+    )
+end
+
+T['protocol']['query_relative() asks with a missing parent and deletes the pixel'] = function()
+    eq(
+        protocol.query_relative(5, 6),
+        '\27_Ga=t,f=32,i=5,s=1,v=1,q=2,m=0;AAAAAA==\27\\'
+            .. '\27_Ga=p,i=5,P=6,Q=1,C=1;\27\\'
+            .. '\27_Ga=d,d=I,i=5,q=2;\27\\'
+    )
 end
 
 T['protocol']['delete() frees the image'] = function()
@@ -175,6 +207,70 @@ T['probe()']['an OK before the sentinel turns images on'] = function()
     respond(DA1)
     helpers.wait_until(child, [[require('iter.graphics').on()]])
     eq(child.lua_get('_G.changes'), 1)
+end
+
+local NO_PARENT = '\27_Gi='
+    .. (0x1A0000 - 1)
+    .. ';ENOPARENT: parent image not found\27\\'
+
+T['probe()']['an ENOPARENT before the sentinel turns relative placements on'] = function()
+    fake_terminal()
+    child.lua([[
+        vim.env.TMUX = nil
+        require('iter.graphics').probe()
+    ]])
+
+    -- A placement whose parent, the query's image, never exists.
+    eq(
+        child.lua_get(
+            [[_G.sent[1]:find('a=p,i=' .. (0x1A0000 - 1) .. ',P=' .. 0x1A0000 .. ',', 1, true) ~= nil]]
+        ),
+        true
+    )
+    eq(child.lua_get([[require('iter.graphics').relative()]]), false)
+
+    respond(OK)
+    respond(NO_PARENT)
+    respond(DA1)
+    helpers.wait_until(child, [[require('iter.graphics').on()]])
+    eq(child.lua_get([[require('iter.graphics').relative()]]), true)
+end
+
+T['probe()']['a placement the terminal takes leaves relative placements off'] = function()
+    fake_terminal()
+    child.lua([[
+        vim.env.TMUX = nil
+        _G.notes = {}
+        vim.notify = function(msg) table.insert(_G.notes, msg) end
+        require('iter.graphics').probe()
+    ]])
+
+    respond(OK)
+    respond('\27_Gi=' .. (0x1A0000 - 1) .. ';OK\27\\')
+    respond(DA1)
+    helpers.wait_until(child, [[require('iter.graphics').on()]])
+    eq(child.lua_get([[require('iter.graphics').relative()]]), false)
+    eq(child.lua_get('#_G.notes'), 0)
+end
+
+T['probe()']['the ENOPARENT turns no images off'] = function()
+    fake_terminal()
+    child.lua([[
+        vim.env.TMUX = nil
+        _G.notes = {}
+        vim.notify = function(msg) table.insert(_G.notes, msg) end
+        require('iter.graphics').probe()
+    ]])
+    respond(OK)
+    respond(DA1)
+    helpers.wait_until(child, [[require('iter.graphics').on()]])
+
+    -- Late, after the sentinel: it counts for nothing.
+    respond(NO_PARENT)
+    child.lua('vim.wait(50)')
+    eq(child.lua_get([[require('iter.graphics').on()]]), true)
+    eq(child.lua_get([[require('iter.graphics').relative()]]), false)
+    eq(child.lua_get('#_G.notes'), 0)
 end
 
 T['probe()']['the sentinel alone leaves images off'] = function()
@@ -303,6 +399,24 @@ T['canvas']['close() frees the id once, new() takes it again'] = function()
 
     second:close()
     third:close()
+end
+
+T['canvas']['place() moves an open float to a new col'] = function()
+    local Canvas = require('iter.graphics.canvas')
+    local canvas = Canvas.new({
+        anchor = vim.api.nvim_get_current_win(),
+        col = 0,
+        cols = 1,
+    })
+
+    canvas:place()
+    eq(vim.api.nvim_win_get_config(assert(canvas.win)).col, 0)
+
+    canvas.col = 3
+    canvas:place()
+    eq(vim.api.nvim_win_get_config(assert(canvas.win)).col, 3)
+
+    canvas:close()
 end
 
 T['ids'] = new_set()

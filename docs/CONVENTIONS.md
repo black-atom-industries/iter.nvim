@@ -81,14 +81,50 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   `cursorbind`; both have the same lines, and an annotation's `virt_lines` on one side get blank `virt_lines` of the
   same height on the other. Moves the code makes go through `View:sync()`, since the binds follow only the current
   window.
+- A document lists its changes (`doc.changes`): each run of deleted and added rows, with its section, the lines of
+  each side and the line above it on each side. `]c`, `[c` and the ribbons read that list, and `document.span` decides
+  where a change is and where a jump stops: its first line of either side. `document.build` can pack a split: each side
+  of a hunk's body moves up on its own and the fillers collect at the hunk's end. Then a change spans the lines of one
+  side, or that side's line above it where it has none, and `line_of()` takes a side, since a context row sits on a
+  different line per side. The view builds its documents packed where the split shows ribbons, and unpacked
+  everywhere else ([ADR 15](adr/0015-with-ribbons-each-side-keeps-its-own-height.md), `tests/test_ui_ribbons.lua`).
+  In a packed document every lookup takes the side of its pane: the active change, its tint and rail, the restored
+  cursor line, annotations and staging. There a visual selection stages the del and add rows of its pane's side and
+  the rows they pair with; unpacked, it stages the rows on both sides of its lines. `s` on a filler stages the hunk of
+  the row facing it, and a rebuild with the cursor or the top line on a filler restores it by the row facing it.
 - In a terminal that answers the graphics probe the split draws ribbons between its sides, with no option
   ([ADR 6](adr/0006-split-ribbons-depend-on-a-graphics-probe.md), `tests/test_graphics.lua`): `iter.diff.ribbons` for
-  shapes and pixels, `iter.diff.gutter` for one view's on screen, rules in `tests/visual_contract.md`. The rows, binds, staging and
-  annotations stay the same. The gutter is 5 cells: the separator and 4 blank cells at the left of the new side's
-  `statuscolumn`, in every branch of it. `View:even_widths` leaves both sides the same text width. A non-focusable float
-  (`relative = 'win'`, `col = -1`, `zindex` 1, `scrollbind` and `cursorbind` off) covers them; it opens and closes with
-  the old side's pane, and every window count that matters skips floats or sees it go with that pane.
-- `iter.graphics` knows the terminal and has no idea of diffs: `iter.graphics` the probe (a graphics query and a device
+  shapes and pixels, `iter.diff.gutter` for one view's on screen, rules in `tests/visual_contract.md`. The document is
+  packed, so staging and annotations take the side of their pane, and the binds stay as without ribbons. The old
+  side's `statuscolumn` is empty. The new side's holds both sides' numbers and signs with the gutter between them, in
+  every branch of it: `old number ␣ sign`, 5 blank cells, `sign ␣ new number ␣`. Its old half reads the old pane's row
+  on the same line, since both panes have the same lines. Only a change in its own window redraws a `statuscolumn`, so
+  `View:draw_gutter` sets the new side's option again when the active change or the old side's cursor line moves.
+  That rail is `2 × digits + 10` cells, so `View:render` evens the panes again when the digits change, and
+  `View:even_widths` leaves both sides the same text width. Two non-focusable floats (`relative = 'win'` on the new
+  side's window, `zindex` 1, `scrollbind` and `cursorbind` off) cover the gutter at `col = digits + 2` and the
+  separator at `col = -1`. A window-local `fillchars` blanks the old side's separator (`vert`) and the new side's end
+  of the buffer (`eob`), which would show between the numbers. Each goes on top of the window's value, local or
+  global, read item by item, since an item's character can be a comma. When the ribbons go, or the view leaves the
+  new side's window, the window gets its local value back. The cover paints each row in the old side's row colour,
+  its cursor line in `CursorLine`. Both floats open and close with the old side's pane, and every window count that
+  matters skips floats or sees them go with that pane. A mouse click on an old number lands in the new side's window.
+  Where a change has no lines on one side, that side's origin row carries a thin line along its bottom edge, all of it
+  in whole pixels sized from the cell: the band's thin point, a line band in the cover, and an image a row high in
+  `IterDiffAddLine` or `IterDiffDeleteLine` across that side's text and its rail half (`Gutter:draw_lines`). That image
+  is placed relative to the canvas over the gutter, under the text, once per run of cells no other float covers, and
+  measured from the canvas's first cell on screen. Sending the canvas again deletes it, so it follows every canvas
+  send ([ADR 16](adr/0016-a-thin-line-drawn-in-pixels-marks-where-one-side-has-no-lines.md),
+  `tests/test_ui_ribbons.lua`). It shows only where the probe finds relative placements. The `Gutter` finds those rows
+  in `set_document`, so they depend on the document alone, and places the lines again on `WinNew`, `WinClosed` and a
+  float's `WinResized`, after a redraw, since a float placed by a window or the cursor has its position only then.
+  Both floats take the background of the new side's rail (`Gutter.rail_background`), read inside that
+  window: once the current window has been drawn, `nvim_get_hl` reads a group through its `winhighlight`. A
+  `WinEnter` gives them that background again, as `NormalNC` follows the focus, and sends no image. Scheduled after
+  it, `View:follow_cursorline` gives the cover the old side's `cursorline` again, for a config that switches it with
+  the focus.
+- `iter.graphics` knows the terminal and has no idea of diffs: `iter.graphics` the probe (a graphics query, a placement
+  whose parent doesn't exist, which tells relative placements (`graphics.relative`), and a device
   attributes sentinel, never a terminal's name; off in tmux, without a terminal UI or true colour) and the cell size,
   `protocol` the escape sequences, `surface` pixels in memory, `canvas` a float showing them. The answer can change
   after a split opened, also when a terminal rejects an image late; every split view then shows its document again.
@@ -184,7 +220,7 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   (`Review:refresh_marks`).
 - Discard restores the worktree from the index and never changes the index or ignored files; the Staged column has no discard
   ([ADR 9](adr/0009-discard-restores-from-the-index.md), `tests/test_ui_drawer.lua`).
-- The ribbons' float sits under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help
+- The ribbons' floats sit under every other float at `zindex` 1. The drawer float sits at the bottom of its pane (`relative = 'win'`, `anchor = 'SW'`) at `drawer.zindex`; the help
   float uses `drawer.zindex + 10`, the annotation float `+ 20`. Every float follows editor and window resizes through
   `iter.ui.float`: the drawer through `float.open`, the help and annotation floats through `float.follow_resize`.
 - The review tab is three splits: the panel (`iter.ui.panel`), a full-height window at the tab's left edge,

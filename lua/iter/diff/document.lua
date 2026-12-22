@@ -9,10 +9,21 @@
 --- rows of an old image face those of the new one, and every other row
 --- shows on both sides. Both put one blank line between two files. A
 --- collapsed section shows its header row alone.
+---
+--- A packed split moves each side of a hunk's body up on its own: the old
+--- side's context and deleted rows, the new side's context and added rows,
+--- with the shorter side's filler rows at the hunk's end. A context row
+--- then sits on a different line on each side.
+---
+--- A change is a run of deleted and added rows. The document lists them in
+--- line order, for the jumps between changes and the ribbons.
 
 local model = require('iter.diff.model')
 
 local M = {}
+
+-- The side of each kind of changed row.
+local CHANGE_SIDE = { del = 'old', add = 'new' }
 
 ---@alias IterDocLayout 'unified'|'split'
 
@@ -25,7 +36,21 @@ local M = {}
 ---@field key string `side \0 path` of the file
 ---@field first integer line of the file's header row
 ---@field last integer line of the file's last row
----@field lnums table<integer, integer> line of each model row
+---@field lnums table<integer, integer> line of each model row, the new side's where it shows on both
+---@field old_lnums? table<integer, integer> split layout: line of each model row on the old side
+---@field change_count integer changes of the file the section shows
+
+---@class IterDocChange
+---@field section integer index of the file's section
+---@field nth integer place among the changes of its section, from 1
+---@field first integer first line of either side
+---@field last integer last line of either side
+---@field old_first? integer first line of the deleted rows, nil without
+---@field old_last? integer
+---@field new_first? integer first line of the added rows, nil without
+---@field new_last? integer
+---@field old_origin integer line above the change on the old side
+---@field new_origin integer line above the change on the new side
 
 ---@class IterDocLine
 ---@field section integer
@@ -41,6 +66,8 @@ local M = {}
 
 ---@class IterDocument
 ---@field layout IterDocLayout
+---@field packed boolean a split whose hunks have each side packed
+---@field changes IterDocChange[] in line order
 ---@field sections IterDocSection[]
 ---@field lines IterDocLine[] one per buffer line
 ---@field rows IterDocRow[] one per buffer line; the new side in the split layout
@@ -54,10 +81,12 @@ function M.key(file)
 end
 
 --- The lines of `rows` in the split layout: the model row on each side,
---- nil where that side shows a filler row.
+--- nil where that side shows a filler row. With `pack` each hunk's body
+--- has its sides packed.
 ---@param rows IterDiffRow[]
+---@param pack? boolean
 ---@return { old?: integer, new?: integer }[]
-function M.split_lines(rows)
+function M.split_lines(rows, pack)
     local partner = {}
 
     for _, pair in ipairs(model.pairs(rows)) do
@@ -75,6 +104,29 @@ function M.split_lines(rows)
 
             while rows[index] ~= nil and rows[index].kind == 'image' do
                 table.insert(sides[rows[index].side], index)
+                index = index + 1
+            end
+
+            for i = 1, math.max(#sides.old, #sides.new) do
+                table.insert(lines, { old = sides.old[i], new = sides.new[i] })
+            end
+        elseif pack and rows[index].hunk ~= nil and kind ~= 'hunk' then
+            local hunk = rows[index].hunk
+            local sides = { old = {}, new = {} }
+
+            while
+                rows[index] ~= nil
+                and rows[index].hunk == hunk
+                and rows[index].kind ~= 'hunk'
+            do
+                if rows[index].kind ~= 'add' then
+                    table.insert(sides.old, index)
+                end
+
+                if rows[index].kind ~= 'del' then
+                    table.insert(sides.new, index)
+                end
+
                 index = index + 1
             end
 
@@ -122,15 +174,60 @@ end
 
 local FILLER = { kind = 'filler', text = '' }
 
---- The document of `entries` in `layout`, unified by default.
+--- Add the changes of section `index` to `doc`: each run of deleted and
+--- added rows among the `rows` it shows.
+---@param doc IterDocument
+---@param index integer
+---@param rows IterDiffRow[]
+local function add_changes(doc, index, rows)
+    local section = doc.sections[index]
+    local row = 1
+
+    while row <= #rows do
+        if CHANGE_SIDE[rows[row].kind] then
+            section.change_count = section.change_count + 1
+
+            local change = {
+                section = index,
+                nth = section.change_count,
+                old_origin = M.line_of(doc, index, row - 1, 'old'),
+                new_origin = M.line_of(doc, index, row - 1, 'new'),
+            }
+
+            while rows[row] ~= nil and CHANGE_SIDE[rows[row].kind] do
+                local side = CHANGE_SIDE[rows[row].kind]
+                local lnum = M.line_of(doc, index, row, side)
+
+                change[side .. '_first'] = change[side .. '_first'] or lnum
+                change[side .. '_last'] = lnum
+                row = row + 1
+            end
+
+            change.first = math.min(
+                change.old_first or math.huge,
+                change.new_first or math.huge
+            )
+            change.last = math.max(change.old_last or 0, change.new_last or 0)
+            table.insert(doc.changes, change)
+        else
+            row = row + 1
+        end
+    end
+end
+
+--- The document of `entries` in `layout`, unified by default. `pack` packs
+--- the sides of a split.
 ---@param entries IterDocEntry[]
 ---@param layout? IterDocLayout
+---@param pack? boolean
 ---@return IterDocument
-function M.build(entries, layout)
+function M.build(entries, layout, pack)
     local split = layout == 'split'
     ---@type IterDocument
     local doc = {
         layout = split and 'split' or 'unified',
+        packed = split and pack == true,
+        changes = {},
         sections = {},
         lines = {},
         rows = {},
@@ -153,9 +250,10 @@ function M.build(entries, layout)
             or entry.file.rows
         local first = #doc.rows + 1
         local lnums = {}
+        local old_lnums = split and {} or nil
 
         if split then
-            for _, line in ipairs(M.split_lines(rows)) do
+            for _, line in ipairs(M.split_lines(rows, doc.packed)) do
                 local lnum = #doc.rows + 1
 
                 table.insert(doc.old_rows, rows[line.old] or FILLER)
@@ -167,8 +265,13 @@ function M.build(entries, layout)
                     new = line.new,
                 })
 
-                for _, row in pairs(line) do
-                    lnums[row] = lnum
+                if line.new ~= nil then
+                    lnums[line.new] = lnum
+                end
+
+                if line.old ~= nil then
+                    old_lnums[line.old] = lnum
+                    lnums[line.old] = lnums[line.old] or lnum
                 end
             end
         else
@@ -187,7 +290,10 @@ function M.build(entries, layout)
             first = first,
             last = #doc.rows,
             lnums = lnums,
+            old_lnums = old_lnums,
+            change_count = 0,
         })
+        add_changes(doc, index, rows)
     end
 
     return doc
@@ -215,16 +321,104 @@ function M.at(doc, lnum, side)
     return doc.sections[line.section], row, line.section
 end
 
+--- The side whose row `at` gives for `lnum` and `side`: in the split
+--- layout the other side on a filler of `side`, else `side`.
+---@param doc IterDocument
+---@param lnum integer
+---@param side? 'old'|'new'
+---@return 'old'|'new'|nil
+function M.side_at(doc, lnum, side)
+    local line = doc.lines[lnum]
+
+    if
+        doc.layout == 'split'
+        and side ~= nil
+        and line ~= nil
+        and line.row ~= nil
+        and line[side] == nil
+    then
+        return side == 'old' and 'new' or 'old'
+    end
+
+    return side
+end
+
 --- The line of model row `row` of section `index`, nil for a row a
---- collapsed section hides.
+--- collapsed section hides. In the split layout `side` gives the line
+--- where that side shows the row, nil where it doesn't show it. Without
+--- `side` it is the new side's line, or the old side's for a row the new
+--- side doesn't show, such as a deleted one. In a packed split a context
+--- row sits on a different line per side. The unified layout has one line
+--- per row and ignores `side`.
 ---@param doc IterDocument
 ---@param index integer
 ---@param row integer
----@return integer?
-function M.line_of(doc, index, row)
+---@param side? 'old'|'new'
+---@return integer? lnum
+function M.line_of(doc, index, row, side)
     local section = doc.sections[index]
 
-    return section and section.lnums[row]
+    if section == nil then
+        return nil
+    elseif side == nil or doc.layout ~= 'split' then
+        return section.lnums[row]
+    elseif side == 'old' then
+        return section.old_lnums[row]
+    end
+
+    local lnum = section.lnums[row]
+
+    return lnum ~= nil and doc.lines[lnum].new == row and lnum or nil
+end
+
+--- The lines `change` spans and the line its jump stops at, the first: the
+--- lines of both sides, unless the document is packed. Then they are the
+--- lines of `side`, the new side by default, or that side's origin where
+--- it has none.
+---@param doc IterDocument
+---@param change IterDocChange
+---@param side? 'old'|'new'
+---@return integer first
+---@return integer last
+function M.span(doc, change, side)
+    if not doc.packed then
+        return change.first, change.last
+    end
+
+    side = side or 'new'
+
+    local first = change[side .. '_first']
+
+    if first == nil then
+        return change[side .. '_origin'], change[side .. '_origin']
+    end
+
+    return first, change[side .. '_last']
+end
+
+--- The change whose span holds `lnum`, seen from `side` as `span` does,
+--- nil on a line outside them.
+---@param doc IterDocument
+---@param lnum integer
+---@param side? 'old'|'new'
+---@return IterDocChange?
+function M.change_at(doc, lnum, side)
+    local low, high = 1, #doc.changes
+
+    while low <= high do
+        local middle = math.floor((low + high) / 2)
+        local first, last = M.span(doc, doc.changes[middle], side)
+
+        if lnum < first then
+            high = middle - 1
+        elseif lnum > last then
+            low = middle + 1
+        else
+            return doc.changes[middle]
+        end
+    end
+
+    return nil
 end
 
 --- The model rows on lines `first` to `last`, which lie in one section, in

@@ -895,6 +895,84 @@ T['staging']['visual s over a filler stages the one side there'] = function()
     )
 end
 
+--- Focus `win` ('left' or 'right') and put the cursor on the line where
+--- the other window shows `text`.
+---@param win 'left'|'right'
+---@param text string
+local function cursor_facing(win, text)
+    child.lua(
+        [[
+        local side, text = ...
+        local v = require('iter').current_review.view
+        local pane = side == 'left' and v.old or v
+        local other = side == 'left' and v or v.old
+        for lnum, row in ipairs(other.rows) do
+            if row.text == text then
+                vim.api.nvim_set_current_win(pane.win)
+                vim.api.nvim_win_set_cursor(pane.win, { lnum, 0 })
+                return
+            end
+        end
+        error('no line ' .. text)
+    ]],
+        { win, text }
+    )
+end
+
+T['staging']['visual s on a filler in the right window stages the deleted line it faces'] = function()
+    open_review()
+    split()
+    cursor_facing('right', 'local v = 5')
+    eq(right_lines()[positions()[2][1]], '')
+    child.type_keys('V', 's')
+    helpers.wait_until(child, [[#]] .. R .. [[.changes.staged == 1]])
+
+    eq(
+        git_out({ 'diff', '--cached', '--unified=0' }):match('@@.*'),
+        '@@ -5 +4,0 @@ local v = 4\n-local v = 5\n'
+    )
+end
+
+T['staging']['visual s over fillers in the left window stages the added lines they face'] = function()
+    open_review()
+    split()
+    cursor_facing('left', 'local w = 1')
+    eq(left_lines()[positions()[1][1]], '')
+    child.type_keys('V', 'j', 's')
+    helpers.wait_until(child, [[#]] .. R .. [[.changes.staged == 1]])
+
+    eq(
+        git_out({ 'diff', '--cached', '--unified=0' }):match('@@.*'),
+        '@@ -8,0 +9,2 @@ local v = 8\n+local w = 1\n+local w = 2\n'
+    )
+end
+
+T['split']['advancing to a file stops on its first deleted line, under an unpaired add'] = function()
+    child.stop()
+    helpers.cleanup(repo)
+
+    local lines = { 'alpha', 'beta', 'function total(items, tax)', 'omega' }
+
+    repo = helpers.create_repo({ ['g.txt'] = lines })
+    helpers.write_file(vim.fs.joinpath(repo, 'g.txt'), {
+        'alpha',
+        'beta',
+        '-- zzz qqq',
+        'function total(items, tax, discount)',
+        'omega',
+    })
+    helpers.start_child(child, repo, { lines = 30, columns = 100 })
+    pin_drawer()
+    stub_ui()
+    open_review()
+    split()
+    eq(vim.list_slice(kinds(), 5, 6), { 'filler | add', 'del | add' })
+
+    child.lua(R .. [[:advance_to('g.txt')]])
+
+    eq(positions()[2][1], 6)
+end
+
 T['keys'] = new_set()
 
 T['keys']['gf in the left window opens the line that took its place'] = function()

@@ -302,6 +302,18 @@ function M.apply()
         ),
     })
 
+    -- From the row groups, which the colorscheme may define. The thin line
+    -- takes the tint of changed words: at its thickness, the row tint barely
+    -- shows.
+    for name, row in pairs({ Add = add_row, Delete = del_row }) do
+        set_derived('IterDiff' .. name .. 'Line', {
+            sp = color(
+                { 'IterDiff' .. name .. 'Text', 'IterDiff' .. name },
+                'bg'
+            ) or row,
+        })
+    end
+
     -- From the tree's group, which the colorscheme may define.
     local tree_groups = { 'IterSidebar', 'NormalFloat', 'Normal' }
     local tree_fg = color(tree_groups, 'fg')

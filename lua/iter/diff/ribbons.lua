@@ -1,22 +1,26 @@
--- The curve follows diffbandit.nvim's lua/diffbandit/kitty/raster.lua
+-- The curve and the thin end follow diffbandit.nvim's
+-- lua/diffbandit/kitty/raster.lua
 -- (https://github.com/CoreyKaylor/diffbandit.nvim), Apache License 2.0, see
--- LICENSES/Apache-2.0-diffbandit.txt. Changed: rewritten for iter's chunks,
+-- LICENSES/Apache-2.0-diffbandit.txt. Changed: rewritten for iter's changes,
 -- colours and gutter.
 
 --- The bands between the two sides of the split layout, see
---- tests/visual_contract.md. A chunk is a run of lines with a change on either
---- side. The functions here are pure, from the document and the rows it takes
---- on screen to shapes and pixels; `iter.diff.view` shows them.
+--- tests/visual_contract.md, one band per change of the document. The
+--- functions here are pure, from the changes and the rows they take on
+--- screen to shapes and pixels; `iter.diff.view` shows them.
 
 local M = {}
 
---- Cells of the gutter: the separator, which the float covers, and `EXTRA`
---- blank cells at the left of the new side's rail.
+--- Cells of the gutter, blank cells in the middle of the new side's rail,
+--- between the old side's numbers and the new side's.
 M.COLS = 5
-M.EXTRA = M.COLS - 1
 
--- Thickness of a thin line, as a share of a row.
-local LINE = 1 / 18
+-- Thickness of the rule between two files, as a share of a row.
+local RULE = 1 / 18
+
+-- Thickness of the thin line under an origin row and of a band's thin end,
+-- as a share of a row, about as thick as a terminal's underline.
+local THIN_LINE = 1 / 14
 
 -- Curve control points, as shares of the gutter's width.
 local CONTROL_1, CONTROL_2 = 0.3, 0.7
@@ -24,82 +28,9 @@ local CONTROL_1, CONTROL_2 = 0.3, 0.7
 -- Samples per pixel column, for smooth edges.
 local SAMPLES = 4
 
----@class IterRibbonChunk
----@field first integer first line
----@field last integer last line
----@field old_first? integer first line with old text
----@field old_last? integer
----@field new_first? integer first line with new text
----@field new_last? integer
-
----@param rows IterDocRow[]
----@param old_rows IterDocRow[]
----@param lnum integer
----@return boolean
-local function changed(rows, old_rows, lnum)
-    return rows[lnum].kind == 'add' or old_rows[lnum].kind == 'del'
-end
-
---- The chunks of a split document, in line order.
----@param doc IterDocument
----@return IterRibbonChunk[]
-function M.chunks(doc)
-    local chunks = {}
-    local rows, old_rows = doc.rows, doc.old_rows or {}
-    local current
-
-    for lnum = 1, #rows do
-        if changed(rows, old_rows, lnum) then
-            if current == nil then
-                current = { first = lnum, last = lnum }
-                table.insert(chunks, current)
-            end
-
-            current.last = lnum
-
-            if old_rows[lnum].kind == 'del' then
-                current.old_first = current.old_first or lnum
-                current.old_last = lnum
-            end
-
-            if rows[lnum].kind == 'add' then
-                current.new_first = current.new_first or lnum
-                current.new_last = lnum
-            end
-        else
-            current = nil
-        end
-    end
-
-    return chunks
-end
-
---- The chunk with `lnum`, nil on a line outside them.
----@param chunks IterRibbonChunk[]
----@param lnum integer
----@return IterRibbonChunk?
-function M.chunk_at(chunks, lnum)
-    local low, high = 1, #chunks
-
-    while low <= high do
-        local middle = math.floor((low + high) / 2)
-        local chunk = chunks[middle]
-
-        if lnum < chunk.first then
-            high = middle - 1
-        elseif lnum > chunk.last then
-            low = middle + 1
-        else
-            return chunk
-        end
-    end
-
-    return nil
-end
-
 ---@class IterRibbonShape
 ---@field kind 'add'|'del'|'change'
----@field active boolean the chunk under the cursor
+---@field active boolean the change under the cursor
 ---@field lt number top on the left, in screen rows
 ---@field lb number bottom on the left
 ---@field rt number top on the right
@@ -107,33 +38,39 @@ end
 ---@field left_empty boolean
 ---@field right_empty boolean
 
---- The shapes of `chunks` that show in `rows` screen rows.
----@param chunks IterRibbonChunk[]
+--- The shapes of `changes` that show in `rows` screen rows.
+---@param changes IterDocChange[]
 ---@param rows integer
 ---@param top_of fun(lnum: integer): number screen row of a line, also off screen
 ---@param first integer first line in view
 ---@param last integer last line in view
----@param active? IterRibbonChunk
+---@param active? IterDocChange
 ---@return IterRibbonShape[]
-function M.shapes(chunks, rows, top_of, first, last, active)
+function M.shapes(changes, rows, top_of, first, last, active)
     local shapes = {}
 
-    for _, chunk in ipairs(chunks) do
-        if chunk.last >= first - 1 and chunk.first <= last + 1 then
-            -- The side without text is a point at the bottom of the line
+    for _, change in ipairs(changes) do
+        -- A packed side's origin can lie far from the other side's lines.
+        local top = math.min(change.first, change.old_origin, change.new_origin)
+        local bottom =
+            math.max(change.last, change.old_origin, change.new_origin)
+
+        if bottom >= first - 1 and top <= last + 1 then
+            local has_old = change.old_first ~= nil
+            local has_new = change.new_first ~= nil
+            -- The side without text is a point at the bottom of its line
             -- above, past any annotation there.
-            local origin = top_of(chunk.first - 1) + 1
-            local has_old = chunk.old_first ~= nil
-            local has_new = chunk.new_first ~= nil
+            local old_origin = top_of(change.old_origin) + 1
+            local new_origin = top_of(change.new_origin) + 1
             local shape = {
                 kind = not has_old and 'add'
                     or not has_new and 'del'
                     or 'change',
-                active = chunk == active,
-                lt = has_old and top_of(chunk.old_first) or origin,
-                lb = has_old and top_of(chunk.old_last) + 1 or origin,
-                rt = has_new and top_of(chunk.new_first) or origin,
-                rb = has_new and top_of(chunk.new_last) + 1 or origin,
+                active = change == active,
+                lt = has_old and top_of(change.old_first) or old_origin,
+                lb = has_old and top_of(change.old_last) + 1 or old_origin,
+                rt = has_new and top_of(change.new_first) or new_origin,
+                rb = has_new and top_of(change.new_last) + 1 or new_origin,
                 left_empty = not has_old,
                 right_empty = not has_new,
             }
@@ -190,8 +127,10 @@ local curves = {}
 ---@class IterRibbonPalette
 ---@field add integer[] band of added lines
 ---@field del integer[] band of deleted lines
----@field add_active integer[] band of added lines in the chunk under the cursor
----@field del_active integer[] band of deleted lines in the chunk under the cursor
+---@field add_active integer[] band of added lines in the change under the cursor
+---@field del_active integer[] band of deleted lines in the change under the cursor
+---@field add_line? integer[] thin line where added lines start, the band's colour without
+---@field del_line? integer[] thin line where deleted lines start, the band's colour without
 
 ---@param a integer[]
 ---@param b integer[]
@@ -211,27 +150,36 @@ end
 ---@param palette IterRibbonPalette
 ---@param progress number[]
 ---@param row integer pixels per row
-local function fill(surface, shape, palette, progress, row)
+---@param thickness integer pixels of the thin line
+local function fill(surface, shape, palette, progress, row, thickness)
     local width = surface.width
-    local thickness = math.max(1, LINE * row)
     local add = shape.active and palette.add_active or palette.add
     local del = shape.active and palette.del_active or palette.del
 
+    -- An empty side ends in the thin line along its origin row's bottom
+    -- edge.
     ---@param top number
     ---@param bottom number
     ---@param empty boolean
     ---@return number, number
     local function extent(top, bottom, empty)
-        return top * row, empty and top * row + thickness or bottom * row
+        if empty then
+            return top * row - thickness, top * row
+        end
+
+        return top * row, bottom * row
     end
 
     local lt, lb = extent(shape.lt, shape.lb, shape.left_empty)
     local rt, rb = extent(shape.rt, shape.rb, shape.right_empty)
 
     for x = 0, width - 1 do
-        local color = shape.kind == 'add' and add
-            or shape.kind == 'del' and del
-            or mix(del, add, (x + 0.5) / width)
+        local share = (x + 0.5) / width
+        -- From the thin line's colour at the empty side into the band's.
+        local color = shape.kind == 'add'
+                and mix(palette.add_line or add, add, share)
+            or shape.kind == 'del' and mix(del, palette.del_line or del, share)
+            or mix(del, add, share)
         local spans = {}
 
         for k = 0, SAMPLES - 1 do
@@ -248,8 +196,10 @@ end
 ---@field y integer screen row
 ---@field color integer[] fills the row
 ---@field rule? boolean a thin line through the row's middle instead
+---@field line? boolean a thin line along the row's bottom edge instead, where a band's thin end runs
 
---- Draw the rows that run through the gutter, then `shapes`.
+--- Draw the rows that run through the gutter, then `shapes`. The thin
+--- lines sit on a row's bottom edge, whole pixels inside the row.
 ---@param surface IterSurface
 ---@param shapes IterRibbonShape[]
 ---@param bands IterRibbonBand[]
@@ -257,6 +207,7 @@ end
 ---@param row integer pixels per row
 function M.paint(surface, shapes, bands, palette, row)
     local width = surface.width
+    local thin = math.max(1, math.floor(THIN_LINE * row + 0.5))
 
     curves[width] = curves[width] or curve(width)
 
@@ -264,7 +215,7 @@ function M.paint(surface, shapes, bands, palette, row)
 
     for _, band in ipairs(bands) do
         if band.rule then
-            local thickness = math.max(1, math.floor(LINE * row))
+            local thickness = math.max(1, math.floor(RULE * row))
 
             surface:rect(
                 0,
@@ -273,13 +224,17 @@ function M.paint(surface, shapes, bands, palette, row)
                 thickness,
                 band.color
             )
+        elseif band.line then
+            local bottom = (band.y + 1) * row
+
+            surface:rect(0, bottom - thin, width, thin, band.color)
         else
             surface:rect(0, band.y * row, width, row, band.color)
         end
     end
 
     for _, shape in ipairs(shapes) do
-        fill(surface, shape, palette, progress, row)
+        fill(surface, shape, palette, progress, row, thin)
     end
 end
 

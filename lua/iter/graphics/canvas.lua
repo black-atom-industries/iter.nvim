@@ -61,12 +61,14 @@ end
 ---@field win? integer the float
 ---@field buf? integer
 ---@field rows integer rows the float and its placeholders have
+---@field placed_col? integer column the float was placed at
 ---@field on_anchor_closed integer
 ---@field closed? true its id is free
+---@field background? fun(): integer? background behind transparent pixels, `Normal`'s in the anchor by default
 local Canvas = {}
 Canvas.__index = Canvas
 
----@param opts { anchor: integer, col: integer, cols: integer }
+---@param opts { anchor: integer, col: integer, cols: integer, background?: fun(): integer? }
 ---@return IterCanvas
 function Canvas.new(opts)
     vim.validate('opts.anchor', opts.anchor, 'number')
@@ -82,6 +84,7 @@ function Canvas.new(opts)
         cols = opts.cols,
         group = 'IterCanvas' .. id,
         rows = 0,
+        background = opts.background,
     }, Canvas)
 
     -- A window closed from outside takes its float along.
@@ -97,9 +100,14 @@ function Canvas.new(opts)
 end
 
 --- The placeholder cells' colours: the foreground names the image, and
---- transparent pixels show the background.
+--- transparent pixels show the background. Once the current window has
+--- been drawn, `nvim_get_hl` reads a group through that window's
+--- 'winhighlight', so `Normal` is read inside the anchor.
 function Canvas:apply_highlight()
-    local bg = vim.api.nvim_get_hl(0, { name = 'Normal', link = false }).bg
+    local bg = self.background ~= nil and self.background()
+        or vim.api.nvim_win_call(self.anchor, function()
+            return vim.api.nvim_get_hl(0, { name = 'Normal', link = false }).bg
+        end)
     local current = vim.api.nvim_get_hl(0, { name = self.group })
 
     if current.fg ~= self.id or current.bg ~= bg then
@@ -107,13 +115,14 @@ function Canvas:apply_highlight()
     end
 end
 
---- Open the float if it isn't, and give it the anchor's height.
+--- Open the float if it isn't, and give it the anchor's height and `col`.
 ---@return integer rows
 function Canvas:place()
     self:apply_highlight()
 
+    -- Text rows: a winbar takes one of the window's.
     local rows =
-        math.min(vim.api.nvim_win_get_height(self.anchor), protocol.MAX_CELLS)
+        math.min(vim.fn.getwininfo(self.anchor)[1].height, protocol.MAX_CELLS)
 
     if self.buf == nil or not vim.api.nvim_buf_is_valid(self.buf) then
         self.buf = vim.api.nvim_create_buf(false, true)
@@ -143,7 +152,7 @@ function Canvas:place()
     }
 
     if util.is_valid_win(self.win) then
-        if rows ~= self.rows then
+        if rows ~= self.rows or self.col ~= self.placed_col then
             vim.api.nvim_win_set_config(self.win, config)
         end
     else
@@ -180,6 +189,7 @@ function Canvas:place()
     end
 
     self.rows = rows
+    self.placed_col = self.col
 
     return rows
 end

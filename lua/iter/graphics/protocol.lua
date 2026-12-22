@@ -393,15 +393,22 @@ end
 ---@field data string RGBA bytes
 ---@field compressed? boolean `data` is zlib data
 
+--- The id of the virtual placement `transmit` makes. Placeholder cells name
+--- no placement, since Neovim sends an underline colour only with an
+--- underline, and the terminal takes the image's virtual placement for them.
+M.PLACEMENT = 1
+
 --- Send an image and make it the virtual placement its placeholders show.
---- It replaces the image of that id. The terminal answers only with an error.
+--- It replaces the image of that id, and the placements relative to it go
+--- with the old one. The terminal answers only with an error.
 ---@param image IterGraphicsImage
 ---@return string
 function M.transmit(image)
     local head = string.format(
-        'a=T,U=1,f=32,%si=%d,s=%d,v=%d,c=%d,r=%d,q=1',
+        'a=T,U=1,f=32,%si=%d,p=%d,s=%d,v=%d,c=%d,r=%d,q=1',
         image.compressed and 'o=z,' or '',
         image.id,
+        M.PLACEMENT,
         image.width,
         image.height,
         image.cols,
@@ -409,6 +416,45 @@ function M.transmit(image)
     )
 
     return chunked(head, image.data)
+end
+
+--- Send an image without showing it. It replaces the image of that id and
+--- its placements. The terminal answers nothing.
+---@param image { id: integer, width: integer, height: integer, data: string }
+---@return string
+function M.store(image)
+    return chunked(
+        string.format(
+            'a=t,f=32,i=%d,s=%d,v=%d,q=2',
+            image.id,
+            image.width,
+            image.height
+        ),
+        image.data
+    )
+end
+
+--- Show an image `cols` cells wide and one row high, `x` cells right of and
+--- `y` rows below the top-left placeholder cell of the image `parent` on
+--- screen, above the cells' background and below their text. It moves with
+--- those cells and goes with the parent's image. The terminal answers
+--- nothing.
+---@param placement { id: integer, placement: integer, parent: integer, x: integer, y: integer, cols: integer }
+---@return string
+function M.place_relative(placement)
+    return command(
+        string.format(
+            'a=p,i=%d,p=%d,P=%d,Q=%d,H=%d,V=%d,c=%d,r=1,z=-1,q=2',
+            placement.id,
+            placement.placement,
+            placement.parent,
+            M.PLACEMENT,
+            placement.x,
+            placement.y,
+            placement.cols
+        ),
+        ''
+    )
 end
 
 ---@class IterGraphicsPng
@@ -458,6 +504,20 @@ end
 ---@return string
 function M.query(id)
     return command(string.format('i=%d,s=1,v=1,a=q,t=d,f=24', id), 'AAAA')
+end
+
+--- Ask whether the terminal places an image relative to another: a
+--- transparent pixel put relative to `parent`, which doesn't exist, and
+--- such a terminal refuses with ENOPARENT. Any other shows it at the cursor,
+--- which stays, until it is deleted right after. kitty checks a parent only
+--- on a put, not on a transmit that displays.
+---@param id integer
+---@param parent integer
+---@return string
+function M.query_relative(id, parent)
+    return M.store({ id = id, width = 1, height = 1, data = '\0\0\0\0' })
+        .. command(string.format('a=p,i=%d,P=%d,Q=1,C=1', id, parent), '')
+        .. M.delete(id)
 end
 
 --- Delete an image and free its data.

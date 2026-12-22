@@ -428,6 +428,467 @@ T['rows_in()']['takes the rows of each line in the unified layout'] = function()
     eq(document.rows_in(doc, 4, 4), {})
 end
 
+--- A file diff stub from a row spec after its header: `h` a hunk row, `c`
+--- context, `d` deleted and `a` added rows of the hunk above, `r` revealed
+--- context, which belongs to no hunk.
+---@param spec string
+---@param path? string
+---@return IterFileDiff
+local function spec_file(spec, path)
+    local rows = { { kind = 'header', text = path or 'f' } }
+    local old, new, hunk = 0, 0, 0
+
+    for char in spec:gmatch('.') do
+        if char == 'h' then
+            hunk = hunk + 1
+            table.insert(rows, { kind = 'hunk', text = '@@', hunk = hunk })
+        else
+            local row = {
+                kind = ({ c = 'context', r = 'context', d = 'del', a = 'add' })[char],
+                text = char .. (#rows + 1),
+                hunk = char ~= 'r' and hunk or nil,
+            }
+
+            if char ~= 'a' then
+                old = old + 1
+                row.old = old
+            end
+
+            if char ~= 'd' then
+                new = new + 1
+                row.new = new
+            end
+
+            table.insert(rows, row)
+        end
+    end
+
+    return {
+        path = path or 'f',
+        side = 'unstaged',
+        code = 'M',
+        raw = {},
+        hunks = {},
+        rows = rows,
+        binary = false,
+        stat = { add = 0, del = 0 },
+    }
+end
+
+--- An image file stub with `old` and `new` cell rows.
+---@param old integer
+---@param new integer
+---@return IterFileDiff
+local function image_file(old, new)
+    local diff = spec_file('', 'a.png')
+
+    diff.rows = image_rows(old, new)
+    diff.binary = true
+
+    return diff
+end
+
+T['split_lines() packed'] = new_set()
+
+T['split_lines() packed']['moves each side of a hunk up, fillers at its end'] = function()
+    local diff = spec_file('hcdaac')
+
+    eq(document.split_lines(diff.rows, true), {
+        { old = 1, new = 1 },
+        { old = 2, new = 2 },
+        { old = 3, new = 3 },
+        { old = 4, new = 5 },
+        { old = 7, new = 6 },
+        { new = 7 },
+    })
+end
+
+T['split_lines() packed']['keeps revealed context and the next hunk level'] = function()
+    local diff = spec_file('hcacrrhcdc')
+
+    eq(document.split_lines(diff.rows, true), {
+        { old = 1, new = 1 },
+        { old = 2, new = 2 },
+        { old = 3, new = 3 },
+        { old = 5, new = 4 },
+        { new = 5 },
+        { old = 6, new = 6 },
+        { old = 7, new = 7 },
+        { old = 8, new = 8 },
+        { old = 9, new = 9 },
+        { old = 10, new = 11 },
+        { old = 11 },
+    })
+end
+
+T['split_lines() packed']['an added file faces fillers as unpacked'] = function()
+    local diff = spec_file('haa')
+
+    eq(document.split_lines(diff.rows, true), document.split_lines(diff.rows))
+    eq(document.split_lines(diff.rows, true)[3], { new = 3 })
+end
+
+T['split_lines() packed']['an image file pairs as unpacked'] = function()
+    eq(
+        document.split_lines(image_rows(2, 3), true),
+        document.split_lines(image_rows(2, 3))
+    )
+end
+
+T['build() packed'] = new_set()
+
+T['build() packed']['packs the split layout only when asked'] = function()
+    local entries = { { file = spec_file('hcdaac') } }
+    local packed = document.build(entries, 'split', true)
+
+    eq(packed.packed, true)
+    eq(document.build(entries, 'split').packed, false)
+    eq(document.build(entries, 'unified', true).packed, false)
+    eq(sides(packed), {
+        'f | f',
+        '@@ | @@',
+        'c3 | c3',
+        'd4 | a5',
+        'c7 | a6',
+        '~ | c7',
+    })
+end
+
+T['build() packed']['a collapsed file keeps its header alone'] = function()
+    local doc = document.build({
+        { file = spec_file('hcdaac'), collapsed = true },
+        { file = spec_file('hcac', 'g') },
+    }, 'split', true)
+
+    eq(sides(doc), {
+        'f | f',
+        ' | ',
+        'g | g',
+        '@@ | @@',
+        'c3 | c3',
+        'c5 | a4',
+        '~ | c5',
+    })
+end
+
+T['line_of() per side'] = new_set()
+
+T['line_of() per side']['finds a context row on each side of a packed hunk'] = function()
+    local doc =
+        document.build({ { file = spec_file('hcdaac') } }, 'split', true)
+
+    eq(document.line_of(doc, 1, 7, 'old'), 5)
+    eq(document.line_of(doc, 1, 7, 'new'), 6)
+    eq(document.line_of(doc, 1, 7), 6)
+    eq(document.line_of(doc, 1, 4, 'old'), 4)
+    eq(document.line_of(doc, 1, 4), 4)
+    eq(document.line_of(doc, 1, 6, 'new'), 5)
+end
+
+T['line_of() per side']['a row has no line on a side that lacks it'] = function()
+    local packed =
+        document.build({ { file = spec_file('hcdaac') } }, 'split', true)
+    local split = document.build({ { file = spec_file('hcdaac') } }, 'split')
+    local unified = document.build({ { file = spec_file('hcdaac') } })
+
+    for _, doc in ipairs({ packed, split }) do
+        eq(document.line_of(doc, 1, 4, 'new'), nil)
+        eq(document.line_of(doc, 1, 5, 'old'), nil)
+        eq(document.line_of(doc, 1, 6, 'old'), nil)
+        eq(document.line_of(doc, 1, 4), document.line_of(doc, 1, 4, 'old'))
+    end
+
+    eq(document.line_of(unified, 1, 4, 'new'), 4)
+    eq(document.line_of(unified, 1, 5, 'old'), 5)
+end
+
+T['line_of() per side']['is the inverse of at() on each side'] = function()
+    local doc = document.build({
+        { file = spec_file('hcdaachdcrr') },
+        { file = spec_file('haa', 'g') },
+    }, 'split', true)
+
+    for lnum, line in ipairs(doc.lines) do
+        for _, side in ipairs({ 'old', 'new' }) do
+            if line[side] ~= nil then
+                eq(document.line_of(doc, line.section, line[side], side), lnum)
+            end
+        end
+    end
+end
+
+T['line_of() per side']['gives the same line on both sides unpacked'] = function()
+    local doc = document.build({ { file = spec_file('hcdaac') } }, 'split')
+
+    for _, row in ipairs({ 1, 2, 3, 7 }) do
+        eq(
+            document.line_of(doc, 1, row, 'old'),
+            document.line_of(doc, 1, row, 'new')
+        )
+    end
+end
+
+T['side_at()'] = new_set()
+
+T['side_at()']['names the side of the row at() gives'] = function()
+    local entries = {
+        { file = spec_file('hcdaac') },
+        { file = spec_file('hcac', 'g') },
+    }
+    local packed = document.build(entries, 'split', true)
+
+    eq(packed.old_rows[6].kind, 'filler')
+    eq(document.side_at(packed, 6, 'old'), 'new')
+    eq(select(2, document.at(packed, 6, 'old')), packed.lines[6].new)
+    eq(document.side_at(packed, 6, 'new'), 'new')
+    eq(document.side_at(packed, 5, 'old'), 'old')
+    eq(document.side_at(packed, 4, 'new'), 'new')
+    eq(document.side_at(packed, 6), nil)
+
+    -- The blank line between the files has no row on either side.
+    eq(packed.lines[7].row, nil)
+    eq(document.side_at(packed, 7, 'old'), 'old')
+
+    eq(document.side_at(document.build(entries), 4, 'old'), 'old')
+end
+
+--- The runs of changed lines, read from the rows themselves: a line with an
+--- added row, or a deleted one on either side.
+---@param doc IterDocument
+---@return integer[][]
+local function line_runs(doc)
+    local runs, current = {}, nil
+
+    for lnum, row in ipairs(doc.rows) do
+        local old = doc.old_rows and doc.old_rows[lnum]
+
+        if
+            row.kind == 'add'
+            or row.kind == 'del'
+            or (old ~= nil and old.kind == 'del')
+        then
+            if current == nil then
+                current = { lnum, lnum }
+                table.insert(runs, current)
+            end
+
+            current[2] = lnum
+        else
+            current = nil
+        end
+    end
+
+    return runs
+end
+
+--- Entries with every kind of row: changes in two hunks, revealed context,
+--- an image, a collapsed file and an added one.
+---@return IterDocEntry[]
+local function mixed()
+    return {
+        { file = spec_file('hcdaachdcrrhcac', 'a') },
+        { file = image_file(2, 3) },
+        { file = spec_file('hcdc', 'b'), collapsed = true },
+        { file = spec_file('haaa', 'c') },
+        { file = changed({ 'x = 1', 'y = 1' }, { 'x = 2', 'z', 'y = 2' }) },
+    }
+end
+
+T['changes'] = new_set()
+
+T['changes']['span the runs of changed lines in both layouts'] = function()
+    for _, layout in ipairs({ 'unified', 'split' }) do
+        local doc = document.build(mixed(), layout)
+
+        eq(
+            vim.tbl_map(function(change)
+                return { change.first, change.last }
+            end, doc.changes),
+            line_runs(doc)
+        )
+    end
+end
+
+T['changes']['know their section and the lines of each side'] = function()
+    local doc = document.build({
+        { file = spec_file('hcdaac') },
+        { file = spec_file('hcdc', 'g') },
+    }, 'split')
+
+    -- The del pairs with the second add, so the first add faces a filler.
+    eq(doc.changes, {
+        {
+            section = 1,
+            nth = 1,
+            first = 4,
+            last = 5,
+            old_first = 5,
+            old_last = 5,
+            new_first = 4,
+            new_last = 5,
+            old_origin = 3,
+            new_origin = 3,
+        },
+        {
+            section = 2,
+            nth = 1,
+            first = 11,
+            last = 11,
+            old_first = 11,
+            old_last = 11,
+            old_origin = 10,
+            new_origin = 10,
+        },
+    })
+end
+
+T['changes']['take each side from its own lines in the unified layout'] = function()
+    local doc = document.build({ { file = spec_file('hcdaac') } })
+
+    eq(doc.changes, {
+        {
+            section = 1,
+            nth = 1,
+            first = 4,
+            last = 6,
+            old_first = 4,
+            old_last = 4,
+            new_first = 5,
+            new_last = 6,
+            old_origin = 3,
+            new_origin = 3,
+        },
+    })
+end
+
+T['changes']['in a packed hunk, each side takes its own lines'] = function()
+    local doc =
+        document.build({ { file = spec_file('hcacdac') } }, 'split', true)
+
+    eq(sides(doc), {
+        'f | f',
+        '@@ | @@',
+        'c3 | c3',
+        'c5 | a4',
+        'd6 | c5',
+        'c8 | a7',
+        '~ | c8',
+    })
+    eq(doc.changes, {
+        {
+            section = 1,
+            nth = 1,
+            first = 4,
+            last = 4,
+            new_first = 4,
+            new_last = 4,
+            old_origin = 3,
+            new_origin = 3,
+        },
+        {
+            section = 1,
+            nth = 2,
+            first = 5,
+            last = 6,
+            old_first = 5,
+            old_last = 5,
+            new_first = 6,
+            new_last = 6,
+            old_origin = 4,
+            new_origin = 5,
+        },
+    })
+end
+
+T['changes']['an added run has no old lines, context separates runs'] = function()
+    local added = document.build({ { file = spec_file('hcaaac') } }, 'split')
+    local two = document.build({ { file = spec_file('hcdcac') } }, 'split')
+
+    eq(#added.changes, 1)
+    eq({ added.changes[1].first, added.changes[1].last }, { 4, 6 })
+    eq(added.changes[1].old_first, nil)
+    eq({ added.changes[1].new_first, added.changes[1].new_last }, { 4, 6 })
+    eq(#two.changes, 2)
+    eq(two.changes[1].new_first, nil)
+    eq(two.changes[2].old_first, nil)
+end
+
+T['changes']['a document without changes has none'] = function()
+    eq(three().changes, {})
+    eq(document.build({ { file = image_file(2, 3) } }, 'split').changes, {})
+end
+
+T['changes']['are counted per file, a collapsed file has none'] = function()
+    for _, layout in ipairs({ 'unified', 'split' }) do
+        for _, pack in ipairs({ false, true }) do
+            local doc = document.build({
+                { file = spec_file('hcdcachdc', 'a') },
+                { file = spec_file('hcdc', 'b'), collapsed = true },
+                { file = image_file(2, 3) },
+                { file = spec_file('haa', 'c') },
+            }, layout, pack)
+
+            eq(
+                vim.tbl_map(function(section)
+                    return section.change_count
+                end, doc.sections),
+                { 3, 0, 0, 1 }
+            )
+            eq(
+                vim.tbl_map(function(change)
+                    return { change.section, change.nth }
+                end, doc.changes),
+                { { 1, 1 }, { 1, 2 }, { 1, 3 }, { 4, 1 } }
+            )
+        end
+    end
+end
+
+T['span()'] = new_set()
+
+T['span()']['spans both sides, unpacked and unified'] = function()
+    local doc = document.build({ { file = spec_file('hcdaac') } }, 'split')
+
+    eq({ document.span(doc, doc.changes[1], 'old') }, { 4, 5 })
+    eq({ document.span(doc, doc.changes[1], 'new') }, { 4, 5 })
+    eq({ document.span(doc, doc.changes[1]) }, { 4, 5 })
+end
+
+T['span()']['packed, takes the side, its origin where it has no lines'] = function()
+    local doc =
+        document.build({ { file = spec_file('hcacdac') } }, 'split', true)
+    local insertion, change = doc.changes[1], doc.changes[2]
+
+    eq({ document.span(doc, insertion, 'old') }, { 3, 3 })
+    eq({ document.span(doc, insertion, 'new') }, { 4, 4 })
+    eq({ document.span(doc, insertion) }, { 4, 4 })
+    eq({ document.span(doc, change, 'old') }, { 5, 5 })
+    eq({ document.span(doc, change, 'new') }, { 6, 6 })
+end
+
+T['change_at()'] = new_set()
+
+T['change_at()']['finds the change of a line, nil outside'] = function()
+    local doc = document.build({ { file = spec_file('hcdcac') } }, 'split')
+
+    eq(document.change_at(doc, 4), doc.changes[1])
+    eq(document.change_at(doc, 6), doc.changes[2])
+    eq(document.change_at(doc, 5), nil)
+    eq(document.change_at(doc, 1), nil)
+end
+
+T['change_at()']['packed, finds a change on the side the line is on'] = function()
+    local doc =
+        document.build({ { file = spec_file('hcacdac') } }, 'split', true)
+
+    eq(document.change_at(doc, 3, 'old'), doc.changes[1])
+    eq(document.change_at(doc, 3, 'new'), nil)
+    eq(document.change_at(doc, 4, 'new'), doc.changes[1])
+    eq(document.change_at(doc, 4, 'old'), nil)
+    eq(document.change_at(doc, 5, 'old'), doc.changes[2])
+    eq(document.change_at(doc, 6, 'new'), doc.changes[2])
+end
+
 T['collapsed'] = new_set()
 
 --- `three()` with `b.txt` collapsed, in `layout`.

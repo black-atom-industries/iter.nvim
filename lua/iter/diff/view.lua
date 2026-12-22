@@ -43,6 +43,8 @@ local words = require('iter.diff.words')
 ---@field marks_width? integer text width the marks were wrapped to
 ---@field autocmds? integer[] autocommands of the old side's pane
 ---@field fixwidth? boolean the view window's 'winfixwidth' before the old side's pane opened
+---@field fillchars? string the window's local 'fillchars' before the ribbons changed it
+---@field merged? { from: string, to: string } the local 'fillchars' `merge_fillchars` last found and the one it wrote
 
 ---@class IterDiffView: IterDiffPane
 ---@field document IterDocument the files shown and the line of each row
@@ -95,10 +97,9 @@ local WORD_PRIORITY = vim.hl.priorities.treesitter + 50
 
 local WORD_HL = { add = 'IterDiffAddText', del = 'IterDiffDeleteText' }
 
-local CHANGE_KINDS = { add = true, del = true }
-
--- The blank cells of the new side's rail that the gutter's canvas covers.
-local GUTTER_CELLS = string.rep(' ', ribbons.EXTRA)
+-- The blank cells in the middle of the new side's rail that the gutter's
+-- canvas covers.
+local GUTTER_CELLS = string.rep(' ', ribbons.COLS)
 
 -- Fill of a filler row, wider than any pane.
 local FILL = string.rep('╱', 300)
@@ -170,6 +171,14 @@ end
 
 local CURSOR_HL = { add = 'IterDiffAddCursor', del = 'IterDiffDeleteCursor' }
 
+--- Redraw now, so a float's position is known, unless Neovim waits for a
+--- key, as at the hit-enter prompt, which a redraw would paint over.
+local function redraw()
+    if not vim.api.nvim_get_mode().blocking then
+        vim.cmd.redraw()
+    end
+end
+
 -- A change row's tint covers 'cursorline', so the row under the cursor draws
 -- a stronger one, in every window at each redraw.
 vim.api.nvim_set_decoration_provider(NS_CURSOR, {
@@ -210,6 +219,65 @@ local function set_winopts(win, values)
             { scope = 'local', win = win }
         )
     end
+end
+
+--- Give the window of `pane` back the local 'fillchars' it had before
+--- `merge_fillchars`, unset when it had none.
+---@param pane IterDiffPane
+local function restore_fillchars(pane)
+    if pane.fillchars == nil then
+        return
+    end
+
+    if util.is_valid_win(pane.win) then
+        vim.api.nvim_set_option_value(
+            'fillchars',
+            pane.fillchars,
+            { scope = 'local', win = pane.win }
+        )
+    end
+
+    pane.fillchars = nil
+end
+
+--- Set `chars`, items of 'fillchars' by name, in the local value of the
+--- window of `pane`, on top of the value it has: its local one, else the
+--- global one, since a local value replaces the whole global one. A window
+--- that shows the view's buffer again gets back the value written last,
+--- which Neovim keeps with the buffer, so that value counts as the one it
+--- replaced.
+---@param pane IterDiffPane
+---@param chars table<string, string>
+local function merge_fillchars(pane, chars)
+    local scope = { scope = 'local', win = pane.win }
+
+    if pane.fillchars == nil then
+        local current = vim.api.nvim_get_option_value('fillchars', scope)
+        local merged = pane.merged
+
+        pane.fillchars = merged ~= nil and current == merged.to and merged.from
+            or current
+    end
+
+    local items = {}
+
+    -- An item's character is any one character, a comma too.
+    for name, char in
+        (pane.fillchars ~= '' and pane.fillchars or vim.go.fillchars):gmatch(
+            '(%a+):([%z\1-\127\194-\244][\128-\191]*)'
+        )
+    do
+        if chars[name] == nil then
+            table.insert(items, name .. ':' .. char)
+        end
+    end
+
+    for name, char in pairs(chars) do
+        table.insert(items, name .. ':' .. char)
+    end
+
+    pane.merged = { from = pane.fillchars, to = table.concat(items, ',') }
+    vim.api.nvim_set_option_value('fillchars', pane.merged.to, scope)
 end
 
 ---@param opts IterDiffViewOptions
@@ -288,6 +356,7 @@ function View.new(opts)
         buffer = self.buf,
         callback = function()
             self:restore_winopts()
+            restore_fillchars(self)
 
             if self.gutter ~= nil then
                 self.gutter:hide()
@@ -327,10 +396,53 @@ function View.new(opts)
     })
     vim.api.nvim_create_autocmd({ 'WinResized', 'VimResized', 'ColorScheme' }, {
         group = self.group,
-        callback = function()
+        callback = function(args)
+            -- A float's position follows its anchor at the next redraw
+            -- only, and the thin lines are cut around floats.
+            if
+                args.event == 'WinResized'
+                and vim.iter(vim.v.event.windows or {}):any(function(win)
+                    return vim.api.nvim_win_is_valid(win)
+                        and vim.api.nvim_win_get_config(win).relative ~= ''
+                end)
+            then
+                redraw()
+            end
+
             self:refit_images()
             self.images:apply_highlights()
             self:draw_gutter()
+        end,
+    })
+    -- A float that opens or closes over the view cuts the thin lines, which
+    -- run under the text, or lets them show again. A float placed relative
+    -- to a window or the cursor has its position after a redraw.
+    vim.api.nvim_create_autocmd({ 'WinNew', 'WinClosed' }, {
+        group = self.group,
+        callback = function()
+            vim.schedule(function()
+                if self.gutter ~= nil and self:is_shown() then
+                    redraw()
+                    self.gutter:draw_lines()
+                end
+            end)
+        end,
+    })
+    -- The canvases take the background of the new side's rail, which
+    -- 'NormalNC' can change with the focus.
+    vim.api.nvim_create_autocmd('WinEnter', {
+        group = self.group,
+        callback = function()
+            if self.gutter ~= nil and util.is_valid_win(self.win) then
+                self.gutter:apply_background()
+            end
+
+            -- A config can switch 'cursorline' with the focus in its own
+            -- `WinEnter`, which may run after this one; that change fires no
+            -- `OptionSet` unless its autocmd is nested.
+            vim.schedule(function()
+                self:follow_cursorline()
+            end)
         end,
     })
     self:watch_cursor(self.buf)
@@ -583,22 +695,36 @@ function View:close_old()
     end
 end
 
---- Close the ribbons.
+--- Close the ribbons, and give both windows back their 'fillchars'.
 function View:close_gutter()
     if self.gutter ~= nil then
         self.gutter:close()
         self.gutter = nil
     end
+
+    restore_fillchars(self)
+
+    if self.old ~= nil then
+        restore_fillchars(self.old)
+    end
 end
 
---- The cells the new side's rail gives the gutter.
+--- The cells the new side's rail has more than the old side's, for line
+--- numbers `digits` wide, the view's by default. With ribbons the old side
+--- has no rail, and the new side's holds both sides' numbers and signs and
+--- the gutter between them.
+---@param digits? integer
 ---@return integer
-function View:gutter_cells()
-    return self.gutter ~= nil and ribbons.EXTRA or 0
+function View:gutter_cells(digits)
+    if self.gutter == nil then
+        return 0
+    end
+
+    return 2 * (digits or self.width) + 5 + ribbons.COLS
 end
 
 --- Bring the ribbons up to date with the view and the terminal. With
---- `cursor_moved` only the chunk under the cursor can have changed.
+--- `cursor_moved` only the change under the cursor can have moved.
 ---@param cursor_moved? boolean
 function View:draw_gutter(cursor_moved)
     local gutter = self.gutter
@@ -611,8 +737,20 @@ function View:draw_gutter(cursor_moved)
         return
     end
 
-    local lnum = vim.api.nvim_win_get_cursor(self:active().win)[1]
-    local changed = gutter:set_cursor(lnum)
+    local active = self:active()
+    local lnum = vim.api.nvim_win_get_cursor(active.win)[1]
+    local changed = gutter:set_cursor(lnum, active.side)
+    local old = self.old
+    -- The old side's cursor line takes the stronger tint with 'cursorline',
+    -- and the cover over the separator with it.
+    local cursor = old ~= nil
+            and util.is_valid_win(old.win)
+            and vim.wo[old.win].cursorline
+            and lnum
+        or nil
+    local moved = cursor ~= gutter.cursor
+
+    gutter.cursor = cursor
 
     if changed then
         self:mark_active()
@@ -620,18 +758,62 @@ function View:draw_gutter(cursor_moved)
 
     if changed or not cursor_moved then
         gutter:draw()
+    elseif moved then
+        gutter:draw_cover()
+    end
+
+    -- The new side's rail draws the old side's half, which follows the
+    -- active change and the old side's cursor line, but only a change in
+    -- its own window redraws it. Setting the option again does.
+    if changed or moved then
+        set_winopts(self.win, { statuscolumn = WINOPTS.statuscolumn })
     end
 end
 
---- Draw the change rows of the chunk under the cursor in the stronger tint,
---- the one the band takes too.
+--- Give the cover and the new side's rail the old side's cursor line again
+--- when its window's 'cursorline' changed. The change under the cursor and
+--- the ribbons stay as they are.
+function View:follow_cursorline()
+    local gutter, old = self.gutter, self.old
+
+    if
+        gutter == nil
+        or old == nil
+        or not self:is_shown()
+        or not util.is_valid_win(self.win)
+        or not util.is_valid_win(old.win)
+    then
+        return
+    end
+
+    local cursor = vim.wo[old.win].cursorline
+            and vim.api.nvim_win_get_cursor(old.win)[1]
+        or nil
+
+    if cursor == gutter.cursor then
+        return
+    end
+
+    gutter.cursor = cursor
+    gutter:draw_cover()
+    set_winopts(self.win, { statuscolumn = WINOPTS.statuscolumn })
+end
+
+--- Draw the change rows of the change under the cursor in the stronger tint,
+--- the one the band takes too, in each pane on that pane's lines.
 function View:mark_active()
-    local chunk = self.gutter.active
+    local change = self.gutter.active
 
     for _, pane in ipairs(self:panes()) do
+        local first, last = 1, 0
+
+        if change ~= nil then
+            first, last = document.span(self.document, change, pane.side)
+        end
+
         vim.api.nvim_buf_clear_namespace(pane.buf, NS_ACTIVE, 0, -1)
 
-        for lnum = chunk and chunk.first or 1, chunk and chunk.last or 0 do
+        for lnum = first, last do
             local group = CURSOR_HL[pane.rows[lnum].kind]
 
             if group ~= nil then
@@ -1390,6 +1572,12 @@ function View:arrange()
         self:open_old()
         self.old.rows = self.document.old_rows
         self.side = 'new'
+
+        -- The cover sits on the old side's separator.
+        if self.gutter ~= nil then
+            self.gutter.old_win = self.old.win
+            merge_fillchars(self.old, { vert = ' ' })
+        end
     else
         self:close_old()
         self.side = nil
@@ -1405,6 +1593,7 @@ function View:render()
     local doc = self.document
     local panes = self:panes()
     local width = 1
+    local before = self.width
 
     for _, pane in ipairs(panes) do
         local lines = {}
@@ -1460,7 +1649,7 @@ function View:render()
     self.images:place(doc, panes)
 
     if self.gutter ~= nil then
-        self.gutter:set_document(doc)
+        self.gutter:set_document(doc, width)
     end
 
     self:update_viewport()
@@ -1469,6 +1658,12 @@ function View:render()
         -- Setting the option again lets the rail shrink to a new width.
         for _, pane in ipairs(panes) do
             set_winopts(pane.win, { statuscolumn = WINOPTS.statuscolumn })
+        end
+
+        -- With ribbons the new side's rail grows with the numbers, the old
+        -- side's not.
+        if self.gutter ~= nil and width ~= before then
+            self:even_widths()
         end
     end
 end
@@ -1489,18 +1684,20 @@ function View:text_width(pane, digits)
 
     local rail = pane.side ~= nil and digits + 3 or 2 * digits + 4
 
-    if pane.side == 'new' then
-        rail = rail + self:gutter_cells()
+    if self.gutter ~= nil and pane.side ~= nil then
+        rail = pane.side == 'old' and 0 or self:gutter_cells(digits)
     end
 
     return math.max(1, vim.api.nvim_win_get_width(pane.win) - rail)
 end
 
 --- Place the annotations on the rows of every section, by buffer line; in
---- a collapsed section hidden, on its header row.
+--- a collapsed section hidden, on its header row. The marks go in line
+--- order: in a packed document a later row can sit on an earlier line.
 function View:place_marks()
     local doc = self.document
     local lines_of = self.root and list.reader(self.root)
+    local order = {}
 
     self.marks = {}
     self.marks_drawn = {}
@@ -1521,14 +1718,24 @@ function View:place_marks()
                 )
             )
         do
-            local lnum = document.line_of(doc, index, mark.lnum)
+            local side = mark.annotation.anchor.side == 'old' and 'old' or 'new'
+            local lnum = document.line_of(doc, index, mark.lnum, side)
 
             mark.lnum = lnum or section.first
             mark.hidden = lnum == nil or section.collapsed or nil
             mark.section = index
             table.insert(self.marks, mark)
+            order[mark] = #self.marks
         end
     end
+
+    table.sort(self.marks, function(a, b)
+        if a.lnum ~= b.lnum then
+            return a.lnum < b.lnum
+        end
+
+        return order[a] < order[b]
+    end)
 end
 
 --- Draw the annotations below lines `first` to `last` not drawn yet,
@@ -1660,8 +1867,12 @@ function View:highlight_text(mark, line_rows)
             return row and rows[row].text
         end))
     do
-        local lnum =
-            document.line_of(self.document, mark.section, lnums[range.line])
+        local lnum = document.line_of(
+            self.document,
+            mark.section,
+            lnums[range.line],
+            span.field
+        )
 
         if lnum ~= nil then
             marks.set_text(pane.buf, NS_ANNOTATION_TEXT, lnum - 1, range)
@@ -1819,16 +2030,18 @@ local function nearest_row(rows, row, lnum)
 end
 
 --- The line of `doc` that shows what row `row` of section `before` of an
---- earlier document showed: the same file near that row. With several
---- files, a file gone from its side falls back to the same path on the
---- other side, then to the header of the file at the same position.
+--- earlier document showed: the same file near that row, on `side` where
+--- that side shows it. With several files, a file gone from its side falls
+--- back to the same path on the other side, then to the header of the file
+--- at the same position.
 ---@param doc IterDocument
 ---@param before IterDocSection
 ---@param row integer
 ---@param model_row IterDiffRow the row itself, as it was before a fit of the images
 ---@param position integer index of `before` in its document
+---@param side? 'old'|'new'
 ---@return integer?
-local function restored_line(doc, before, row, model_row, position)
+local function restored_line(doc, before, row, model_row, position, side)
     local index = document.find(doc, before.key)
     local several = #doc.sections > 1
 
@@ -1852,12 +2065,11 @@ local function restored_line(doc, before, row, model_row, position)
     end
 
     local section = doc.sections[index]
+    local nearest = nearest_row(section.file.rows, model_row, row)
 
-    return document.line_of(
-        doc,
-        index,
-        nearest_row(section.file.rows, model_row, row)
-    ) or section.first
+    return document.line_of(doc, index, nearest, side)
+        or document.line_of(doc, index, nearest)
+        or section.first
 end
 
 --- The cells of the images of the document's binary files, by file, for the
@@ -1926,18 +2138,33 @@ function View:refit_images()
     end
 end
 
---- Show `doc` in the borrowed window, built again in the view's layout
---- when it has another; the split layout opens the old side left of it.
+--- Whether the view's documents pack their sides: in the split layout where
+--- the terminal shows ribbons.
+---@return boolean
+function View:packs()
+    return self.layout == 'split' and graphics.on()
+end
+
+--- The document of `entries` in the view's layout, packed when the view
+--- packs.
+---@param entries IterDocEntry[]
+---@return IterDocument
+function View:build(entries)
+    return document.build(entries, self.layout, self:packs())
+end
+
+--- Show `doc` in the borrowed window, built again when the view's layout
+--- or its packing differs; the split layout opens the old side left of it.
 --- The window's own options are saved the first time and come back as soon
 --- as the view leaves it. The file under the cursor stays under it near its
 --- row when `doc` shows it again, and so does the row at the top of the
 --- window while it belongs to that file; else the cursor starts at the top.
 ---@param doc IterDocument
 function View:show_document(doc)
-    local cursor, view, before, row, position, top_row
+    local cursor, view, before, row, position, top_row, side, top_side
 
-    if doc.layout ~= self.layout then
-        doc = document.build(doc.sections, self.layout)
+    if doc.layout ~= self.layout or doc.packed ~= self:packs() then
+        doc = self:build(doc.sections)
     end
 
     if self:is_shown() then
@@ -1947,6 +2174,7 @@ function View:show_document(doc)
         view = vim.api.nvim_win_call(active.win, vim.fn.winsaveview)
         before, row, position =
             document.at(self.document, cursor[1], active.side)
+        side = document.side_at(self.document, cursor[1], active.side)
 
         if before ~= nil and row == nil then
             row = #before.file.rows
@@ -1955,6 +2183,7 @@ function View:show_document(doc)
         local top_section
         top_section, top_row =
             document.at(self.document, view.topline, active.side)
+        top_side = document.side_at(self.document, view.topline, active.side)
 
         if top_section ~= before then
             top_row = nil
@@ -1974,7 +2203,7 @@ function View:show_document(doc)
 
     -- The image cells need the pane widths, which exist only after `arrange`.
     if self:fit_images() then
-        doc = document.build(doc.sections, self.layout)
+        doc = self:build(doc.sections)
         self.document = doc
         self.rows = doc.rows
         self:arrange()
@@ -2004,8 +2233,16 @@ function View:show_document(doc)
         set_winopts(pane.win, self.old and SPLIT_WINOPTS or WINOPTS)
     end
 
+    -- The new side's rail would show the end of the buffer between the two
+    -- numbers. Merged only now: a window keeps its local options per buffer,
+    -- and before `nvim_win_set_buf` the window shows the user's.
+    if self.gutter ~= nil then
+        merge_fillchars(self, { eob = ' ' })
+    end
+
     self:apply_wrap()
 
+    local active = self:active()
     local lnum = before ~= nil
         and row ~= nil
         and model_row ~= nil
@@ -2014,9 +2251,9 @@ function View:show_document(doc)
             before,
             row,
             model_row,
-            position --[[@as integer]]
+            position --[[@as integer]],
+            side
         )
-    local active = self:active()
 
     if lnum and cursor ~= nil and view ~= nil then
         local top = top_row
@@ -2027,7 +2264,8 @@ function View:show_document(doc)
                 before,
                 top_row,
                 top_model_row,
-                position --[[@as integer]]
+                position --[[@as integer]],
+                top_side
             )
         local topline = top and top <= lnum and top
             or math.max(1, view.topline + lnum - cursor[1])
@@ -2050,13 +2288,13 @@ end
 --- Show `file` alone in the borrowed window, see `show_document`.
 ---@param file IterFileDiff
 function View:show(file)
-    self:show_document(document.build({ { file = file } }, self.layout))
+    self:show_document(self:build({ { file = file } }))
 end
 
 --- Show the files of `entries` one below the other, see `show_document`.
 ---@param entries IterDocEntry[]
 function View:show_all(entries)
-    self:show_document(document.build(entries, self.layout))
+    self:show_document(self:build(entries))
 end
 
 function View:restore_winopts()
@@ -2193,7 +2431,7 @@ function View:expand(lnum)
         return
     end
 
-    local doc = document.build(self.document.sections, self.layout)
+    local doc = self:build(self.document.sections)
 
     self.document = doc
     self.rows = doc.rows
@@ -2221,40 +2459,32 @@ function View:expand_path(path)
     end
 
     if found then
-        self:show_document(document.build(self.document.sections, self.layout))
+        self:show_document(self:build(self.document.sections))
     end
 end
 
---- Move the cursor to the start of the next (`dir` 1) or previous (-1) run
---- of changed lines. At the last or first run the cursor stays.
+--- Move the cursor to the stop of the next (`dir` 1) or previous (-1)
+--- change, as `document.span` sees it from the active side. At the last or
+--- first change the cursor stays.
 ---@param dir 1|-1
 function View:jump_change(dir)
     if not self:is_shown() then
         return
     end
 
-    local function changed(lnum)
-        local row = self.rows[lnum]
+    local lnum = self:cursor_line() --[[@as integer]]
+    local side = self:active_side()
+    local changes = self.document.changes
+    local first = dir == 1 and 1 or #changes
+    local last = dir == 1 and #changes or 1
 
-        if row ~= nil and row.kind == 'filler' then
-            -- Fillers also face image rows, which are no change.
-            local old = self.document.old_rows and self.document.old_rows[lnum]
+    for i = first, last, dir do
+        local stop = document.span(self.document, changes[i], side)
 
-            return old ~= nil and old.kind == 'del'
-        end
-
-        return row ~= nil and CHANGE_KINDS[row.kind]
-    end
-
-    local lnum = self:cursor_line() + dir
-
-    while lnum >= 1 and lnum <= #self.rows do
-        if changed(lnum) and not changed(lnum - 1) then
-            self:reveal(lnum)
+        if (stop - lnum) * dir > 0 then
+            self:reveal(stop)
             return
         end
-
-        lnum = lnum + dir
     end
 end
 
@@ -2322,15 +2552,48 @@ local rail_formats = {}
 
 --- The rail formats of a pane on `side` (nil in the unified layout) for
 --- line numbers `width` digits wide: old and new numbers and the sign, or
---- in the split layout the number of the pane's side and the sign.
+--- in the split layout the number of the pane's side and the sign. Beside
+--- the ribbons a side's half of the new side's rail: `number ␣ sign` on the
+--- old side, `sign ␣ number ␣` on the new side.
 ---@param width integer
 ---@param side? 'old'|'new'
+---@param beside? boolean beside the ribbons
 ---@return IterDiffRailFormats
-local function formats_for(width, side)
-    local id = (side or 'unified') .. width
+local function formats_for(width, side, beside)
+    local id = (side or 'unified') .. width .. (beside and 'r' or '')
     local formats = rail_formats[id]
 
-    if formats == nil then
+    if formats == nil and beside then
+        local number = '%' .. width .. 'd'
+        local old = side == 'old'
+        local cells = old and width + 2 or width + 3
+        local blank = string.rep(' ', cells)
+
+        ---@param group string
+        ---@param sign string
+        ---@return string
+        local function half(group, sign)
+            return '%%#'
+                .. group
+                .. '#'
+                .. (
+                    old and number .. ' ' .. sign
+                    or sign .. ' ' .. number .. ' '
+                )
+        end
+
+        formats = {
+            blank = blank,
+            header = '%#IterDiffHeader#' .. blank,
+            rule = '%#IterDiffHeaderRule#' .. RULE:sub(1, 3 * cells),
+            context = half('IterDiffNr', ' '),
+            del = half('IterDiffDeleteNr', '-'),
+            add = half('IterDiffAddNr', '+'),
+            del_cursor = half('IterDiffDeleteCursor', '-'),
+            add_cursor = half('IterDiffAddCursor', '+'),
+        }
+        rail_formats[id] = formats
+    elseif formats == nil then
         local number = '%' .. width .. 'd'
         local none = string.rep(' ', width)
         local cells = side == nil and 2 * width + 4 or width + 3
@@ -2377,12 +2640,15 @@ local function formats_for(width, side)
     return formats
 end
 
---- The rail of the line being drawn in `pane`.
+--- The rail of the line being drawn in `pane`, or with `gutter` the pane's
+--- half of the new side's rail. `win` is the window whose 'cursorline'
+--- marks the number of the cursor line.
 ---@param pane IterDiffPane
+---@param win integer
 ---@param gutter? IterDiffGutter
 ---@return string
-local function rail(pane, gutter)
-    local formats = formats_for(pane.width, pane.side)
+local function rail(pane, win, gutter)
+    local formats = formats_for(pane.width, pane.side, gutter ~= nil)
     local row = pane.rows[vim.v.lnum]
 
     if row == nil or vim.v.virtnum ~= 0 then
@@ -2409,8 +2675,11 @@ local function rail(pane, gutter)
     end
 
     local cursor = (
-        vim.v.relnum == 0 and vim.wo[vim.g.statusline_winid].cursorline
-    ) or (gutter ~= nil and gutter:is_active(vim.v.lnum))
+        vim.v.relnum == 0
+        and util.is_valid_win(win)
+        and vim.wo[win].cursorline
+    )
+        or (gutter ~= nil and gutter:is_active(vim.v.lnum, pane.side))
 
     if kind == 'del' then
         return string.format(
@@ -2430,21 +2699,37 @@ end
 --- 'statuscolumn' of a diff view: old and new line numbers and the change
 --- sign, in the split layout the number of the pane's side, the header
 --- band on a file header, the rule above it, blank on virtual and wrapped
---- lines. With ribbons the new side's starts with the cells under the gutter's
---- canvas, in every case, since the column's width comes from one line's.
+--- lines. With ribbons the old side has none, and the new side's holds the
+--- old side's half, the cells under the gutter's canvas and its own half,
+--- in every case, since the column's width comes from one line's. Both
+--- panes have the same lines, so the old side's half reads its rows by the
+--- new side's line.
 ---@return string
 function View.statuscolumn()
-    local buf = vim.api.nvim_win_get_buf(vim.g.statusline_winid)
+    local win = vim.g.statusline_winid
+    local buf = vim.api.nvim_win_get_buf(win)
     local pane = pane_of(buf)
 
     if pane == nil then
         return ''
     end
 
-    local gutter = views[buf].gutter
-    local text = rail(pane, gutter)
+    local view = views[buf]
+    local gutter = view.gutter
 
-    return gutter ~= nil and pane.side == 'new' and GUTTER_CELLS .. text or text
+    local old = view.old
+
+    -- `arrange` makes the gutter before it opens the old side's pane.
+    if gutter == nil or old == nil then
+        return rail(pane, win)
+    elseif pane.side == 'old' then
+        return ''
+    end
+
+    return rail(old, old.win, gutter)
+        .. '%*'
+        .. GUTTER_CELLS
+        .. rail(pane, win, gutter)
 end
 
 -- The answer about images can come after a split or a binary file showed,

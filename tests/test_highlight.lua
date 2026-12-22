@@ -289,6 +289,27 @@ T['apply()']['the header fade steps from its text colour to its band'] = functio
     eq(hl('IterDiffHeaderFade1').bold, true)
 end
 
+T['apply()']['the thin lines take the word tint'] = function()
+    vim.api.nvim_set_hl(0, 'Normal', { bg = 0x000000 })
+    vim.api.nvim_set_hl(0, 'IterDiffDeleteText', { bg = 0x440000 })
+    highlight.apply()
+
+    local add = hl('IterDiffAddText').bg
+
+    -- Stronger than the row tint, which is softened towards Normal.
+    neq(add, hl('IterDiffAdd').bg)
+
+    ---@param name string
+    local function attrs(name)
+        local group = hl(name)
+
+        return { group.fg, group.bg, group.underline, group.sp }
+    end
+
+    eq(attrs('IterDiffAddLine'), { nil, nil, nil, add })
+    eq(attrs('IterDiffDeleteLine'), { nil, nil, nil, 0x440000 })
+end
+
 T['setup()'] = new_set()
 
 T['setup()']['a colorscheme with an invisible diff background still shows rows'] = function()
@@ -332,6 +353,29 @@ T['setup()']['colorscheme without hi clear keeps its groups and re-derives the r
 
     eq(hl('IterDiffAdd').bg, 0x123456)
     neq(hl('IterDiffDelete').bg, derived_delete)
+end
+
+T['setup()']['a colorscheme gives the line its own colour'] = function()
+    highlight.setup()
+    vim.cmd('highlight clear')
+    vim.api.nvim_set_hl(0, 'IterDiffAddText', { bg = 0x123456 })
+    vim.api.nvim_set_hl(0, 'IterDiffAddLine', { sp = 0xabcdef })
+    colorscheme_event()
+
+    eq(hl('IterDiffAddLine').sp, 0xabcdef)
+end
+
+T['setup()']['the thin lines follow the word and row groups of a new colorscheme'] = function()
+    highlight.setup()
+    vim.cmd('highlight clear')
+    vim.api.nvim_set_hl(0, 'IterDiffAddText', { bg = 0x123456 })
+    -- Without a word background, the row's.
+    vim.api.nvim_set_hl(0, 'IterDiffDeleteText', { fg = 0xffffff })
+    vim.api.nvim_set_hl(0, 'IterDiffDelete', { bg = 0x654321 })
+    colorscheme_event()
+
+    eq(hl('IterDiffAddLine').sp, 0x123456)
+    eq(hl('IterDiffDeleteLine').sp, 0x654321)
 end
 
 T['setup()']['a group dropped by the colorscheme derives again'] = function()

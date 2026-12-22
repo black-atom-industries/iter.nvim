@@ -18,30 +18,47 @@ in a Ghostty-based and a Kitty-based terminal.
 
 ## Rows
 
-- Rows, `scrollbind`, staging and annotations match the split without ribbons.
+- Inside a hunk each side keeps its own height, and the shorter side catches up with
+  blank rows at the hunk's end
+  ([ADR 15](../docs/adr/0015-with-ribbons-each-side-keeps-its-own-height.md)). Hunk
+  rows, gap rows, revealed context and file headers stay level on both sides.
+- `scrollbind` and `cursorbind` work as in the split without ribbons. Staging and
+  annotations take the side of the pane they start in, as ADR 15 describes.
 - Filler rows are blank, also in their rail.
 - Both sides show the same width of text; an odd cell goes to the new side.
 
 ## Gutter
 
-- It is 5 cells wide: the separator and 4 rail cells of the new side.
-- The float never scrolls. Scrolling changes the image only.
+- It is 5 cells wide, in the middle of the new side's rail.
+- Both sides' line numbers and signs sit beside it: `288 -` on its left for the old side,
+  `+ 289` on its right for the new side. The old pane's text starts at its left edge.
+- The rail grows with the digits of the line numbers, and the gutter moves with it.
+- The separator between the panes is blank. A cover one cell wide paints each row there
+  in the old side's row colour, so a row's tint runs unbroken from the old text through
+  its number into the ribbon. The old side's cursor line takes `CursorLine` there too.
+- The new pane shows no `~` past the end of the buffer.
+- The number of the cursor line stands out on both sides.
+- The floats never scroll. Scrolling changes the images only.
 - Every float of iter or the user covers it, and the cells show again when that float
   closes.
 - It follows height changes of its window, and shows nothing outside it.
 - Header rows, hunk rows and gap rows with a background carry it through the gutter. The
   rule between two files runs through it too.
+- The gutter and the cover show the background of the new side's rail, `LineNr`'s, else
+  `Normal` or, while another window has the focus, `NormalNC`. They show no darker
+  stripe in the review tab, the status sidebar or the drawer, focused or not, and after
+  a `ColorScheme`.
 
 ## Bands
 
-- A chunk is a run of lines with a change on either side. It has one band.
-- Each side of a band spans from that side's first changed line to its last. A filler
-  between two changed lines on one side lies inside the band.
+- A change is a run of deleted and added lines. It has one band.
+- Each side of a band spans from that side's first changed line to its last.
 - Same-size changes are straight, and fade from `IterDiffDelete` to `IterDiffAdd`.
-- Sizes that differ fan out across the blank filler rows.
-- Added lines are a solid `IterDiffAdd` band, narrowing to a thin point on the old side,
-  at the bottom of the line above. Deleted lines are the same in `IterDiffDelete`,
-  narrowing on the new side.
+- Sizes that differ slope across the difference in height between the two sides.
+- Added lines are a solid `IterDiffAdd` band, narrowing to a thin point on the old side
+  that ends in the thin line under the line above. Deleted lines are the same in
+  `IterDiffDelete`, narrowing on the new side. The thin point starts in the thin line's
+  colour and turns into the band's across the gutter.
 - A band's colour looks the same as its row's tint, in Ghostty on macOS too, whose images
   are Display P3.
 - Rows with annotations count: bands follow the screen rows, not the line numbers, and
@@ -51,10 +68,35 @@ in a Ghostty-based and a Kitty-based terminal.
 
 - Its rows, their rail and its band take the tint of `IterDiffAddCursor` and
   `IterDiffDeleteCursor`, and its blank filler rows stay blank.
-- On a line outside a chunk nothing changes.
+- It follows the side of the cursor: from the pane that lacks a change's lines, the row
+  above the spot counts as on the change.
+- On a line outside a change nothing changes.
 - Every edge between rows, rail and band sits on a cell's edge, so they meet in any font.
-  iter draws no terminal underlines here, since each font places them differently.
 - The row under the cursor stands out through its line number and the cursor.
+
+## The thin line
+
+Where a change has lines on one side only, the other side marks the spot
+([ADR 16](../docs/adr/0016-a-thin-line-drawn-in-pixels-marks-where-one-side-has-no-lines.md)).
+
+- The row above the spot on that side, its origin row, carries a line along its bottom
+  edge across the pane, through its line number and the separator, into the band's thin
+  point.
+- It is drawn in pixels, under the text and over the row's colour, in `IterDiffAddLine`
+  or `IterDiffDeleteLine`, the colour of changed words' tint. The cover draws it through
+  the separator. The terminal draws no underline there.
+- It keeps its colour while its change is under the cursor.
+- The line, the cover's line and the band's thin point are one straight line on the same
+  pixel rows, at any font, font size and cell height, in Rex, Ghostty and kitty.
+- It is a fourteenth of a row thick, at least one pixel.
+- Descenders on the origin row draw over it.
+- Every float above the view hides the line where it covers it, and the line shows again
+  when that float closes. A float over the top of the gutter moves no line.
+- It scrolls with its row, and an origin row out of view shows none.
+- A terminal that can't place one image relative to another shows the band's thin point
+  alone.
+- It stands out from the background as plainly as diffbandit's line does.
+- The split without ribbons and the unified layout show no line.
 
 ## Images
 
