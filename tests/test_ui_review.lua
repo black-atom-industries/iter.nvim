@@ -412,7 +412,7 @@ T['tree']['rows are directories first, then files, with staging icons'] = functi
 
     eq(tree_rows(), {
         '   ▾ A d/',
-        '     ○ ? x.txt',
+        '       ○ ? x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
         '   ○ ? c.txt',
@@ -472,7 +472,7 @@ T['tree']['h and l close and open a directory, <CR> toggles it'] = function()
     child.type_keys('<CR>')
     eq(tree_rows()[1], '   ▸ A d/')
     child.type_keys('<CR>')
-    eq(tree_rows()[2], '     ○ ? x.txt')
+    eq(tree_rows()[2], '       ○ ? x.txt')
 
     -- A closed directory stays closed across a refresh.
     child.type_keys('h')
@@ -1963,7 +1963,7 @@ T['reviewed']['rows start unreviewed, the header counts files and shows progress
 
     eq(tree_rows(), {
         '   ▾ A d/',
-        '     ○ ? x.txt',
+        '       ○ ? x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
         '   ○ ? c.txt',
@@ -2118,7 +2118,7 @@ T['reviewed']['panel.padding_left and padding_right move the rows and the header
     eq(lines[7]:sub(1, 2), '  ')
     eq(vim.fn.strdisplaywidth(vim.trim(lines[7])) + 2, width - 3)
     eq(lines[9], '    ▾ A d/')
-    eq(lines[10], '      ○ ? x.txt')
+    eq(lines[10], '        ○ ? x.txt')
     eq(lines[11], '    ○ M a.txt')
     eq(lines[#lines - 4], '  <Space> stage  r reviewed')
     eq(lines[#lines - 1], '  H  Copy approval')
@@ -2713,7 +2713,7 @@ T['reviewed']['a deleted folder keeps its letter when reviewed and collapsed'] =
     helpers.write_file(vim.fs.joinpath(repo, 'src', 'new'), { 'new' })
     H.open(child)
 
-    eq(tree_rows()[3], '   ▾   src/')
+    eq(tree_rows()[3], '   ▾ src/')
     eq(row_of('src/old/'), '▾ D old/')
     child.lua(R .. [[:select_path('src/old/')]])
     child.type_keys('r')
@@ -3896,9 +3896,9 @@ end
 T['tree width'] = new_set()
 
 local LONG_NAME = 'black-atom-terra-fall-light.toml'
--- 3 cells of gutter and indent, the mark, the icon, the letter, the name
+-- 5 cells of gutter and indent, the mark, the icon, the letter, the name
 -- and the right padding.
-local LONG_WIDTH = 3 + 2 + 2 + 2 + #LONG_NAME + 2
+local LONG_WIDTH = 5 + 2 + 2 + 2 + #LONG_NAME + 2
 
 local function add_long_file()
     helpers.write_file(vim.fs.joinpath(repo, 'themes', LONG_NAME), { 'colors' })

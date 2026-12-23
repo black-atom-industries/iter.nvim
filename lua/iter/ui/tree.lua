@@ -26,7 +26,7 @@ local render = require('iter.ui.render')
 ---@class IterTreeDecor
 ---@field mark? [string, string] glyph and group before the icon
 ---@field icon? [string, string] glyph and group before the letter
----@field code? string directory status after the chevron, a space to align names
+---@field code? string directory status after the chevron
 ---@field right? [string, string][] chunks at the right edge, `padding.right` cells in
 
 local M = {}
@@ -39,6 +39,8 @@ local STAGE_ICONS = {
 }
 
 local INDENT = '  '
+-- With a mark column, whose glyph would sit under the parent's chevron.
+local MARK_INDENT = '    '
 local ARROW = ' ← '
 
 local FADE_GROUPS =
@@ -341,10 +343,13 @@ end
 
 --- The cells before a row's first glyph: the padding, then the indent.
 ---@param row IterTreeRow
+---@param decor IterTreeDecor
 ---@param padding IterPanelPadding
 ---@return string
-local function lead_of(row, padding)
-    return string.rep(' ', padding.left) .. INDENT:rep(row.depth)
+local function lead_of(row, decor, padding)
+    local indent = decor.mark and MARK_INDENT or INDENT
+
+    return string.rep(' ', padding.left) .. indent:rep(row.depth)
 end
 
 ---@param row IterTreeRow
@@ -366,7 +371,7 @@ local function dir_line(row, width, collapsed, decor, padding)
 
     local right = decor.right or {}
     local right_width = chunks_width(right)
-    local full_lead = vim.fn.strdisplaywidth(lead_of(row, padding))
+    local full_lead = vim.fn.strdisplaywidth(lead_of(row, decor, padding))
     local lead_width = full_lead
     local room = width
         - full_lead
@@ -391,9 +396,7 @@ local function dir_line(row, width, collapsed, decor, padding)
     else
         table.insert(chunks, { glyph, 'IterDrawerHint' })
 
-        if decor.code == ' ' then
-            table.insert(chunks, { '  ' })
-        elseif decor.code then
+        if decor.code then
             table.insert(
                 chunks,
                 { decor.code, highlight.code_group(decor.code) }
@@ -447,7 +450,7 @@ local function file_line(row, width, decor, padding)
 
     local right = decor.right or {}
     local right_width = chunks_width(right)
-    local full_lead = vim.fn.strdisplaywidth(lead_of(row, padding))
+    local full_lead = vim.fn.strdisplaywidth(lead_of(row, decor, padding))
     local lead_width = full_lead
     local room = width
         - full_lead
@@ -550,7 +553,7 @@ function M.width(root, decorate, padding)
         local node = row.node
         local decor = decorate(node, node.kind == 'dir' or nil)
         local right = chunks_width(decor.right or {})
-        local used = vim.fn.strdisplaywidth(lead_of(row, padding))
+        local used = vim.fn.strdisplaywidth(lead_of(row, decor, padding))
             + (decor.mark and chunks_width({ decor.mark }) + 1 or 0)
             + vim.fn.strdisplaywidth(node.name)
             + (right > 0 and right + 1 or 0)
@@ -573,7 +576,7 @@ function M.width(root, decorate, padding)
 end
 
 --- The render lines of `rows`, each ending `padding.right` cells before
---- `width`: `padding.left` cells, 2 cells per depth, then a directory as
+--- `width`: `padding.left` cells, 2 cells per depth (4 with a mark), then a directory as
 --- `[mark ]▾ [letter ]name` (`▸` when collapsed) or a file as
 --- `[mark ][icon ]letter name`. A rename adds `← orig_path`, dropped before
 --- the name stops short; the decor's right chunks end at the right padding.

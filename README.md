@@ -417,10 +417,10 @@ below `drawer.breakpoint` columns.
  reviewed ▰▰▱▱▱▱▱▱▱▱▱▱ 2 of 6 · ↻ 1
 
   ▾ lua/iter/
-    ▾ ui/
-      ◐ M drawer.lua           ✎1
-      ○ A tree.lua
-    ◐ M git.lua                ✎2 ✓
+      ▾ ui/
+          ◐ M drawer.lua       ✎1
+          ○ A tree.lua
+      ◐ M git.lua              ✎2 ✓
   ○ M README.md                ✎1 ↻
 
  <Space> stage  r reviewed

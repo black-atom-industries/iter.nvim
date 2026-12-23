@@ -529,7 +529,7 @@ T['lines']['draws a directory mark before the chevron and right chunks on the ed
     eq(texts(lines), {
         ' ✓ ▸ docs/         +12',
         '   ▾ src/',
-        '     ○ M b.lua',
+        '       ○ M b.lua',
         '   ○ M README.md',
     })
     eq(lines[1].highlights[1].group, 'IterReviewed')
@@ -595,15 +595,29 @@ T['lines']['fits a directory letter between the chevron and the faded name'] = f
     eq(tree.width(root, decorate), 1 + 2 + 2 + 2 + #'long_folder_name/' + 2)
 end
 
-T['lines']['the empty directory status slot has no highlight'] = function()
-    local root = tree.build({ change('src/x') })
-    local closed = { ['src/'] = true }
-    local lines = tree.lines(tree.rows(root, closed), 20, closed, function()
-        return { code = ' ' }
-    end)
+T['lines']['starts marked children under the name of their directory'] = function()
+    local root = tree.build({
+        change('src/new/x', 'staged', { code = 'A' }),
+        change('src/b.lua', 'staged'),
+    })
+    local closed = { ['src/new/'] = true }
+    local function decorate(node)
+        if node.path == 'src/new/' then
+            return { mark = { '✓', 'IterReviewed' }, code = 'A' }
+        end
 
-    eq(texts(lines), { ' ▸   src/' })
-    eq(#lines[1].highlights, 2)
+        return {
+            mark = { ' ' },
+            icon = node.kind == 'file' and { '●', 'IterStage' } or nil,
+        }
+    end
+
+    eq(texts(tree.lines(tree.rows(root, closed), 30, closed, decorate)), {
+        '   ▾ src/',
+        '     ✓ ▸ A new/',
+        '       ● M b.lua',
+    })
+    eq(tree.width(root, decorate), 1 + 4 + 2 + 2 + 2 + #'b.lua' + 2)
 end
 
 T['width']['counts a directory mark and collapsed right chunks'] = function()

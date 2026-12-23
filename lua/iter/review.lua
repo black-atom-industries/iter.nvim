@@ -732,8 +732,7 @@ function Review:decorator()
             return {
                 mark = dir_reviewed(self, node) and REVIEWED_MARKS.reviewed
                     or { ' ' },
-                code = self.dir_status[node.path]
-                    or (next(self.dir_status) and ' '),
+                code = self.dir_status[node.path],
                 right = collapsed and dir_right(self, node, counts) or {},
             }
         end

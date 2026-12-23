@@ -213,7 +213,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
 
     eq(tree_rows(), {
         '   ▾ A d/',
-        '     ● A x.txt',
+        '       ● A x.txt',
         '   ○ M a.txt',
         '   ◐ M b.txt',
         '   ● M c.txt',
@@ -224,7 +224,7 @@ T['list']['gs lists only the staged files, gs again lists all of them'] = functi
 
     eq(tree_rows(), {
         '   ▾ A d/',
-        '     ● A x.txt',
+        '       ● A x.txt',
         '   ◐ M b.txt',
         '   ● M c.txt',
     })
@@ -556,7 +556,7 @@ T['actions']['<Space> on a directory with a partly staged file stages the rest']
     open_review()
     toggle(true)
 
-    eq(row_of('x.txt'), '     ◐ A x.txt')
+    eq(row_of('x.txt'), '       ◐ A x.txt')
 
     child.lua(R .. [[:select_path('d/')]])
     child.type_keys('<Space>')
