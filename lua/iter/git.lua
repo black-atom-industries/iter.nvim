@@ -646,6 +646,14 @@ local function is_binary_diff(raw)
     return false
 end
 
+---@param raw string[]
+---@return boolean
+local function has_hunks(raw)
+    return vim.iter(raw):any(function(line)
+        return vim.startswith(line, '@@')
+    end)
+end
+
 --- The diff text of one file, see `git.file_diff`. With `bytes` the lines
 --- keep their carriage returns.
 ---@param root string
@@ -722,6 +730,19 @@ function git.file_diff_bytes(root, change, args)
     return diff_text(root, change, args, true)
 end
 
+--- Whether git counts no lines for `change`, as for a binary file. The diff
+--- text of a rename or mode change without an edit doesn't say it is binary.
+---@param root string
+---@param change IterDiffChange
+---@param args string[] extra flags for `git diff`, the `diff.args` option
+---@return boolean
+local function is_binary_change(root, change, args)
+    local stat =
+        diff_text(root, change, vim.list_extend({ '--numstat' }, args), false)
+
+    return stat ~= nil and vim.startswith(stat[1] or '', '-\t-\t')
+end
+
 --- Diff text and both full versions of one file. Unstaged compares the index
 --- with the worktree, staged compares HEAD with the index, base compares
 --- `change.base` with the worktree, commit compares `change.base` with
@@ -745,7 +766,10 @@ function git.file_diff(root, change, args)
 
     local untracked = change.code == '?'
 
-    if is_binary_diff(raw) then
+    if
+        is_binary_diff(raw)
+        or (not has_hunks(raw) and is_binary_change(root, change, args))
+    then
         return {
             raw = raw,
             binary = true,

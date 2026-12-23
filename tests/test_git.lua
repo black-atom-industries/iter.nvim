@@ -720,6 +720,34 @@ local function hunk_headers(args)
     return headers
 end
 
+T['file_diff()']['a binary file renamed without an edit is binary'] = function()
+    write_bytes('img.bin', V1)
+    helpers.git(repo, { 'add', 'img.bin' })
+    helpers.git(repo, { 'commit', '--quiet', '-m', 'img' })
+    helpers.git(repo, { 'mv', 'img.bin', 'moved.bin' })
+    helpers.git(repo, { 'mv', 'tracked.txt', 'moved.txt' })
+
+    local moved = assert(git.file_diff(repo, {
+        path = 'moved.bin',
+        orig_path = 'img.bin',
+        side = 'staged',
+        code = 'R',
+    }, {}))
+
+    eq(moved.binary, true)
+    eq(moved.read_bytes(), { old = V1, new = V1 })
+
+    local text = assert(git.file_diff(repo, {
+        path = 'moved.txt',
+        orig_path = 'tracked.txt',
+        side = 'staged',
+        code = 'R',
+    }, {}))
+
+    eq(text.binary, false)
+    eq(text.new_lines, { 'one' })
+end
+
 T['file_diff()']['passes args to git diff'] = function()
     local lines = {}
     for i = 1, 30 do

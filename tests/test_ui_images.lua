@@ -295,6 +295,22 @@ T['unified']['a deleted image shows its old side alone'] = function()
     expect_rows(overlays(), sent[1], 3)
 end
 
+T['unified']['an image renamed without an edit shows both sides'] = function()
+    helpers.git(repo, { 'checkout', '--quiet', '--', 'gone.png' })
+    helpers.git(repo, { 'mv', 'gone.png', 'moved.png' })
+    H.open(child)
+    helpers.wait_until(child, V .. ':is_shown()')
+    H.select(child, 'staged', 'moved.png')
+    H.wait_diff(child, 'staged moved.png')
+
+    local text = lines()
+
+    eq(text[2], 'old')
+    eq(text[19], 'new')
+    eq(#text, 1 + 1 + 16 + 1 + 16)
+    eq(#overlays(), 32)
+end
+
 T['unified']['a narrower window shrinks the image, aspect kept'] = function()
     show('gone.png')
     child.lua('vim.api.nvim_win_set_width(' .. R .. '.diff_win, 40)')
