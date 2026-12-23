@@ -793,6 +793,17 @@ T['collapse']['r collapses the file to its header, R on the header expands it'] 
     eq(child.lua_get(R .. ".reviewed['b.txt']"), 'unreviewed')
 end
 
+T['collapse']['r on the header of a reviewed file expands it and stays'] = function()
+    mark_reviewed('b.txt')
+    open_all()
+    cursor_on('b.txt', 'header')
+    child.type_keys('r')
+    helpers.wait_until(child, 'not ' .. collapsed(2))
+
+    eq(cursor_row(), 'header b.txt')
+    eq(child.lua_get(R .. ".reviewed['b.txt']"), 'unreviewed')
+end
+
 T['collapse']['r in the tree collapses the selected file, R expands it'] = function()
     open_all()
     select_item('unstaged', 'c.txt')

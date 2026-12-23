@@ -212,7 +212,9 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   the index's blob id (`git.staged_blobs`, read on every load and never cached with the worktree hashes, `deleted` for a
   staged deletion) in the same bucket, and a record at that id or at the worktree hash reads reviewed. `r` keeps a record
   at the worktree hash. A partly staged file marked in the staged view reads `↻` in the full view; a fully staged file
-  reads `✓` in both. A symlink's hash is the one of its target's path, as git stores it. On a directory row, `r` marks
+  reads `✓` in both. A symlink's hash is the one of its target's path, as git stores it. `r` on a file that
+  reads `✓` clears its mark and keeps the selection; on any other file, `↻` included, it marks and moves on
+  (`Review:toggle_reviewed`). On a directory row, `r` marks
   every file below it that the view lists. If the directory shows `✓`, `r` clears those marks and keeps the cursor
   on the directory. In a visual selection, `r` marks the selected files. Each action takes one store write. When
   marking files, iter names the ones git can't hash, such as a submodule. If the selection extends from a directory

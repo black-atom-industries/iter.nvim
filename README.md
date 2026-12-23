@@ -230,7 +230,7 @@ middle, the annotations on the right.
 | `=`     | Show every file in one scroll                            |
 | `gl`    | Switch between side by side and unified                  |
 | `s` `u` | Stage or unstage the hunk, or the selected lines         |
-| `r`     | Mark the file reviewed and go to the next one            |
+| `r`     | Mark the file reviewed and go to the next, or unmark it  |
 | `R`     | Remove the reviewed mark                                 |
 | `b`     | Pick the base: a branch, a commit or the working changes |
 | `gs`    | List only the staged files, or all of them again         |
@@ -431,8 +431,9 @@ below `drawer.breakpoint` columns.
   `✓` reviewed or `↻` changed since reviewed.
 - A folder shows `A` or `D` after the arrow when the whole folder appears or
   disappears. The reviewed mark stays before the arrow, as in `✓ ▸ D lib/`.
-- Press `r` on a folder to mark every file under it reviewed. On a folder
-  with `✓`, `r` clears those marks and leaves the cursor on the folder.
+- `r` marks a file reviewed and goes to the next one. On a folder it marks
+  every file under it. On a row with `✓`, `r` clears the mark and the cursor
+  stays.
 - The row under `Review` names the base: `since main (a1b2c3d)`,
   `since v1.0 (a1b2c3d)` or `from a1b2c3d`.
 - `b` picks the base, with a preview. It offers the parent branch's merge base,
@@ -548,7 +549,7 @@ The review's file tree (`tree`):
 | `<Space>` | `toggle_stage`  | Stage or unstage the file or directory                      |
 | `d`       | `discard`       | Discard changes in the file                                 |
 | `I`       | `ignore`        | Add the untracked file to .gitignore                        |
-| `r`       | `reviewed`      | Mark a file or selection reviewed, toggle a folder          |
+| `r`       | `reviewed`      | Toggle the reviewed mark, or mark the selection reviewed    |
 | `R`       | `unreviewed`    | Remove the reviewed mark                                    |
 | `b`       | `base`          | Pick what the review compares with                          |
 | `=`       | `mode`          | Toggle one file or all files                                |
@@ -590,7 +591,7 @@ The diff pane (`diff`), in the review tab and beside the status:
 | `<CR>`    | `expand`          | Expand the collapsed file or hidden context                                |
 | `gf`      | `goto_file`       | Go to the line in the file                                                 |
 | `O`       | `open_external`   | Open the file with the system application                                  |
-| `r`       | `reviewed`        | Mark reviewed and go to the next file                                      |
+| `r`       | `reviewed`        | Toggle the reviewed mark                                                   |
 | `R`       | `unreviewed`      | Remove the reviewed mark                                                   |
 | `=`       | `mode`            | Toggle one file or all files                                               |
 | `gl`      | `layout`          | Switch between side by side and unified                                    |

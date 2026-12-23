@@ -402,7 +402,7 @@ T['tree']['j moves and the diff follows; r is the mark'] = function()
     eq(H.selected(child), 'b.txt')
     eq(
         child.lua_get([[vim.fn.maparg('r', 'n', false, true).desc]]),
-        'Mark the file or selection reviewed, toggle a directory'
+        'Toggle the reviewed mark, or mark the selection reviewed'
     )
     eq(child.lua_get([[vim.fn.maparg('q', 'n', false, true).desc]]), 'Close')
 end
@@ -1793,7 +1793,7 @@ T['hunks']['? in the diff pane lists its keys'] = function()
                 ' <CR>     Expand the collapsed file or hidden context',
                 ' gf       Go to the line in the file',
                 ' O        Open the file with the system application',
-                ' r        Mark reviewed and go to the next file',
+                ' r        Toggle the reviewed mark',
                 ' R        Remove the reviewed mark',
                 ' =        Toggle one file or all files',
                 ' gl       Switch between side by side and unified',
@@ -2179,6 +2179,38 @@ T['reviewed']['r in the diff pane marks the shown file, R unmarks it'] = functio
     wait_state('a.txt', 'unreviewed')
     eq(diff_header(), '○ not reviewed  2 · +2 −2 · 0 annotations ')
     eq(H.selected(child), 'a.txt')
+end
+
+T['reviewed']['r on a reviewed file unmarks it and stays, in the tree and the diff'] = function()
+    H.open(child)
+
+    for _, win in ipairs({ '.panel.win', '.diff_win' }) do
+        child.lua(R .. ":mark_reviewed({ 'a.txt' })")
+        H.select(child, 'unstaged', 'a.txt')
+        H.wait_diff(child, 'unstaged a.txt')
+        child.lua('vim.api.nvim_set_current_win(' .. R .. win .. ')')
+
+        child.type_keys('r')
+        wait_state('a.txt', 'unreviewed')
+        eq(H.selected(child), 'a.txt')
+        eq(row_of('a.txt'), 'M a.txt')
+
+        child.type_keys('r')
+        wait_state('a.txt', 'reviewed')
+        eq(H.selected(child), 'b.txt')
+    end
+end
+
+T['reviewed']['r on a selection of reviewed files keeps their marks'] = function()
+    H.open(child)
+    child.lua(R .. ":mark_reviewed({ 'a.txt', 'b.txt' })")
+    H.select(child, 'unstaged', 'a.txt')
+    H.wait_diff(child, 'unstaged a.txt')
+
+    child.type_keys('V', 'j', 'r')
+    H.wait_diff(child, 'unstaged c.txt')
+    eq(row_of('a.txt'), '✓ M a.txt')
+    eq(row_of('b.txt'), '✓ M b.txt')
 end
 
 T['reviewed']['v in the diff pane is visual mode and marks nothing'] = function()
@@ -2606,19 +2638,6 @@ T['reviewed']['r skips files already reviewed'] = function()
 
     eq(H.selected(child), 'c.txt')
     eq(cursor_row(), 'add c')
-end
-
-T['reviewed']['r on a reviewed file keeps the mark and moves on'] = function()
-    H.open(child)
-    H.select(child, 'unstaged', 'a.txt')
-    H.wait_diff(child, 'unstaged a.txt')
-    child.lua(R .. ":mark_reviewed({ 'a.txt' })")
-
-    child.type_keys('r')
-    H.wait_diff(child, 'unstaged b.txt')
-
-    eq(H.selected(child), 'b.txt')
-    eq(row_of('a.txt'), '✓ M a.txt')
 end
 
 T['reviewed']['R on a file without a mark changes nothing'] = function()

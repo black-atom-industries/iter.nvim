@@ -51,7 +51,7 @@ local ACTIONS = {
         { 'ignore', 'Add the untracked file to .gitignore' },
         {
             'reviewed',
-            'Mark the file or selection reviewed, toggle a directory',
+            'Toggle the reviewed mark, or mark the selection reviewed',
             { 'n', 'x' },
         },
         { 'unreviewed', 'Remove the reviewed mark' },
@@ -99,7 +99,7 @@ local ACTIONS = {
         { 'expand', 'Expand the collapsed file or hidden context' },
         { 'goto_file', 'Go to the line in the file' },
         { 'open_external', 'Open the file with the system application' },
-        { 'reviewed', 'Mark reviewed and go to the next file' },
+        { 'reviewed', 'Toggle the reviewed mark' },
         { 'unreviewed', 'Remove the reviewed mark' },
         { 'mode', 'Toggle one file or all files' },
         { 'layout', 'Switch between side by side and unified' },

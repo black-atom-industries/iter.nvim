@@ -350,7 +350,7 @@ function Review:view_handlers()
             local file = self:shown_file()
 
             if file ~= nil and not read_only(file) then
-                self:mark_reviewed({ file.path }, true)
+                self:toggle_reviewed(file.path)
             end
         end,
         unreviewed = function()
@@ -392,7 +392,7 @@ function Review:view_handlers()
 end
 
 --- On the header of a collapsed file, show the whole file until the next
---- `=` into all-files mode or `r` marks it reviewed again; elsewhere expand
+--- `=` into all-files mode or a change of its reviewed mark; elsewhere expand
 --- hidden context.
 function Review:expand()
     local view = self.view
@@ -1578,6 +1578,9 @@ function Review:tree_handlers()
                 vim.cmd.normal({ vim.keycode('<Esc>'), bang = true })
             elseif node and node.kind == 'dir' and dir_reviewed(self, node) then
                 self:unmark_reviewed(paths)
+                return
+            elseif node and node.kind == 'file' and #paths > 0 then
+                self:toggle_reviewed(node.path)
                 return
             end
 
@@ -2996,6 +2999,17 @@ function Review:mark_reviewed(paths, advance)
         end
 
         after = after or file.path == last
+    end
+end
+
+--- Remove the reviewed mark of `path`, or mark it and move on when it is not
+--- reviewed or changed since.
+---@param path string
+function Review:toggle_reviewed(path)
+    if self.reviewed[path] == 'reviewed' then
+        self:unmark_reviewed({ path })
+    else
+        self:mark_reviewed({ path }, true)
     end
 end
 

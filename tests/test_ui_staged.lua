@@ -419,7 +419,7 @@ T['reviewed']['r on a directory in the staged view marks the staged versions'] =
     eq(child.lua_get(R .. [[.reviewed['d/x.txt'] ]]), 'changed')
 end
 
-T['reviewed']['a file marked in the full view reads reviewed in the staged view, and r keeps the record'] = function()
+T['reviewed']['a file marked in the full view reads reviewed in the staged view, and r on a selection keeps the record'] = function()
     open_review()
     select('b.txt')
     child.type_keys('r')
@@ -432,7 +432,7 @@ T['reviewed']['a file marked in the full view reads reviewed in the staged view,
     eq(row_of('b.txt'), ' ✓ ◐ M b.txt')
 
     select('b.txt')
-    child.type_keys('r')
+    child.type_keys('V', 'r')
     helpers.wait_until(child, R .. [[.reviewed['b.txt'] == 'reviewed']])
 
     eq(records()['b.txt'], record)
