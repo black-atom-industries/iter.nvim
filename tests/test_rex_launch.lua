@@ -193,6 +193,17 @@ T['arguments']['a block outside a repository opens nothing'] = function()
     eq(L.api_calls(child), {})
 end
 
+T['arguments']['a path is an absolute folder in a repository'] = function()
+    eq(
+        L.launch(child, L.argv({ '--path', 'src' })).stderr,
+        'iter: --path takes an absolute folder: src\n'
+    )
+    eq(
+        L.launch(child, L.argv({ '--path', repo .. '/nope' })).stderr,
+        'iter: --path takes an absolute folder: ' .. repo .. '/nope\n'
+    )
+end
+
 T['arguments']['a block without a program opens nothing'] = function()
     world.process[L.AGENT] = nil
     install()
@@ -357,6 +368,32 @@ T['reuse']['a Neovim in the repository takes the review and the focus'] = functi
     eq(
         L.calls(child, 'rex')[#L.calls(child, 'rex')],
         'focus ' .. L.NVIM_WEB .. ' -s ' .. L.SESSION
+    )
+end
+
+T['reuse']['takes the repository of the path, aimed at the agent'] = function()
+    eq(L.launch(child, L.argv({ '--path', elsewhere })), OK)
+
+    eq(opened_in(), { SOCKET_API })
+    eq(child.lua_get('_G.rex_opens[1].fields'), {
+        block = L.AGENT,
+        pid = L.AGENT_PID,
+        module = L.MODULE,
+    })
+end
+
+T['reuse']['a new popup opens in the path under its label, aimed at the agent'] = function()
+    local argv = { '--placement', 'popup', '--label', 'iter · web' }
+
+    vim.list_extend(argv, { '--path', elsewhere })
+    eq(L.launch(child, L.argv(argv)), OK)
+
+    local block = L.api_calls(child)[2].args.layout.block
+
+    eq(block.label, 'iter · web')
+    eq(
+        block.options,
+        { command = pane_command('iter://review'), cwd = elsewhere }
     )
 end
 

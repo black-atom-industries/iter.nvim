@@ -24,6 +24,8 @@
 -- For each key or `rex do` call only:
 --   base = 'main'      what the review compares with
 --   staged = true      only the staged changes; not together with base
+--   path = '/a/repo'   the folder to review in place of the pane's; the hand
+--                      back still goes to the pane
 --
 --   rex.bind('cmd+shift+r', 'iter_review', { placement = 'split', reuse = false })
 --
@@ -76,7 +78,7 @@ local function launch(ctx, options)
         M.user,
     }
 
-    for _, name in ipairs({ 'width', 'height', 'base', 'label' }) do
+    for _, name in ipairs({ 'width', 'height', 'base', 'path', 'label' }) do
         if options[name] ~= nil then
             argv[#argv + 1] = '--' .. name
             argv[#argv + 1] = tostring(options[name])
@@ -104,6 +106,23 @@ local function launch(ctx, options)
 
         error(message, 0)
     end
+end
+
+-- The label of a review's pane, by which toggle finds the popup again: one
+-- for each folder a call names and for its staged changes.
+local function label(options)
+    local parts = { 'iter' }
+
+    if options.path ~= nil then
+        local path = options.path:gsub('/+$', '')
+        parts[#parts + 1] = path:match('[^/]+/[^/]+$') or path
+    end
+
+    if options.staged then
+        parts[#parts + 1] = 'staged'
+    end
+
+    return table.concat(parts, ' · ')
 end
 
 -- The review popup `block` runs in, else the one labelled `name` in its tab:
@@ -204,9 +223,9 @@ function M.run(opts, ctx, args)
         height = option('height'),
         base = args.base,
         staged = args.staged,
+        path = args.path,
     }
-    -- The label by which toggle finds the popup again.
-    local name = options.staged and 'iter · staged' or 'iter'
+    local name = label(options)
 
     if name ~= 'iter' then
         options.label = name
@@ -242,6 +261,7 @@ function M.setup(opts)
             height = 'number?',
             base = 'string?',
             staged = 'boolean?',
+            path = 'string?',
         },
         run = function(ctx, args)
             M.run(opts, ctx, args)

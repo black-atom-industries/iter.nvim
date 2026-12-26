@@ -348,7 +348,8 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - `iter_review` in a tab or a split by default reuses a Neovim open in the agent's Rex session and repository before it
   opens a new one ([ADR 13](adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)). A popup reuses none: with toggle,
   the key finds the `iter` popup of the pane's tab by its label and hides it or brings it back, as any Rex popup toggles.
-  The label names `staged`, so it has a popup of its own.
+  The label names a `path` and `staged`, so each has a popup of its own. `path` changes the folder reviewed, never the
+  pane the hand back goes to.
 - Every outside call of the Rex code goes through `iter.rex.cli`: `rex`, `pgrep`, the lookup of Neovim's sockets and
   `nvim --server`. Nothing else in `lua/iter/rex/` starts a process or globs; git goes through `iter.git`. Tests replace
   that module in the child Neovim, and `tests/minimal_init.lua` hides Rex's pane variables and `REX_CONFIG` and puts the

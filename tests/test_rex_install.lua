@@ -215,6 +215,7 @@ T['the module']['defines iter_review with its arguments and binds no key'] = fun
         height = 'number?',
         base = 'string?',
         staged = 'boolean?',
+        path = 'string?',
     })
     eq(child.lua_get([[_G.rex.bind]]), vim.NIL)
 end
@@ -368,12 +369,18 @@ local function set_popups(labels)
     )
 end
 
-T['the module']['toggle keeps a popup of its own for the staged changes'] = function()
+T['the module']['toggle keeps a popup per folder and for the staged changes'] = function()
     child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
 
+    local folder = '/repos/web.worktrees/fix'
     local calls = {
         { {}, 'iter' },
         { { staged = true }, 'iter · staged' },
+        { { path = folder .. '/' }, 'iter · web.worktrees/fix' },
+        {
+            { path = folder, staged = true },
+            'iter · web.worktrees/fix · staged',
+        },
     }
 
     for i, call in ipairs(calls) do

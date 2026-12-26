@@ -2,12 +2,12 @@
 ---
 ---   nvim --headless --clean -l <iter>/lua/iter/rex/launch.lua --block <id>
 ---     --session <id> [--placement tab|split|popup] [--reuse 0|1] [--base REF]
----     [--staged 0|1] [--label NAME] [--width N] [--height N]
+---     [--staged 0|1] [--path DIR] [--label NAME] [--width N] [--height N]
 ---     [--module-version N] [--tmpdir DIR]
 ---     [--user NAME]
 ---
---- It reviews the repository of the block's foreground program and aims the
---- review at that block when an agent runs there; a shell or an editor gets
+--- It reviews the repository of `--path`, else of the block's foreground
+--- program, and aims the review at that block when an agent runs there; a shell or an editor gets
 --- a review without a target. For a tab or a split, a Neovim already open in
 --- the session and repository takes the review when it answers `ok` (ADR 13);
 --- a popup is a Neovim of its own. Otherwise a new Neovim opens in a tab, a
@@ -30,6 +30,7 @@ local M = {}
 ---@field height number the popup's height as a fraction of the window
 ---@field base? string
 ---@field staged boolean only the staged changes
+---@field path? string the folder to review in place of the block's
 ---@field label string the new pane's label, by which the module finds a popup
 ---@field module? string
 ---@field tmpdir? string
@@ -55,6 +56,7 @@ local FLAGS = {
     ['--height'] = 'height',
     ['--base'] = 'base',
     ['--staged'] = 'staged',
+    ['--path'] = 'path',
     ['--label'] = 'label',
     ['--module-version'] = 'module',
     ['--tmpdir'] = 'tmpdir',
@@ -128,6 +130,15 @@ local function parse(argv)
         return nil, '--staged and --base exclude each other'
     end
 
+    local path = str(values.path) and vim.fs.normalize(values.path) or nil
+
+    if
+        path ~= nil
+        and not (vim.startswith(path, '/') and vim.fn.isdirectory(path) == 1)
+    then
+        return nil, '--path takes an absolute folder: ' .. values.path
+    end
+
     local size = {}
 
     for name, default in pairs(POPUP_SIZE) do
@@ -161,6 +172,7 @@ local function parse(argv)
         height = size.height,
         base = str(values.base),
         staged = values.staged == '1',
+        path = path,
         label = str(values.label) or 'iter',
         module = str(values.module),
         tmpdir = str(values.tmpdir) or str(vim.env.TMPDIR),
@@ -583,7 +595,7 @@ function M.run(argv)
         return fail('no program runs in ' .. short_id(opts.block))
     end
 
-    local cwd = str(fg.cwd)
+    local cwd = opts.path or str(fg.cwd)
 
     if cwd == nil then
         return fail('Rex reports no folder for ' .. short_id(opts.block))

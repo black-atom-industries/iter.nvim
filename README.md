@@ -175,27 +175,29 @@ pane. The key from step 2 runs it, or the agent runs it from its own shell:
 rex do iter_review -b "$REX_BLOCK"
 rex do iter_review -b "$REX_BLOCK" base=main reuse=false
 rex do iter_review -b "$REX_BLOCK" staged=true
+rex do iter_review -b "$REX_BLOCK" path=/Users/me/repos/web.worktrees/fix
 ```
 
 - In a tab or a split, it reuses a Neovim open in the session and repository,
   the one in the pane's tab first ([ADR 13](docs/adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
-- A popup works like any toggled Rex popup, one per tab. The `staged`
-  changes get a popup of their own.
+- A popup works like any toggled Rex popup, one per tab. Another `path` and the
+  `staged` changes each get a popup of their own.
 - Without one, a new Neovim opens, and quits after an approval.
 - A pane without an agent gets a review without a target, and `H` offers the
   picker.
 
 The options, in `setup` and for each key or `rex do` call:
 
-| Option      | Values                        | Default | What it does                                                                         |
-| ----------- | ----------------------------- | ------- | ------------------------------------------------------------------------------------ |
-| `placement` | `'tab'`, `'split'`, `'popup'` | `'tab'` | Where a new Neovim opens: a tab of its own, a split beside the pane, a popup over it |
-| `reuse`     | `true`, `false`               | `true`  | For a tab or a split, review in a Neovim already open in the session and repository  |
-| `toggle`    | `true`, `false`               | `false` | With popups, the key hides the tab's review popup and brings it back                 |
-| `width`     | above `0`, up to `1`          | `0.9`   | The width of a new popup, as a fraction of the window                                |
-| `height`    | above `0`, up to `1`          | `0.85`  | The height of a new popup, as a fraction of the window                               |
-| `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`          |
-| `staged`    | `true`, `false`               | `false` | Lists only the staged changes, per key or call only; not together with `base`        |
+| Option      | Values                        | Default | What it does                                                                              |
+| ----------- | ----------------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `placement` | `'tab'`, `'split'`, `'popup'` | `'tab'` | Where a new Neovim opens: a tab of its own, a split beside the pane, a popup over it      |
+| `reuse`     | `true`, `false`               | `true`  | For a tab or a split, review in a Neovim already open in the session and repository       |
+| `toggle`    | `true`, `false`               | `false` | With popups, the key hides the tab's review popup and brings it back                      |
+| `width`     | above `0`, up to `1`          | `0.9`   | The width of a new popup, as a fraction of the window                                     |
+| `height`    | above `0`, up to `1`          | `0.85`  | The height of a new popup, as a fraction of the window                                    |
+| `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`               |
+| `staged`    | `true`, `false`               | `false` | Lists only the staged changes, per key or call only; not together with `base`             |
+| `path`      | an absolute folder            |         | Reviews that folder, such as a worktree, per key or call only; `H` still goes to the pane |
 
 ```lua
 rex.bind('cmd+shift+r', 'iter_review', { placement = 'split', reuse = false })

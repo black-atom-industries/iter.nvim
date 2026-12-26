@@ -27,7 +27,7 @@ Rex sets `REX_BLOCK` in your pane. Run `rex do iter_review -b "$REX_BLOCK"` from
 
 The action reviews the repository of your pane and aims the review at it. The verdict returns to you as a message in your pane.
 
-Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b "$REX_BLOCK" placement=split`. Omit them unless the user asked for one, or the review needs `staged`.
+Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b "$REX_BLOCK" placement=split`. Omit them unless the user asked for one, or the review needs `staged` or `path`.
 
 - `placement`: `tab`, `split` or `popup`. Where a new review opens.
 - `reuse`: `true` or `false`. `false` opens a new pane, even when a Neovim in this session already has the repository open.
@@ -38,22 +38,13 @@ Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b
 
 ## Another folder in Rex
 
-Open a popup in your session with the folder as its working directory. Name it `review · <folder name>`, and put the folder's absolute path in `cwd`:
+Run the action from [In Rex](#in-rex) with the folder's absolute path:
 
 ```sh
-rex api call -s "$REX_BLOCK" session.new_layer - <<'EOF'
-{"bounds": [0.05, 0.075, 0.9, 0.85], "focus": true,
- "layout": {"block": {"flavor": "com.superlogical.terminal.shell",
-   "label": "review · settings",
-   "options": {"command": ["/usr/bin/env", "ITER_REX_OWNED=1", "nvim", "iter://review"], "cwd": "/Users/me/repos/shop-web.worktrees/settings"}}}}
-EOF
+rex do iter_review -b "$REX_BLOCK" path=/Users/me/repos/shop-web.worktrees/settings
 ```
 
-`ITER_REX_OWNED=1` tells iter that this Neovim exists for the review, so the popup closes after an approval.
-
-For the staged changes, use `iter://review#staged` in place of `iter://review`.
-
-This review has no target, so `H` asks the user which agent gets the verdict, and the user picks your pane.
+The review covers that folder, and the verdict returns to your pane. The other parameters work here too.
 
 ## The verdict
 
