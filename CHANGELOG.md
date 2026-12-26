@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.8.0](https://github.com/black-atom-industries/iter.nvim/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* **diff:** pack split sides and mark one-sided changes with a line ([ac406e3](https://github.com/black-atom-industries/iter.nvim/commit/ac406e31321fbce15238cf5231f89b05f5f84784))
+* **review:** approve and edit the commit message in the review ([b9eb6da](https://github.com/black-atom-industries/iter.nvim/commit/b9eb6da129c1ffa2fbd2531e04ea188160803f2c))
+* **review:** auto-collapse reviewed folders with marks and counts ([f6a612b](https://github.com/black-atom-industries/iter.nvim/commit/f6a612b2cd0db6d0defbdcb40b41de5d9772033b))
+* **review:** count the changes of a file in its header ([88e48f2](https://github.com/black-atom-industries/iter.nvim/commit/88e48f28017b959c9861670b51fab702c0022a95))
+* **review:** mark added and deleted folders in the tree ([509e388](https://github.com/black-atom-industries/iter.nvim/commit/509e388e4a8de81161f12b23559213ab568da7f8))
+* **review:** mark directories and selections reviewed ([9582fcb](https://github.com/black-atom-industries/iter.nvim/commit/9582fcb4fb8eef180cbaa02cccf5a1ceba676f89))
+* **review:** review only the staged changes against a base ([482bb4d](https://github.com/black-atom-industries/iter.nvim/commit/482bb4db210b2638d934ff661229b1d000653758))
+* **review:** show annotation count before line counts ([94b1f35](https://github.com/black-atom-industries/iter.nvim/commit/94b1f35c808487f5083b3a17955abc455f5f4bc8))
+* **rex:** review another folder from an agent's pane ([68e2df5](https://github.com/black-atom-industries/iter.nvim/commit/68e2df5514919becb3942108073f9fe0ef01eafd)), refs [#52](https://github.com/black-atom-industries/iter.nvim/issues/52)
+
+
+### Bug Fixes
+
+* **diff:** show images that were renamed without an edit ([fa3c566](https://github.com/black-atom-industries/iter.nvim/commit/fa3c566582456786bafecd259eab87f59e2d04f9))
+* **review:** hash symlinks by their target path ([300a3cb](https://github.com/black-atom-industries/iter.nvim/commit/300a3cb266d4179d1fd7cf5bd268a7f542beb64c))
+* **review:** indent tree rows under the name of their folder ([d4ee62d](https://github.com/black-atom-industries/iter.nvim/commit/d4ee62d7b834659fb8e64f99f5307a9d506f1ba0))
+* **review:** toggle reviewed marks for a whole folder with r ([cfc8d21](https://github.com/black-atom-industries/iter.nvim/commit/cfc8d210bcc08319c3e70b9b09acd995ea0ace79))
+* **review:** toggle the reviewed mark of a file with r ([33c8ba1](https://github.com/black-atom-industries/iter.nvim/commit/33c8ba14be8c671badd627ab56f14439a17dbdb5))
+* **rex:** quit an owned Neovim after an approval to a picked agent ([e590f8e](https://github.com/black-atom-industries/iter.nvim/commit/e590f8e31e8612e886373ec81d1e16d28c8a926a))
+
+
+### Documentation
+
+* add the image clip to the 0.7.0 notes ([752717a](https://github.com/black-atom-industries/iter.nvim/commit/752717a026097f93c66eafd4aced4d06ef396784))
+* name the terminals that show images in the diff ([393055c](https://github.com/black-atom-industries/iter.nvim/commit/393055ccace6b99a6b2f1191e8833d0b0170b1d5))
+* show the image preview in a clip ([5101ac4](https://github.com/black-atom-industries/iter.nvim/commit/5101ac452d813c380cca3a108ea2677794e69ab5))
+
 ## [0.7.0](https://github.com/black-atom-industries/iter.nvim/compare/v0.6.0...v0.7.0) (2026-12-18)
 
 ### Highlights
