@@ -117,6 +117,8 @@ local T = new_set({
 T['window'] = new_set()
 
 T['window']['shows the message above the diff, the focus in the tree'] = function()
+    -- Neovim's own colours for a commit message differ between versions.
+    child.cmd('syntax off')
     send(MESSAGE .. '\n')
     open_staged()
 
