@@ -175,6 +175,7 @@ pane. The key from step 2 runs it, or the agent runs it from its own shell:
 rex do iter_review -b "$REX_BLOCK"
 rex do iter_review -b "$REX_BLOCK" base=main reuse=false
 rex do iter_review -b "$REX_BLOCK" staged=true
+rex do iter_review -b "$REX_BLOCK" message="$(cat message.txt)"
 rex do iter_review -b "$REX_BLOCK" path=/Users/me/repos/web.worktrees/fix
 ```
 
@@ -197,6 +198,7 @@ The options, in `setup` and for each key or `rex do` call:
 | `height`    | above `0`, up to `1`          | `0.85`  | The height of a new popup, as a fraction of the window                                    |
 | `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`               |
 | `staged`    | `true`, `false`               | `false` | Lists only the staged changes, per key or call only; not together with `base`             |
+| `message`   | a commit message              |         | Shows it above the staged changes, where you can edit it, per call only; implies `staged` |
 | `path`      | an absolute folder            |         | Reviews that folder, such as a worktree, per key or call only; `H` still goes to the pane |
 
 ```lua
@@ -460,6 +462,10 @@ below `drawer.breakpoint` columns.
 - In the staged view `r` marks the staged version: `✓` there, `↻` in the full
   view when the worktree differs. A file reviewed whole reads `✓` in both. The
   feedback and the approval name the staged changes.
+- An agent in Rex can send the commit message along with the staged changes. It
+  shows above the diff of the review for that agent, and you can edit it there. `H` hands an edited message
+  back with the approval or the feedback. The window goes once the commit is
+  made.
 - The annotations window sits right of the diff from
   `annotate.review_breakpoint` tab columns, under the tree below that, and
   works like the [annotation sidebar](#annotation-sidebar).

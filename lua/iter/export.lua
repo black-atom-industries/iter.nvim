@@ -104,12 +104,32 @@ local function count_of(n, word)
     return string.format('%d %s%s', n, word, n == 1 and '' or 's')
 end
 
+--- The part of a hand back that gives the user's own commit message.
+---@param message string
+---@param use string what the agent does with it
+---@return string[]
+local function edited_message(message, use)
+    local lines = vim.split(message, '\n', { plain = true })
+    local fence = fence_for(lines)
+
+    return vim.iter({
+        '',
+        'The user edited the commit message. ' .. use .. ':',
+        '',
+        fence .. 'gitcommit',
+        lines,
+        fence,
+    })
+        :flatten()
+        :totable()
+end
+
 --- The export text, Markdown that says it comes from iter: a heading, a
 --- paragraph naming what was reviewed and how many annotations it holds
 --- followed by `intro`, then one numbered item per annotation. Files follow
 --- `order`, then name, with the review annotations last.
 ---@param annotations IterAnnotation[]
----@param opts { intro: string, order?: string[], lines_of: IterLinesOf, since?: IterChangesBase, only?: 'staged' }
+---@param opts { intro: string, order?: string[], lines_of: IterLinesOf, since?: IterChangesBase, only?: 'staged', message?: string }
 ---@return string
 function M.text(annotations, opts)
     vim.validate('annotations', annotations, 'table')
@@ -158,6 +178,13 @@ function M.text(annotations, opts)
         end
     end
 
+    if opts.message ~= nil then
+        vim.list_extend(
+            out,
+            edited_message(opts.message, 'Start the next one from this')
+        )
+    end
+
     return table.concat(out, '\n')
 end
 
@@ -165,6 +192,7 @@ end
 ---@field approval string the text after the sentence naming what was approved
 ---@field since? IterChangesBase what the review compared with, against a base
 ---@field only? 'staged' the review listed only the staged changes
+---@field message? string the commit message as the user edited it
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 
 --- The approval, Markdown that says it comes from iter: a heading, a
@@ -186,6 +214,14 @@ function M.approval(opts)
             opts.approval
         ),
     }
+
+    if opts.message ~= nil then
+        vim.list_extend(
+            out,
+            edited_message(opts.message, 'Commit with exactly this one')
+        )
+    end
+
     local summary = opts.reviewed
     local left = summary ~= nil and summary.total - summary.reviewed or 0
 
@@ -213,6 +249,7 @@ end
 ---@field lines_of IterLinesOf
 ---@field since? IterChangesBase
 ---@field only? 'staged'
+---@field message? string the commit message as the user edited it
 ---@field reviewed? IterReviewedSummary
 
 ---@alias IterHandBackKind 'feedback'|'approval'|'none'
@@ -263,6 +300,7 @@ function M.hand_back(opts)
                 lines_of = opts.lines_of,
                 since = opts.since,
                 only = opts.only,
+                message = opts.message,
             }),
             count = #opts.annotations,
             annotations = opts.annotations,
@@ -277,6 +315,7 @@ function M.hand_back(opts)
             approval = opts.approval,
             since = opts.since,
             only = opts.only,
+            message = opts.message,
             reviewed = summary,
         }),
         count = summary ~= nil and summary.total - summary.reviewed or 0,
@@ -454,6 +493,7 @@ end
 ---@field order? string[] file paths in tree order
 ---@field since? IterChangesBase what the review compared with, against a base
 ---@field only? 'staged' the review listed only the staged changes
+---@field message? string the commit message as the user edited it
 ---@field reviewed? IterReviewedSummary the review's reviewed marks
 ---@field on_clear? fun() after the copied annotations are removed
 
@@ -478,6 +518,7 @@ function M.stored_hand_back(opts)
         lines_of = list.reader(opts.root),
         since = opts.since,
         only = opts.only,
+        message = opts.message,
         reviewed = opts.reviewed,
     })
 end

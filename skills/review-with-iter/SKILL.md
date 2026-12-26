@@ -35,6 +35,20 @@ Pass a parameter as `KEY=VALUE` after the action, such as `rex do iter_review -b
 - `width`, `height`: the size of a new popup, as fractions of the window, such as `width=0.6`.
 - `base`: a branch, tag or commit to review against. Without it the review keeps its base.
 - `staged`: `true` lists only the staged changes, whatever base the review has. Not together with `base`.
+- `message`: the commit message you want to use for the staged changes. The review shows it above the diff, where the user can edit it. It implies `staged`.
+
+Send the message along when the approval is also the go for the commit:
+
+```sh
+rex do iter_review -b "$REX_BLOCK" message="$(cat <<'EOF'
+fix(cart): keep the discount after a reload
+
+- Read the code from the URL before the cart loads.
+EOF
+)"
+```
+
+After feedback, call it again with the new message, which replaces the one shown.
 
 ## Another folder in Rex
 
@@ -52,3 +66,5 @@ The verdict is Markdown from iter under a heading that starts with `## iter.nvim
 
 - **Feedback** (`## iter.nvim review: changes requested`): a numbered list of annotations, each on a file and line. Check every annotation against the code. Fix the ones that hold. Answer the ones that do not, before you change code for them.
 - **Approval** (`## iter.nvim review: approved`): the user approved the whole change. The work is done. Make no further changes for the review. A `Reviewed marks` note counts the files the user marked while reading; it asks for nothing.
+
+When you sent a commit message, the approval covers it too. Either verdict can end in a `gitcommit` block: the message as the user edited it. Commit with exactly that text, and after feedback start your next message from it.

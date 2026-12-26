@@ -1049,6 +1049,7 @@ end
 ---@class IterHandBackState what the review would hand back
 ---@field count integer annotations, handed back as feedback
 ---@field unreviewed integer files not marked reviewed
+---@field edited? boolean the user changed the commit message, which goes back too
 ---@field rex? boolean `H` sends into an agent's pane in Rex; else it copies
 ---@field kind? IterHandBackKind what `H` hands back, from `export.hand_back_kind`; `none` dims the button
 
@@ -1062,7 +1063,8 @@ end
 
 --- The label of the hand back button, what `H` does, and its group. In
 --- Rex an approval with files left counts them as `(2 unreviewed)`, or as
---- `(12 left)` when that doesn't fit in `width` cells with the key.
+--- `(12 left)` when that doesn't fit in `width` cells with the key. An
+--- edited commit message stands in the count's place.
 ---@param state IterHandBackState
 ---@param width? integer the button's width; the long form when omitted
 ---@param left? integer empty cells before the key, 1 when omitted
@@ -1087,17 +1089,22 @@ function M.hand_back_label(state, width, left)
         return 'Copy approval', approve
     end
 
-    if state.unreviewed == 0 then
+    if state.unreviewed == 0 and not state.edited then
         return 'Approve', approve
     end
 
-    local long = string.format('Approve (%d unreviewed)', state.unreviewed)
+    local long = state.edited and 'Approve (message edited)'
+        or string.format('Approve (%d unreviewed)', state.unreviewed)
 
     if width == nil or #button_key(left) + #long <= width then
         return long, approve
     end
 
-    return string.format('Approve (%d left)', state.unreviewed), approve
+    return state.edited and 'Approve (edited)' or string.format(
+        'Approve (%d left)',
+        state.unreviewed
+    ),
+        approve
 end
 
 --- The hand back button: its label between two empty rows, all three in

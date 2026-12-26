@@ -8,6 +8,12 @@
 ---@field reviewed table<string, IterReviewed>
 ---@field base? IterBaseSpec what the review compares with; absent for working changes
 ---@field reviewed_by_base? table<string, table<string, IterReviewed>> reviewed records by base key (`branch:<ref>`, `commit:<sha>`); working changes keep theirs in `reviewed`
+---@field message? IterStoredMessage the message an agent wants to commit the staged changes with
+
+---@class IterStoredMessage
+---@field text string
+---@field head? string the commit HEAD was on, nil before the first one; the message is for the next commit after it
+---@field block string the Rex block of the agent that sent it; only a review aimed at that block shows it
 
 local git = require('iter.git')
 local util = require('iter.util')
@@ -122,6 +128,25 @@ local function valid_base(base)
     return nil
 end
 
+--- `message` when it is a commit message this iter reads, else nil.
+---@param message any
+---@return IterStoredMessage?
+local function valid_message(message)
+    if
+        type(message) ~= 'table'
+        or type(message.text) ~= 'string'
+        or type(message.block) ~= 'string'
+    then
+        return nil
+    end
+
+    return {
+        text = message.text,
+        head = type(message.head) == 'string' and message.head or nil,
+        block = message.block,
+    }
+end
+
 --- The reviewed records by base key in `by_base` this iter reads, nil
 --- when none are left.
 ---@param by_base any
@@ -216,6 +241,7 @@ local function read(path)
         -- annotations stay.
         data.base = valid_base(data.base)
         data.reviewed_by_base = valid_by_base(data.reviewed_by_base)
+        data.message = valid_message(data.message)
         return data
     end
 
@@ -286,6 +312,7 @@ local function write(path, data)
             or data.reviewed,
         base = data.base,
         reviewed_by_base = data.reviewed_by_base,
+        message = data.message,
     })
 
     local tmp =
@@ -850,6 +877,25 @@ function M.set_base(root, base)
         end
 
         data.base = base
+    end)
+end
+
+--- Keep `text` as the message of the next commit on the current HEAD, which
+--- a review aimed at `block` shows with the staged changes. Another HEAD
+--- outdates it.
+---@param root string
+---@param text string
+---@param block string the Rex block of the agent that sends it
+---@return IterStoreFile?
+---@return string? error
+function M.set_message(root, text, block)
+    vim.validate('text', text, 'string')
+    vim.validate('block', block, 'string')
+
+    local head = git.commit_sha(root, 'HEAD')
+
+    return M.update(root, function(data)
+        data.message = { text = text, head = head, block = block }
     end)
 end
 

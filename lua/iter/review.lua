@@ -8,6 +8,7 @@ local model = require('iter.diff.model')
 local help = require('iter.ui.help')
 local hunk_actions = require('iter.ui.hunk_actions')
 local layout = require('iter.ui.layout')
+local message = require('iter.ui.message')
 local panel = require('iter.ui.panel')
 local picker = require('iter.ui.picker')
 local Preview = require('iter.ui.preview')
@@ -41,6 +42,7 @@ local watch = require('iter.watch')
 ---@field summary_buf? integer the summary's buffer, while the base list shows
 ---@field summary_winopts? table<string, any> the diff window's options from before the summary
 ---@field preview IterPreview the diff of the selected file
+---@field message? IterMessage the commit message above the diff, once an agent sent one for the staged changes
 ---@field view IterDiffView the preview's view in the diff window
 ---@field watch? IterWatch refreshes the review on external changes
 ---@field preview_timer? uv.uv_timer_t runs the last scheduled preview of a file or a base
@@ -246,6 +248,7 @@ function Review.open(opts)
     self.quiet = true
     self.panel:show(self.tree)
     self.quiet = false
+    self:follow_message()
 
     local path = opts.path
 
@@ -591,6 +594,10 @@ function Review:load()
 
     local stored = self:load_store()
 
+    if self.panel ~= nil then
+        self:follow_message()
+    end
+
     return true,
         stored
             or not vim.deep_equal(before_stats, self.stats)
@@ -647,6 +654,105 @@ function Review:load_store()
     end
 
     return annotations_changed or reviewed_changed
+end
+
+--- Show the commit message that the agent the review is aimed at sent for
+--- the next commit, above the diff, while the review lists the staged
+--- changes. Another view hides it with the user's changes; a commit since
+--- drops it.
+function Review:follow_message()
+    local root = self.changes.root
+    local stored = store.cached(root).message
+
+    if
+        stored ~= nil
+        and (self.rex_target == nil or self.rex_target.block ~= stored.block)
+    then
+        stored = nil
+    end
+
+    if
+        stored ~= nil
+        and self.only == 'staged'
+        and stored.head ~= git.commit_sha(root, 'HEAD')
+    then
+        stored = nil
+    end
+
+    if stored == nil then
+        if self.message ~= nil then
+            self.message:close()
+            self.message = nil
+        end
+
+        return
+    end
+
+    if self.only ~= 'staged' then
+        if self.message ~= nil then
+            self.message:hide()
+        end
+
+        return
+    end
+
+    if self.message == nil then
+        self.message = message.new({
+            on_edit = function()
+                -- The button says that the message is an edited one.
+                vim.schedule(function()
+                    if self:is_open() then
+                        self:render_button()
+                    end
+                end)
+            end,
+        })
+    end
+
+    self.message:set(stored.text)
+
+    if
+        self.message:is_open()
+        or self.message.dismissed
+        or not util.is_valid_win(self.diff_win)
+    then
+        return
+    end
+
+    -- The window spans both panes of the split layout, so the old side's
+    -- opens again below it.
+    local split = self.view.old ~= nil
+
+    if split then
+        self.view:close_old()
+    end
+
+    self.message:open(self.diff_win)
+
+    if split then
+        self.view:show_document(self.view.document)
+    end
+end
+
+--- The commit message as the user changed it, nil when they left it alone
+--- or the review shows none.
+---@return string?
+function Review:edited_message()
+    return self.only == 'staged'
+            and self.message ~= nil
+            and self.message:edited()
+        or nil
+end
+
+--- Draw the hand back button again, in the tree or the annotations window.
+function Review:render_button()
+    self:render()
+
+    local open = sidebar.of(self.tab)
+
+    if open ~= nil and open.mode ~= nil then
+        open:render()
+    end
 end
 
 --- Right chunks for a collapsed directory: its summed annotation count and
@@ -3243,6 +3349,10 @@ function Review:resized()
     fit_widths(self, false)
     self.view:rewrap()
 
+    if self.message ~= nil then
+        self.message:fit()
+    end
+
     if
         self.summary ~= nil
         and vim.api.nvim_win_get_buf(self.diff_win) == self.summary_buf
@@ -3405,6 +3515,10 @@ function Review:close()
     -- With its windows gone, the view only wipes its buffer.
     self.preview:close()
     self:hide_summary()
+
+    if self.message ~= nil then
+        self.message:close()
+    end
 
     for _, page in ipairs({ self.tree, self.picker }) do
         page:close()
@@ -3730,6 +3844,7 @@ function Review:hand_back_state()
         ),
         count = #self.annotations,
         unreviewed = summary.total - summary.reviewed,
+        edited = self:edited_message() ~= nil,
         rex = require('iter.rex').inside(),
     }
 end
@@ -3745,6 +3860,7 @@ function Review:hand_back()
         order = file_order(self:paths()),
         since = self:since(root),
         only = self.only,
+        message = self:edited_message(),
         reviewed = reviewed.summary(self.reviewed),
         target = self.rex_target,
         on_clear = function()

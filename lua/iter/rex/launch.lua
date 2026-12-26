@@ -4,7 +4,7 @@
 ---     --session <id> [--placement tab|split|popup] [--reuse 0|1] [--base REF]
 ---     [--staged 0|1] [--path DIR] [--label NAME] [--width N] [--height N]
 ---     [--module-version N] [--tmpdir DIR]
----     [--user NAME]
+---     [--user NAME] [--message TEXT]
 ---
 --- It reviews the repository of `--path`, else of the block's foreground
 --- program, and aims the review at that block when an agent runs there; a shell or an editor gets
@@ -12,6 +12,9 @@
 --- the session and repository takes the review when it answers `ok` (ADR 13);
 --- a popup is a Neovim of its own. Otherwise a new Neovim opens in a tab, a
 --- split or a popup, the way plannotator-tui's `place.rs` opens its review.
+--- With `--message` it opens nothing: it keeps the commit message for the
+--- review of the staged changes, in iter's store, where a review that is
+--- open or hidden finds it too.
 --- Every outside call goes through `iter.rex.cli`.
 
 local M = {}
@@ -31,6 +34,7 @@ local M = {}
 ---@field base? string
 ---@field staged boolean only the staged changes
 ---@field path? string the folder to review in place of the block's
+---@field message? string the commit message to keep, in place of opening a review
 ---@field label string the new pane's label, by which the module finds a popup
 ---@field module? string
 ---@field tmpdir? string
@@ -58,6 +62,7 @@ local FLAGS = {
     ['--staged'] = 'staged',
     ['--path'] = 'path',
     ['--label'] = 'label',
+    ['--message'] = 'message',
     ['--module-version'] = 'module',
     ['--tmpdir'] = 'tmpdir',
     ['--user'] = 'user',
@@ -130,6 +135,14 @@ local function parse(argv)
         return nil, '--staged and --base exclude each other'
     end
 
+    if values.message ~= nil and vim.trim(values.message) == '' then
+        return nil, '--message takes a commit message'
+    end
+
+    if values.message ~= nil and values.staged ~= '1' then
+        return nil, '--message needs --staged 1'
+    end
+
     local path = str(values.path) and vim.fs.normalize(values.path) or nil
 
     if
@@ -174,6 +187,7 @@ local function parse(argv)
         staged = values.staged == '1',
         path = path,
         label = str(values.label) or 'iter',
+        message = values.message,
         module = str(values.module),
         tmpdir = str(values.tmpdir) or str(vim.env.TMPDIR),
         user = str(values.user) or str(vim.env.USER),
@@ -609,6 +623,15 @@ function M.run(argv)
                 .. ' is not in a git repository'
                 .. (root_err ~= '' and ' (' .. root_err .. ')' or '')
         )
+    end
+
+    if opts.message ~= nil then
+        local _, store_err =
+            require('iter.store').set_message(root, opts.message, opts.block)
+
+        return store_err ~= nil
+                and fail('cannot keep the commit message: ' .. store_err)
+            or { code = 0, stdout = '', stderr = '' }
     end
 
     -- A pane that runs no agent, such as a shell, gets a review without a

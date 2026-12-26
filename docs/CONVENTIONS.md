@@ -55,6 +55,13 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   filtered. With nothing staged the tree is empty, as with no changes, and `gs` lists all again. An annotation of a
   file the filter leaves out is a file outside the changes. The header's name stays and the line counts go when the line
   doesn't fit.
+- The commit message (`iter.ui.message`) is an editable buffer in a window above the diff, across both panes of the split
+  layout. The launcher of the Rex module keeps the agent's text in the store (`store.set_message`) with the sha HEAD had and the
+  agent's block, and only a review aimed at that block shows it,
+  so an open or hidden review picks it up on its next refresh and a commit since outdates it. `Review:follow_message`
+  shows it in the staged filter alone; `gs` hides it with the user's edit, and another message replaces both. The edit
+  lives in the buffer, never in the store. `H` hands it back in a `gitcommit` fence, after an approval and after
+  feedback alike; a message left alone or emptied is not in the hand back.
 - The commits tab (`iter.ui.commits`) is a tab of its own (`iter.ui.tab`, shared with the review) with the panel at
   its left edge and a main window beside it; it has no annotations window. The panel shows two pages. The list shows
   the last 100 commits as sha and subject; the main window shows a summary of the commit under the cursor or of a

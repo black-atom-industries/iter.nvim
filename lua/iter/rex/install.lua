@@ -10,6 +10,8 @@ local M = {}
 ---@field iter string iter's root folder
 ---@field tmpdir string the temp folder Neovim keeps its sockets under
 ---@field user string
+---@field data_home string the folder that holds Neovim's data folder, for iter's store
+---@field appname string Neovim's `$NVIM_APPNAME`
 
 ---@class IterRexInstall what `run` did
 ---@field path string the module's file
@@ -27,6 +29,8 @@ local PLACEHOLDERS = {
     iter = "'@ITER@'",
     tmpdir = "'@TMPDIR@'",
     user = "'@USER@'",
+    data_home = "'@DATA_HOME@'",
+    appname = "'@APPNAME@'",
 }
 
 ---@return string
@@ -180,6 +184,9 @@ function M.values()
         iter = iter_root(),
         tmpdir = vim.env.TMPDIR or '/tmp',
         user = vim.env.USER or vim.uv.os_get_passwd().username,
+        data_home = vim.env.XDG_DATA_HOME
+            or vim.fs.joinpath(vim.uv.os_homedir(), '.local', 'share'),
+        appname = vim.env.NVIM_APPNAME or 'nvim',
     }
 end
 

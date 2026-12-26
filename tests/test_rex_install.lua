@@ -18,6 +18,8 @@ local VALUES = {
     iter = '/Users/me/iter.nvim',
     tmpdir = '/private/var/folders/xy/T/',
     user = 'me',
+    data_home = '/Users/me/.local/share',
+    appname = 'nvim',
 }
 
 local AGENT = 'block:01a1f658-997c-79c0-ae26-1bf77b9ba798'
@@ -215,6 +217,7 @@ T['the module']['defines iter_review with its arguments and binds no key'] = fun
         height = 'number?',
         base = 'string?',
         staged = 'boolean?',
+        message = 'string?',
         path = 'string?',
     })
     eq(child.lua_get([[_G.rex.bind]]), vim.NIL)
@@ -246,7 +249,14 @@ T['the module']['runs the launcher with the paths it was written with'] = functi
             '--user',
             'me',
         },
-        opts = { timeout = 20, env = { REX_BIN_DIR = VALUES.rex_bin_dir } },
+        opts = {
+            timeout = 20,
+            env = {
+                REX_BIN_DIR = VALUES.rex_bin_dir,
+                XDG_DATA_HOME = VALUES.data_home,
+                NVIM_APPNAME = VALUES.appname,
+            },
+        },
     })
 end
 
@@ -412,6 +422,35 @@ T['the module']['toggle keeps a popup per folder and for the staged changes'] = 
             { { layer_id = 'layer:1', state = 'normal', focus = true } }
         )
     end
+end
+
+T['the module']['a message is kept by a call of its own, then the staged review opens or comes back'] = function()
+    child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
+
+    local text = "fix: it's\n\n- body"
+
+    set_popups({ 'iter' })
+    run_action(AGENT, { message = text })
+
+    eq(child.lua_get([[#_G.execs]]), 2)
+    eq(
+        { exec_arg('--message'), exec_arg('--staged'), exec_arg('--label') },
+        { nil, '1', 'iter · staged' }
+    )
+
+    child.lua([[table.remove(_G.execs)]])
+    eq({ exec_arg('--message'), exec_arg('--staged') }, { text, '1' })
+
+    child.lua([[_G.execs, _G.states = {}, {}]])
+    set_popups({ 'iter · staged' })
+    run_action(AGENT, { message = text })
+
+    eq(child.lua_get([[#_G.execs]]), 1)
+    eq(exec_arg('--message'), text)
+    eq(
+        child.lua_get([[_G.states]]),
+        { { layer_id = 'layer:1', state = 'normal', focus = true } }
+    )
 end
 
 T['the module']['toggle hides the popup the key runs in, whatever it shows'] = function()

@@ -492,6 +492,39 @@ T['reuse']['a popup reuses no other Neovim'] = function()
     eq(L.api_calls(child)[2].method, 'session.new_layer')
 end
 
+T['message'] = new_set()
+
+T['message']['is kept in the store for the next commit, and nothing opens'] = function()
+    local text = "fix: it's $(done)\n\n- body"
+
+    world.process[L.AGENT].foreground.cwd = repo .. '/src'
+    install()
+
+    eq(L.launch(child, L.argv({ '--staged', '1', '--message', text })), OK)
+    eq(L.api_calls(child), {})
+    eq(opened_in(), {})
+    eq(child.lua_get([[require('iter.store').load(...).message]], { repo }), {
+        text = text,
+        head = vim.trim(helpers.git(repo, { 'rev-parse', 'HEAD' })),
+        block = L.AGENT,
+    })
+end
+
+T['message']['needs a text and the staged changes'] = function()
+    eq(
+        L.launch(child, L.argv({ '--staged', '1', '--message', ' \n' })).stderr,
+        'iter: --message takes a commit message\n'
+    )
+    eq(
+        L.launch(child, L.argv({ '--message', 'fix: a' })).stderr,
+        'iter: --message needs --staged 1\n'
+    )
+    eq(
+        child.lua_get([[require('iter.store').load(...).message]], { repo }),
+        vim.NIL
+    )
+end
+
 T['no agent'] = new_set()
 
 T['no agent']['a shell gets a new pane without a target'] = function()

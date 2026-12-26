@@ -24,6 +24,9 @@
 -- For each key or `rex do` call only:
 --   base = 'main'      what the review compares with
 --   staged = true      only the staged changes; not together with base
+--   message = 'fix: …'  the commit message to approve with the staged changes,
+--                      shown above the diff, where the user can edit it;
+--                      implies staged
 --   path = '/a/repo'   the folder to review in place of the pane's; the hand
 --                      back still goes to the pane
 --
@@ -39,15 +42,17 @@ local rex = rex
 local M = {}
 
 -- Goes up whenever this file changes, so iter can tell an outdated module.
-M.version = 6
+M.version = 7
 
 -- Rex runs actions with a bare environment, so `:Iter rex install` fills in
--- absolute paths, the temp folder and the user name.
+-- absolute paths, the temp folder, the user name and where iter's store is.
 M.nvim = '@NVIM@'
 M.rex_bin_dir = '@REX_BIN_DIR@'
 M.iter = '@ITER@'
 M.tmpdir = '@TMPDIR@'
 M.user = '@USER@'
+M.data_home = '@DATA_HOME@'
+M.appname = '@APPNAME@'
 
 M.defaults = { placement = 'tab', reuse = true, toggle = false }
 
@@ -78,7 +83,14 @@ local function launch(ctx, options)
         M.user,
     }
 
-    for _, name in ipairs({ 'width', 'height', 'base', 'path', 'label' }) do
+    for _, name in ipairs({
+        'width',
+        'height',
+        'base',
+        'path',
+        'label',
+        'message',
+    }) do
         if options[name] ~= nil then
             argv[#argv + 1] = '--' .. name
             argv[#argv + 1] = tostring(options[name])
@@ -90,8 +102,14 @@ local function launch(ctx, options)
         argv[#argv + 1] = '1'
     end
 
-    local r, err =
-        rex.exec(argv, { timeout = 20, env = { REX_BIN_DIR = M.rex_bin_dir } })
+    local r, err = rex.exec(argv, {
+        timeout = 20,
+        env = {
+            REX_BIN_DIR = M.rex_bin_dir,
+            XDG_DATA_HOME = M.data_home,
+            NVIM_APPNAME = M.appname,
+        },
+    })
 
     if r == nil then
         error('iter: cannot run ' .. M.nvim .. ': ' .. tostring(err), 0)
@@ -222,13 +240,20 @@ function M.run(opts, ctx, args)
         width = option('width'),
         height = option('height'),
         base = args.base,
-        staged = args.staged,
+        staged = args.staged or args.message ~= nil,
         path = args.path,
     }
     local name = label(options)
 
     if name ~= 'iter' then
         options.label = name
+    end
+
+    -- Kept first, by a call of its own, so a popup that comes back shows it.
+    if args.message ~= nil then
+        options.message = args.message
+        launch(ctx, options)
+        options.message = nil
     end
 
     if
@@ -261,6 +286,7 @@ function M.setup(opts)
             height = 'number?',
             base = 'string?',
             staged = 'boolean?',
+            message = 'string?',
             path = 'string?',
         },
         run = function(ctx, args)
