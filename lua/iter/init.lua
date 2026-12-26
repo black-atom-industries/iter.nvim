@@ -184,7 +184,9 @@ end
 --- the review compares with and is remembered for the branch; a ref that
 --- isn't a branch names the commit the review starts after. A base spec
 --- applies as it is. Without it the remembered base applies.
----@param target? { path?: string, base?: string|IterBaseSpec } file to select and base
+--- `target.staged` lists only the staged changes; the base is set aside
+--- until the filter ends.
+---@param target? { path?: string, base?: string|IterBaseSpec, staged?: boolean } file to select, base and filter
 function M.review(target)
     log.info('review command called')
 
@@ -197,6 +199,7 @@ function M.review(target)
     end
 
     local base = target and target.base
+    local staged = target ~= nil and target.staged == true
     local spec
 
     if type(base) == 'table' then
@@ -219,6 +222,10 @@ function M.review(target)
             M.current_review:set_base(spec)
         end
 
+        if staged and M.current_review.only ~= 'staged' then
+            M.current_review:toggle_only('staged')
+        end
+
         return
     end
 
@@ -237,6 +244,7 @@ function M.review(target)
         config = M.config,
         path = path,
         base = spec,
+        staged = staged,
         on_annotations = refresh_annotations,
         on_close = function(review)
             if M.current_review == review then

@@ -92,6 +92,15 @@ T['open()']['answers ok at once and opens a review aimed at the agent'] = functi
     eq(child.lua_get([[#vim.api.nvim_list_tabpages()]]), 2)
 end
 
+T['open()']['opens the staged changes'] = function()
+    helpers.git(repo, { 'add', 'a.lua' })
+
+    eq(open({ block = L.AGENT, pid = 42, staged = true }), 'ok')
+    wait_review()
+
+    eq(child.lua_get(R .. '.only'), 'staged')
+end
+
 T['open()']['is busy while the open review is aimed at another agent'] = function()
     child.lua(
         [[require('iter.rex').target({ block = ..., pid = 7 })]],

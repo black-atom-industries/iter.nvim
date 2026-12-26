@@ -26,6 +26,7 @@ local watch = require('iter.watch')
 ---@field config IterConfig
 ---@field path? string absolute path of a file to select when it changed
 ---@field base? IterBaseSpec what to compare with, remembered for the branch; the remembered one by default
+---@field staged? boolean list only the staged changes, the base set aside
 ---@field on_annotations? fun() after an annotation of the review is saved or deleted
 ---@field on_close? fun(review: IterReview)
 
@@ -58,6 +59,7 @@ local watch = require('iter.watch')
 ---@field base_spec? IterBaseSpec what the review compares with, nil for working changes; resolved on every status read
 ---@field base_branch? string the branch `base_spec` belongs to, nil on a detached HEAD
 ---@field only? 'staged' the side of the working changes the tree lists, nil for all of them; lasts while the review is open and never with a base
+---@field base_aside? IterBaseSpec the base `only` set aside, back when it ends
 ---@field group integer
 ---@field closed boolean
 ---@field on_annotations? fun()
@@ -113,6 +115,7 @@ function Review.open(opts)
     vim.validate('opts.config', opts.config, 'table')
     vim.validate('opts.path', opts.path, 'string', true)
     vim.validate('opts.base', opts.base, 'table', true)
+    vim.validate('opts.staged', opts.staged, 'boolean', true)
     vim.validate('opts.on_annotations', opts.on_annotations, 'function', true)
     vim.validate('opts.on_close', opts.on_close, 'function', true)
 
@@ -141,7 +144,9 @@ function Review.open(opts)
         dir_status = {},
         expanded = {},
         annotations_closed = false,
-        base_spec = base_spec,
+        base_spec = not opts.staged and base_spec or nil,
+        base_aside = opts.staged and base_spec or nil,
+        only = opts.staged and 'staged' or nil,
         base_branch = git.head_branch(root),
         closed = false,
         on_annotations = opts.on_annotations,
@@ -906,6 +911,7 @@ function Review:resolve_base(root)
     if switched then
         self.base_branch = branch
         self.base_spec = store.cached(root).base
+        self.base_aside = nil
         self.expanded = {}
     end
 
@@ -1677,20 +1683,24 @@ function Review:set_base(spec)
     remember_base(self.changes.root, spec)
 
     self.base_spec = spec
+    self.base_aside = nil
     self.expanded = {}
     self:relist()
 end
 
---- List only the `side` changes of the working changes, or all of them
---- again when only `side` is listed. Against a base it warns.
+--- List only the `side` changes of the working changes, with the base set
+--- aside, or all of the review's changes again when only `side` is listed.
+--- The base remembered for the branch stays.
 ---@param side 'staged'
 function Review:toggle_only(side)
-    if self.changes.base ~= nil then
-        util.warn('Filtering by staging does not apply against a base')
-        return
+    if self.only == side then
+        self.only = nil
+        self.base_spec, self.base_aside = self.base_aside, nil
+    else
+        self.only = side
+        self.base_spec, self.base_aside = nil, self.base_spec
     end
 
-    self.only = self.only ~= side and side or nil
     self:relist(self:current_path())
 end
 

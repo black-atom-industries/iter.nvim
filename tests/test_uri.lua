@@ -41,6 +41,7 @@ T['parse()'] = function()
         { kind = 'review', view = 'annotations' }
     )
     eq(uri.parse('iter://review#base'), { kind = 'review', view = 'base' })
+    eq(uri.parse('iter://review#staged'), { kind = 'review', view = 'staged' })
     eq(
         uri.parse('iter://review#base#preview'),
         { kind = 'review', view = 'base' }

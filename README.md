@@ -174,11 +174,13 @@ pane. The key from step 2 runs it, or the agent runs it from its own shell:
 ```sh
 rex do iter_review -b "$REX_BLOCK"
 rex do iter_review -b "$REX_BLOCK" base=main reuse=false
+rex do iter_review -b "$REX_BLOCK" staged=true
 ```
 
 - In a tab or a split, it reuses a Neovim open in the session and repository,
   the one in the pane's tab first ([ADR 13](docs/adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)).
-- A popup works like any toggled Rex popup, one per tab.
+- A popup works like any toggled Rex popup, one per tab. The `staged`
+  changes get a popup of their own.
 - Without one, a new Neovim opens, and quits after an approval.
 - A pane without an agent gets a review without a target, and `H` offers the
   picker.
@@ -193,6 +195,7 @@ The options, in `setup` and for each key or `rex do` call:
 | `width`     | above `0`, up to `1`          | `0.9`   | The width of a new popup, as a fraction of the window                                |
 | `height`    | above `0`, up to `1`          | `0.85`  | The height of a new popup, as a fraction of the window                               |
 | `base`      | a branch or another ref       |         | What the review compares with, per key or call only, as `:Iter review main`          |
+| `staged`    | `true`, `false`               | `false` | Lists only the staged changes, per key or call only; not together with `base`        |
 
 ```lua
 rex.bind('cmd+shift+r', 'iter_review', { placement = 'split', reuse = false })
@@ -318,6 +321,7 @@ straight from the repository:
 nvim iter://review                # the review
 nvim 'iter://review#all'          # in all-files mode
 nvim 'iter://review#annotations'  # with its annotations focused
+nvim 'iter://review#staged'       # with only the staged changes
 ```
 
 An alias makes it a command of its own:
@@ -448,9 +452,9 @@ below `drawer.breakpoint` columns.
   the reviewed progress cover what is staged. A partly staged file keeps `◐`
   and shows only its staged changes, also under `=`. `s` and `<Space>` on it
   stage the rest, `u` unstages what is shown, and `d` never reaches the
-  unstaged work. The filter lasts while the review is open; `gs` again, a
-  base or a checkout that loads a stored base ends it, and against a base `gs`
-  warns.
+  unstaged work. The filter lasts while the review is open; `gs` again,
+  picking a base or a checkout that loads a stored base ends it. Against a base
+  `gs` sets the base aside, and `gs` again brings it back.
 - In the staged view `r` marks the staged version: `✓` there, `↻` in the full
   view when the worktree differs. A file reviewed whole reads `✓` in both. The
   feedback and the approval name the staged changes.
@@ -737,6 +741,7 @@ iter.status()                        -- same as :Iter status
 iter.open_status()                   -- open the status, or focus it; never closes
 iter.review()                        -- same as :Iter review
 iter.review({ base = 'main' })       -- review against a branch or another ref
+iter.review({ staged = true })       -- review only the staged changes
 iter.commits()                       -- same as :Iter commits
 iter.commits({ sha = 'a1b2c3d' })    -- the commits tab with that commit entered
 iter.annotate()                      -- annotate the cursor line or the visual range
@@ -782,6 +787,7 @@ current directory ([ADR 8](docs/adr/0008-iter-uri-addresses.md)):
 | `iter://review#all`         | The review tab in all-files mode                                         |
 | `iter://review#annotations` | The review tab with its annotations window focused                       |
 | `iter://review#base`        | The review tab with its base list; the list's buffer                     |
+| `iter://review#staged`      | The review tab with only the staged changes                              |
 | `iter://commits`            | The commits tab, or switches to it; the commit list's buffer             |
 | `iter://annotate`           | Opens the annotation sidebar, or focuses it                              |
 | `iter://annotation`         | The hidden annotation draft                                              |

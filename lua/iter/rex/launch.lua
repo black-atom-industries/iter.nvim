@@ -2,7 +2,8 @@
 ---
 ---   nvim --headless --clean -l <iter>/lua/iter/rex/launch.lua --block <id>
 ---     --session <id> [--placement tab|split|popup] [--reuse 0|1] [--base REF]
----     [--width N] [--height N] [--module-version N] [--tmpdir DIR]
+---     [--staged 0|1] [--label NAME] [--width N] [--height N]
+---     [--module-version N] [--tmpdir DIR]
 ---     [--user NAME]
 ---
 --- It reviews the repository of the block's foreground program and aims the
@@ -28,6 +29,8 @@ local M = {}
 ---@field width number the popup's width as a fraction of the window
 ---@field height number the popup's height as a fraction of the window
 ---@field base? string
+---@field staged boolean only the staged changes
+---@field label string the new pane's label, by which the module finds a popup
 ---@field module? string
 ---@field tmpdir? string
 ---@field user? string
@@ -51,6 +54,8 @@ local FLAGS = {
     ['--width'] = 'width',
     ['--height'] = 'height',
     ['--base'] = 'base',
+    ['--staged'] = 'staged',
+    ['--label'] = 'label',
     ['--module-version'] = 'module',
     ['--tmpdir'] = 'tmpdir',
     ['--user'] = 'user',
@@ -111,6 +116,18 @@ local function parse(argv)
         return nil, '--reuse takes 0 or 1'
     end
 
+    if
+        values.staged ~= nil
+        and values.staged ~= '0'
+        and values.staged ~= '1'
+    then
+        return nil, '--staged takes 0 or 1'
+    end
+
+    if values.staged == '1' and values.base ~= nil then
+        return nil, '--staged and --base exclude each other'
+    end
+
     local size = {}
 
     for name, default in pairs(POPUP_SIZE) do
@@ -143,6 +160,8 @@ local function parse(argv)
         width = size.width,
         height = size.height,
         base = str(values.base),
+        staged = values.staged == '1',
+        label = str(values.label) or 'iter',
         module = str(values.module),
         tmpdir = str(values.tmpdir) or str(vim.env.TMPDIR),
         user = str(values.user) or str(vim.env.USER),
@@ -374,6 +393,7 @@ local function reuse(opts, root, pid)
         pid = pid,
         module = opts.module,
         base = opts.base,
+        staged = opts.staged or nil,
     }
 
     -- One at a time, so only one Neovim opens the review.
@@ -418,11 +438,17 @@ local function command(opts, pid)
     end
 
     table.insert(argv, vim.v.progpath)
-    -- `:Iter` takes `|` as part of its arguments, so a ref runs nothing else.
-    table.insert(
-        argv,
-        opts.base ~= nil and '+Iter review ' .. opts.base or 'iter://review'
-    )
+
+    if opts.base ~= nil then
+        -- `:Iter` takes `|` as part of its arguments, so a ref runs nothing
+        -- else.
+        table.insert(argv, '+Iter review ' .. opts.base)
+    else
+        table.insert(
+            argv,
+            opts.staged and 'iter://review#staged' or 'iter://review'
+        )
+    end
 
     return argv
 end
@@ -441,7 +467,7 @@ local function open_pane(opts, cwd, root, pid)
     local layout = {
         block = {
             flavor = TERMINAL .. '.shell',
-            label = 'iter',
+            label = opts.label,
             options = { command = command(opts, pid), cwd = cwd },
         },
     }

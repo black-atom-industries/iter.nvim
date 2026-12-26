@@ -102,6 +102,14 @@ T['arguments']['are checked before Rex is asked'] = function()
         'iter: --reuse takes 0 or 1\n'
     )
     eq(
+        L.launch(child, L.argv({ '--staged', 'yes' })).stderr,
+        'iter: --staged takes 0 or 1\n'
+    )
+    eq(
+        L.launch(child, L.argv({ '--staged', '1', '--base', 'main' })).stderr,
+        'iter: --staged and --base exclude each other\n'
+    )
+    eq(
         L.launch(child, L.argv({ '--colour' })).stderr,
         'iter: unknown argument --colour\n'
     )
@@ -350,6 +358,21 @@ T['reuse']['a Neovim in the repository takes the review and the focus'] = functi
         L.calls(child, 'rex')[#L.calls(child, 'rex')],
         'focus ' .. L.NVIM_WEB .. ' -s ' .. L.SESSION
     )
+end
+
+T['reuse']['asks the Neovim for the staged changes'] = function()
+    world.remote[SOCKET_WEB].cwd = repo
+    install()
+
+    eq(L.launch(child, L.argv({ '--staged', '1' })), OK)
+
+    eq(child.lua_get('_G.rex_opens[1].fields.staged'), true)
+end
+
+T['reuse']['a new Neovim opens the staged changes'] = function()
+    eq(L.launch(child, L.argv({ '--staged', '1', '--reuse', '0' })), OK)
+
+    eq(L.api_calls(child)[1].args.layout, layout('iter://review#staged'))
 end
 
 T['reuse']['probes only Neovims, all at once, through their server process'] = function()

@@ -12,7 +12,7 @@ local M = {}
 ---@field kind 'status'|'review'|'commits'|'annotation'|'annotate'
 ---@field path? string repository-relative path, for `status` too
 ---@field line? integer new-side line, from `#L<n>`
----@field view? 'all'|'annotations'|'base' the review's view, from `#all`, `#annotations` or `#base`
+---@field view? 'all'|'annotations'|'base'|'staged' the review's view, from `#all`, `#annotations`, `#base` or `#staged`
 
 ---@class IterUriOwner
 ---@field owns fun(win: integer): boolean the windows iter shows the buffer in
@@ -57,12 +57,13 @@ local FRAGMENTS = {
     base = true,
     old = true,
     preview = true,
+    staged = true,
 }
 
 --- What `name` addresses, nil when it isn't an iter URI. Known fragments
---- come off the end: `#L<n>` gives the line, `#all`, `#annotations` and
---- `#base` the view, `#old` and `#preview` nothing; any other `#` belongs to
---- the path.
+--- come off the end: `#L<n>` gives the line, `#all`, `#annotations`,
+--- `#base` and `#staged` the view, `#old` and `#preview` nothing; any other
+--- `#` belongs to the path.
 ---@param name string
 ---@return IterUriTarget?
 function M.parse(name)
@@ -88,6 +89,7 @@ function M.parse(name)
             fragment == 'all'
             or fragment == 'annotations'
             or fragment == 'base'
+            or fragment == 'staged'
         then
             view = view or fragment
         end
@@ -184,7 +186,7 @@ local function route(target, name)
             util.warn('No annotation draft to show')
         end
     else
-        iter.review()
+        iter.review({ staged = target.view == 'staged' })
 
         local review = iter.current_review
 

@@ -50,9 +50,11 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
   all-files mode. Stage and unstage act on every change of a row's path, the sides the view hides included, so `<Space>`
   and `s` on a `◐` row stage the rest; discard and ignore act on what the row lists and refuse a staged change. It lasts
   while the review is open, is never stored, and ends with a base: picking one, or a checkout that loads a stored one.
-  Against a base `gs` warns. With nothing staged the tree is empty, as with no changes, and `gs` lists all again. An
-  annotation of a file the filter leaves out is a file outside the changes. The header's name stays and the line counts
-  go when the line doesn't fit.
+  Against a base the filter sets the base aside (`Review.base_aside`) and `gs` again brings it back; the stored base
+  stays. `iter.review({ staged = true })`, `iter://review#staged` and `iter_review` with `staged` open the review
+  filtered. With nothing staged the tree is empty, as with no changes, and `gs` lists all again. An annotation of a
+  file the filter leaves out is a file outside the changes. The header's name stays and the line counts go when the line
+  doesn't fit.
 - The commits tab (`iter.ui.commits`) is a tab of its own (`iter.ui.tab`, shared with the review) with the panel at
   its left edge and a main window beside it; it has no annotations window. The panel shows two pages. The list shows
   the last 100 commits as sha and subject; the main window shows a summary of the commit under the cursor or of a
@@ -346,6 +348,7 @@ branch management, stash and annotation types ([ADR 1](adr/0001-iter-reviews-and
 - `iter_review` in a tab or a split by default reuses a Neovim open in the agent's Rex session and repository before it
   opens a new one ([ADR 13](adr/0013-a-review-for-an-agent-reuses-an-open-neovim.md)). A popup reuses none: with toggle,
   the key finds the `iter` popup of the pane's tab by its label and hides it or brings it back, as any Rex popup toggles.
+  The label names `staged`, so it has a popup of its own.
 - Every outside call of the Rex code goes through `iter.rex.cli`: `rex`, `pgrep`, the lookup of Neovim's sockets and
   `nvim --server`. Nothing else in `lua/iter/rex/` starts a process or globs; git goes through `iter.git`. Tests replace
   that module in the child Neovim, and `tests/minimal_init.lua` hides Rex's pane variables and `REX_CONFIG` and puts the

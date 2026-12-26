@@ -214,6 +214,7 @@ T['the module']['defines iter_review with its arguments and binds no key'] = fun
         width = 'number?',
         height = 'number?',
         base = 'string?',
+        staged = 'boolean?',
     })
     eq(child.lua_get([[_G.rex.bind]]), vim.NIL)
 end
@@ -264,6 +265,16 @@ T['the module']['takes a call over setup over the defaults'] = function()
         '1',
         'main',
     })
+end
+
+T['the module']['asks for the staged changes per call only'] = function()
+    child.lua([[_G.module.setup({ staged = true })]])
+
+    run_action(AGENT)
+    eq(exec_arg('--staged'), nil)
+
+    run_action(AGENT, { staged = true })
+    eq(exec_arg('--staged'), '1')
 end
 
 T['the module']['passes the popup size of setup, and a call over it'] = function()
@@ -337,6 +348,77 @@ T['the module']['toggle hides the tab review popup and brings it back'] = functi
     run_action(AGENT, { placement = 'split' })
 
     eq(child.lua_get([[#_G.execs]]), 2)
+end
+
+--- A session view with these popups in the agent's tab, each a label; the
+--- popup `i` is the layer `layer:<i>` with the block `block:<i>`.
+---@param labels string[]
+local function set_popups(labels)
+    child.lua(
+        [[
+        local agent, labels = ...
+        local layers = { { kind = 'tiled', layer_id = 'layer:agents', blocks = { { block_id = agent } } } }
+        for i, label in ipairs(labels) do
+            table.insert(layers, { kind = 'floating', layer_id = 'layer:' .. i,
+                blocks = { { block_id = 'block:' .. i, label = label } } })
+        end
+        _G.view = { windows = { { layers = layers } } }
+    ]],
+        { AGENT, labels }
+    )
+end
+
+T['the module']['toggle keeps a popup of its own for the staged changes'] = function()
+    child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
+
+    local calls = {
+        { {}, 'iter' },
+        { { staged = true }, 'iter · staged' },
+    }
+
+    for i, call in ipairs(calls) do
+        local others = {}
+
+        for j, other in ipairs(calls) do
+            if j ~= i then
+                table.insert(others, other[2])
+            end
+        end
+
+        child.lua([[_G.execs, _G.states = {}, {}]])
+
+        -- The popups of other reviews stay as they are.
+        set_popups(others)
+        run_action(AGENT, call[1])
+
+        eq(child.lua_get([[#_G.execs]]), 1)
+        eq(exec_arg('--label') or 'iter', call[2])
+        eq(child.lua_get([[_G.states]]), {})
+
+        -- Its own comes back.
+        set_popups({ call[2], unpack(others) })
+        run_action(AGENT, call[1])
+
+        eq(child.lua_get([[#_G.execs]]), 1)
+        eq(
+            child.lua_get([[_G.states]]),
+            { { layer_id = 'layer:1', state = 'normal', focus = true } }
+        )
+    end
+end
+
+T['the module']['toggle hides the popup the key runs in, whatever it shows'] = function()
+    child.lua([[_G.module.setup({ placement = 'popup', toggle = true })]])
+    set_popups({ 'iter · staged', 'iter' })
+
+    run_action('block:1')
+    run_action('block:2')
+
+    eq(child.lua_get([[#_G.execs]]), 0)
+    eq(child.lua_get([[_G.states]]), {
+        { layer_id = 'layer:1', state = 'minimized' },
+        { layer_id = 'layer:2', state = 'minimized' },
+    })
 end
 
 T['the module']['toggle leaves the popup of another tab alone'] = function()

@@ -330,22 +330,103 @@ end
 
 T['base'] = new_set()
 
-T['base']['gs against a base warns and lists the same files'] = function()
+--- The base stored for the branch.
+---@return table
+local function stored_base()
+    return child.lua_get(
+        [[require('iter.store').load(vim.fn.getcwd()).base or vim.NIL]]
+    )
+end
+
+T['base']['gs against a base lists the staged files, gs again brings the base back'] = function()
     H.open(child, 'Iter review HEAD')
     helpers.wait_until(child, R .. '.changes.since ~= nil')
 
-    local rows = tree_rows()
+    local rows, stored = tree_rows(), stored_base()
 
-    child.type_keys('gs')
+    toggle(true)
 
-    eq(notes(), {
-        {
-            '[iter] Filtering by staging does not apply against a base',
-            vim.log.levels.WARN,
-        },
-    })
-    eq(child.lua_get(R .. '.only'), vim.NIL)
+    eq(child.lua_get(R .. '.changes.since'), vim.NIL)
+    eq(vim.startswith(header()[1], 'Staged changes · 3 files'), true)
+    eq(#tree_rows(), 4)
+    eq(stored_base(), stored)
+
+    toggle(false)
+
+    eq(child.lua_get(R .. '.changes.since ~= nil'), true)
     eq(tree_rows(), rows)
+    eq(stored_base(), stored)
+    eq(notes(), {})
+end
+
+T['base']['picking working changes in the staged view drops the base set aside'] = function()
+    H.open(child, 'Iter review HEAD')
+    helpers.wait_until(child, R .. '.changes.since ~= nil')
+    toggle(true)
+
+    child.lua(R .. ':set_base(nil)')
+    toggle(false)
+
+    eq(child.lua_get(R .. '.changes.since'), vim.NIL)
+    eq(stored_base(), vim.NIL)
+    eq(#tree_rows(), 6)
+end
+
+T['base']['a checkout drops the base the staged view set aside'] = function()
+    helpers.git(repo, { 'branch', 'other' })
+    child.lua([[require('iter').setup({ refresh = { poll_ms = 100 } })]])
+    H.open(child, 'Iter review HEAD')
+    helpers.wait_until(child, R .. '.changes.since ~= nil')
+    toggle(true)
+
+    helpers.git(repo, { 'switch', '--quiet', 'other' })
+    helpers.wait_until(child, R .. '.changes.branch == "other"')
+    toggle(false)
+
+    eq(child.lua_get(R .. '.changes.since'), vim.NIL)
+end
+
+T['launch'] = new_set()
+
+T['launch']['review({ staged = true }) opens staged and keeps the stored base'] = function()
+    child.lua(
+        [[require('iter.store').set_base(vim.fn.getcwd(), ...)]],
+        { { kind = 'branch', ref = 'main' } }
+    )
+    child.lua([[require('iter').review({ staged = true })]])
+    wait_filtered(true)
+
+    eq(child.lua_get(R .. '.changes.since'), vim.NIL)
+    eq(#tree_rows(), 4)
+    eq(stored_base(), { kind = 'branch', ref = 'main' })
+
+    toggle(false)
+
+    eq(child.lua_get(R .. '.changes.since ~= nil'), true)
+end
+
+T['launch']['review({ staged = true }) filters an open review, and keeps it filtered'] = function()
+    H.open(child, 'Iter review HEAD')
+    helpers.wait_until(child, R .. '.changes.since ~= nil')
+
+    for _ = 1, 2 do
+        child.lua([[require('iter').review({ staged = true })]])
+
+        eq(child.lua_get(R .. '.only'), 'staged')
+        eq(#tree_rows(), 4)
+    end
+
+    toggle(false)
+
+    eq(child.lua_get(R .. '.changes.since ~= nil'), true)
+end
+
+T['launch']['iter://review#staged opens the staged view'] = function()
+    child.lua([[require('iter').open_uri('iter://review#staged')]])
+    wait_filtered(true)
+
+    eq(#tree_rows(), 4)
+    eq(notes(), {})
 end
 
 T['base']['picking a base turns the filter off'] = function()

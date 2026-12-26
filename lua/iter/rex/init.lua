@@ -823,7 +823,7 @@ end
 --- review is aimed at another agent, which keeps it; an open review without
 --- a target takes this one. A Neovim started for a review stays owned, so it
 --- still quits after an approval.
----@param opts { block?: string, pid?: integer, module?: string, base?: string }
+---@param opts { block?: string, pid?: integer, module?: string, base?: string, staged?: boolean }
 ---@return 'ok'|'busy'
 function M.open(opts)
     vim.validate('opts', opts, 'table')
@@ -831,6 +831,7 @@ function M.open(opts)
     vim.validate('opts.pid', opts.pid, 'number', true)
     vim.validate('opts.module', opts.module, 'string', true)
     vim.validate('opts.base', opts.base, 'string', true)
+    vim.validate('opts.staged', opts.staged, 'boolean', true)
 
     local iter = require('iter')
 
@@ -857,7 +858,7 @@ function M.open(opts)
         local current = open_review()
 
         if opts.block == nil then
-            iter.review(opts.base ~= nil and { base = opts.base } or nil)
+            iter.review({ base = opts.base, staged = opts.staged })
             return
         end
 
@@ -881,7 +882,7 @@ function M.open(opts)
             return
         end
 
-        iter.review(opts.base ~= nil and { base = opts.base } or nil)
+        iter.review({ base = opts.base, staged = opts.staged })
         -- A review that opened took the target already; one that didn't
         -- open, as for an unknown ref, must not leave it to the next.
         state.pending = nil
